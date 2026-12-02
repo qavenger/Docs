@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_PC_MISC_GET_HW_CURSORS · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_PC_MISC_GET_HW_CURSORS</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">视口立即重发已缓存的硬件光标</p>
+<p><span class="chip d-rework">处置：按新架构重做</span> <span class="chip u-partial">UE5：部分覆盖</span> <span class="chip f-keep">保留同名宏 = 1</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">输入 / 手柄 / 模拟器</span> <span class="chip">根因：项目需求的能力缺口</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:451</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:451" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDNewInterfaces</code> = <b>1</b></div>
+<div>作者</div><div>Wang Xiaobo</div>
+<div>定义提交</div><div class="mono">CL1305238 · 2022-12-15 · xd_ue4_engine / tl_wangxiaobo_dev<br><span class="count">[XDE][WXB] GameViewportClient中新增接口返回HardwareCursors</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">allow get hardware cursors on pc</pre></div>
+<div>引用规模</div><div>引擎 1 个 #if 块 / 1 行 / 1 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">项目需求的能力缺口</span></h2>
+<div class="panel"><p><b>为什么存在：</b>CL1305238 给游戏视口读取已注册硬件光标。实际项目需要 Init 之后和立即换光标后重发当前的 shape：旧 TLGameViewportClient 遍历底层 map；不等鼠标重新进入视口。不能因项目源码未写宏字面量判无使用。</p><p><b>改动机制：</b>在 UGameViewportClient 公开 const map 引用，游戏仍拿 void* 平台句柄在 RefreshHardwareCursors 中直接调用 SetTypeShape。只是读/重发，既不创建资源，也不改变 hotspot 或鼠标状态。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:451</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:451" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">UE4 定义。</div>
+<pre class="code"><span class="cl"><span class="ln">448</span>        public static int XD_MISC_ALLOW_REQUEST_UI_UPDATE_DELEGATE_IN_CPP = 1;</span><span class="cl"><span class="ln">449</span> </span><span class="cl"><span class="ln">450</span>        // allow get hardware cursors on pc</span><span class="cl hl"><span class="ln">451</span>        public static int XD_PC_MISC_GET_HW_CURSORS = 1;</span><span class="cl"><span class="ln">452</span> </span><span class="cl"><span class="ln">453</span>        // strict DS controller select on android.</span><span class="cl"><span class="ln">454</span>        public static int XD_MISC_STRICT_DS_CONTROLLER_SELECT = 1;</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1305238</span>
+<div class="note">GameViewportClient 新增返还硬件光标映射。</div>
+<div class="mono count">CL1305238 · xd_ue4_engine · 2022-12-15 · tl_wangxiaobo_dev<br>[XDE][WXB] GameViewportClient中新增接口返回HardwareCursors</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Classes/Engine/GameViewportClient.h:644</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Classes/Engine/GameViewportClient.h:644" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">暴露引擎持有的裸句柄。</div>
+<pre class="code"><span class="cl"><span class="ln">641</span>	virtual float UpdateViewportClientWindowDPIScale() const override;</span><span class="cl"><span class="ln">642</span> </span><span class="cl"><span class="ln">643</span>#if XD_PC_MISC_GET_HW_CURSORS</span><span class="cl hl"><span class="ln">644</span>    const TMap&lt;EMouseCursor::Type, void*&gt;&amp; GetHardwareCursors() const { return HardwareCursors; }</span><span class="cl"><span class="ln">645</span>#endif</span><span class="cl"><span class="ln">646</span> </span><span class="cl"><span class="ln">647</span>public:</span></pre>
+</div>
+<div class="ev">
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/Core/TLGameViewportClient.cpp:25-41</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/Core/TLGameViewportClient.cpp:25" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">直接读表并重发，Init 后调用。</div>
+<pre class="code"><span class="cl"><span class="ln">22</span>#include &quot;Game/UIGamepadEventMgr.h&quot;</span><span class="cl"><span class="ln">23</span> </span><span class="cl"><span class="ln">24</span> </span><span class="cl hl"><span class="ln">25</span>void UTLGameViewportClient::RefreshHardwareCursors()</span><span class="cl hl"><span class="ln">26</span>{</span><span class="cl hl"><span class="ln">27</span>    TSharedPtr&lt;ICursor&gt; PlatformCursor = FSlateApplication::Get().GetPlatformCursor();</span><span class="cl hl"><span class="ln">28</span>    if (ICursor* Cursor = PlatformCursor.Get())</span><span class="cl hl"><span class="ln">29</span>    {</span><span class="cl hl"><span class="ln">30</span>        for (auto&amp; Entry : GetHardwareCursors())</span><span class="cl hl"><span class="ln">31</span>        {</span><span class="cl hl"><span class="ln">32</span>            Cursor-&gt;SetTypeShape(Entry.Key, Entry.Value);</span><span class="cl hl"><span class="ln">33</span>        }</span><span class="cl hl"><span class="ln">34</span>    }</span><span class="cl hl"><span class="ln">35</span>}</span><span class="cl hl"><span class="ln">36</span> </span><span class="cl hl"><span class="ln">37</span>void UTLGameViewportClient::Init(struct FWorldContext&amp; WorldContext, UGameInstance* OwningGameInstance, bool bCreateNewAudioDevice)</span><span class="cl hl"><span class="ln">38</span>{</span><span class="cl hl"><span class="ln">39</span>    Super::Init(WorldContext, OwningGameInstance, bCreateNewAudioDevice);</span><span class="cl hl"><span class="ln">40</span> </span><span class="cl hl"><span class="ln">41</span>    RefreshHardwareCursors();</span><span class="cl"><span class="ln">42</span> </span><span class="cl"><span class="ln">43</span>    // KeyProtectTime = UCInfoHelper::GetInfoAsFloat(2602);</span><span class="cl"><span class="ln">44</span>    LastKey = EKeys::AnyKey;</span></pre>
+</div>
+<div class="ev">
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/Game/PlayerMgr.cpp:4976</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/Game/PlayerMgr.cpp:4976" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">项目主动换图后需要即时重发。</div>
+<pre class="code"><span class="cl"><span class="ln">4973</span>        {</span><span class="cl"><span class="ln">4974</span>            if (UTLGameViewportClient* ViewportClient = Cast&lt;UTLGameViewportClient&gt;(GEngine-&gt;GameViewport))</span><span class="cl"><span class="ln">4975</span>            {</span><span class="cl hl"><span class="ln">4976</span>                ViewportClient-&gt;RefreshHardwareCursors();</span><span class="cl"><span class="ln">4977</span>            }</span><span class="cl"><span class="ln">4978</span>        }</span><span class="cl"><span class="ln">4979</span>    }</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-partial">部分覆盖</span></h2>
+<div class="panel"><p>5.8.4 私有 cache 仍存在，SetHardwareCursor 只在 bIsMouseOverClient 时立即向平台写，MouseEnter 会批量应用但同时更改悬停/触摸模拟；不能用伪造事件代替项目原来的单纯刷表。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Classes/Engine/GameViewportClient.h:1042</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Classes/Engine/GameViewportClient.h:1042" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">目标仍由视口持有，不应变成公开句柄接口。</div>
+<pre class="code"><span class="cl"><span class="ln">1039</span>	TMap&lt;FName, void*&gt; HardwareCursorCache;</span><span class="cl"><span class="ln">1040</span> </span><span class="cl"><span class="ln">1041</span>	/** Hardware cursor mapping for default cursor shapes. */</span><span class="cl hl"><span class="ln">1042</span>	TMap&lt;EMouseCursor::Type, void*&gt; HardwareCursors;</span><span class="cl"><span class="ln">1043</span> </span><span class="cl"><span class="ln">1044</span>	/** Map of Software Cursor Widgets*/</span><span class="cl"><span class="ln">1045</span>	TMap&lt;EMouseCursor::Type, TSharedPtr&lt;SWidget&gt;&gt; CursorWidgets;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/GameViewportClient.cpp:1023-1040</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/GameViewportClient.cpp:1023" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">真正 MouseEnter 有其它副作用。</div>
+<pre class="code"><span class="cl"><span class="ln">1020</span> </span><span class="cl"><span class="ln">1021</span>void UGameViewportClient::MouseEnter(FViewport* InViewport, int32 x, int32 y)</span><span class="cl"><span class="ln">1022</span>{</span><span class="cl hl"><span class="ln">1023</span>	Super::MouseEnter(InViewport, x, y);</span><span class="cl hl"><span class="ln">1024</span> </span><span class="cl hl"><span class="ln">1025</span>	if (FPlatformMisc::DesktopTouchScreen() &amp;&amp; InViewport &amp;&amp; GetUseMouseForTouch() &amp;&amp; GetGameViewport() &amp;&amp; !GetGameViewport()-&gt;GetPlayInEditorIsSimulate())</span><span class="cl hl"><span class="ln">1026</span>	{</span><span class="cl hl"><span class="ln">1027</span>		FSlateApplication::Get().SetGameIsFakingTouchEvents(true);</span><span class="cl hl"><span class="ln">1028</span>	}</span><span class="cl hl"><span class="ln">1029</span> </span><span class="cl hl"><span class="ln">1030</span>	// Replace all the cursors.</span><span class="cl hl"><span class="ln">1031</span>	TSharedPtr&lt;ICursor&gt; PlatformCursor = FSlateApplication::Get().GetPlatformCursor();</span><span class="cl hl"><span class="ln">1032</span>	if ( ICursor* Cursor = PlatformCursor.Get() )</span><span class="cl hl"><span class="ln">1033</span>	{</span><span class="cl hl"><span class="ln">1034</span>		for ( auto&amp; Entry : HardwareCursors )</span><span class="cl hl"><span class="ln">1035</span>		{</span><span class="cl hl"><span class="ln">1036</span>			Cursor-&gt;SetTypeShape(Entry.Key, Entry.Value);</span><span class="cl hl"><span class="ln">1037</span>		}</span><span class="cl hl"><span class="ln">1038</span>	}</span><span class="cl hl"><span class="ln">1039</span> </span><span class="cl hl"><span class="ln">1040</span>	bIsMouseOverClient = true;</span><span class="cl"><span class="ln">1041</span>}</span><span class="cl"><span class="ln">1042</span> </span><span class="cl"><span class="ln">1043</span>void UGameViewportClient::MouseLeave(FViewport* InViewport)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/GameViewportClient.cpp:4811-4818</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/GameViewportClient.cpp:4811" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">仅 hovered 时送到平台。</div>
+<pre class="code"><span class="cl"><span class="ln">4808</span>		HardwareCursorCache.Add(GameContentPath, HardwareCursor);</span><span class="cl"><span class="ln">4809</span>	}</span><span class="cl"><span class="ln">4810</span> </span><span class="cl hl"><span class="ln">4811</span>	HardwareCursors.Add(CursorShape, HardwareCursor);</span><span class="cl hl"><span class="ln">4812</span> </span><span class="cl hl"><span class="ln">4813</span>	if ( bIsMouseOverClient )</span><span class="cl hl"><span class="ln">4814</span>	{</span><span class="cl hl"><span class="ln">4815</span>		PlatformCursor-&gt;SetTypeShape(CursorShape, HardwareCursor);</span><span class="cl hl"><span class="ln">4816</span>	}</span><span class="cl hl"><span class="ln">4817</span> </span><span class="cl hl"><span class="ln">4818</span>	return true;</span><span class="cl"><span class="ln">4819</span>}</span><span class="cl"><span class="ln">4820</span> </span><span class="cl"><span class="ln">4821</span>bool UGameViewportClient::IsSimulateInEditorViewport() const</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/GameViewportClient.cpp:1081-1091</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/GameViewportClient.cpp:1081" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">恢复平台默认仍应由 stock 路径处理。</div>
+<pre class="code"><span class="cl"><span class="ln">1078</span>#endif</span><span class="cl"><span class="ln">1079</span>}</span><span class="cl"><span class="ln">1080</span> </span><span class="cl hl"><span class="ln">1081</span>void UGameViewportClient::ResetHardwareCursorStates()</span><span class="cl hl"><span class="ln">1082</span>{</span><span class="cl hl"><span class="ln">1083</span>	// clear all the overridden hardware cursors</span><span class="cl hl"><span class="ln">1084</span>	TSharedPtr&lt;ICursor&gt; PlatformCursor = FSlateApplication::Get().GetPlatformCursor();</span><span class="cl hl"><span class="ln">1085</span>	if (ICursor* Cursor = PlatformCursor.Get())</span><span class="cl hl"><span class="ln">1086</span>	{</span><span class="cl hl"><span class="ln">1087</span>		for (auto&amp; Entry : HardwareCursors)</span><span class="cl hl"><span class="ln">1088</span>		{</span><span class="cl hl"><span class="ln">1089</span>			Cursor-&gt;SetTypeShape(Entry.Key, nullptr);</span><span class="cl hl"><span class="ln">1090</span>		}</span><span class="cl hl"><span class="ln">1091</span>	}</span><span class="cl"><span class="ln">1092</span>}</span><span class="cl"><span class="ln">1093</span> </span><span class="cl"><span class="ln">1094</span>bool UGameViewportClient::GetMousePosition(FVector2D&amp; MousePosition) const</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-rework">按新架构重做</span></h2>
+<div class="panel"><p>保留项目的即时同步行为，但用引擎侧受保护的刷表方法替代裸句柄读取。不改 stock 输入事件和资源所有权。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>在 Init 中造 MouseEnter 或设 bIsMouseOverClient=true：会触发悬停或触摸模拟副作用，影响以后 reset 和输入状态。</li><li>把 HardwareCursors 改成 public 或跨 viewport 缓存 void*：不再遵循真实所有者生存期，PIE 退出或多窗口时可能使用失效句柄。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>保留旧宏，GameViewportClient 在仍拥有 cache 时提供一次幂等应用；项目原 RefreshHardwareCursors 改调此 helper。</p><p class="count">宏去留：保留同名宏（UE5 UBT 宏表中声明 <code>XD_PC_MISC_GET_HW_CURSORS = 1</code>，见 <a href="../ubt.html">UBT 方案</a>）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Classes/Engine/GameViewportClient.h:913</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Classes/Engine/GameViewportClient.h:913" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">使用最近的 private 分隔前新增 protected 方法；反射字段不在宏内。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">909</span>	ENGINE_API void EnableCsvPlayerStats(int32 LocalPlayerCount);</span><span class="cl"><span class="ln">910</span> </span><span class="cl"><span class="ln">911</span>	ENGINE_API EViewStatusForScreenPercentage GetViewStatusForScreenPercentage() const;</span><span class="cl"><span class="ln">912</span> </span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">913</span>private:</span><span class="cl"><span class="ln">914</span>	/** Resets the platform type shape to nullptr, to restore it to the OS default. */</span><span class="cl"><span class="ln">915</span>	ENGINE_API void ResetHardwareCursorStates();</span><span class="cl"><span class="ln">916</span> </span><span class="cl"><span class="ln">917</span>	/** Set the Software Cursor from the class path. This should stay private to make sure error reporting on loading is done by the caller. */</span><span class="cl"><span class="ln">918</span>	void SetSoftwareCursorFromClassPath(EMouseCursor::Type Cursor, const FSoftClassPath&amp; CursorClass);</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c378">复制</button></div><pre class="paste" id="c378">#if XD_PC_MISC_GET_HW_CURSORS
+protected:
+	ENGINE_API void ApplyXDHardwareCursorShapes();
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/GameViewportClient.cpp:1021</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/GameViewportClient.cpp:1021" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">支持手动刷表但不发 MouseEnter、不给 bIsMouseOverClient 赋值；仅 GT 调用。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">1017</span> </span><span class="cl"><span class="ln">1018</span>	return DPIScale;</span><span class="cl"><span class="ln">1019</span>}</span><span class="cl"><span class="ln">1020</span> </span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">1021</span>void UGameViewportClient::MouseEnter(FViewport* InViewport, int32 x, int32 y)</span><span class="cl"><span class="ln">1022</span>{</span><span class="cl"><span class="ln">1023</span>	Super::MouseEnter(InViewport, x, y);</span><span class="cl"><span class="ln">1024</span> </span><span class="cl"><span class="ln">1025</span>	if (FPlatformMisc::DesktopTouchScreen() &amp;&amp; InViewport &amp;&amp; GetUseMouseForTouch() &amp;&amp; GetGameViewport() &amp;&amp; !GetGameViewport()-&gt;GetPlayInEditorIsSimulate())</span><span class="cl"><span class="ln">1026</span>	{</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c379">复制</button></div><pre class="paste" id="c379">#if XD_PC_MISC_GET_HW_CURSORS
+void UGameViewportClient::ApplyXDHardwareCursorShapes()
+{
+	if (!IsInGameThread() || !FSlateApplication::IsInitialized()) { return; }
+	if (TSharedPtr&lt;ICursor&gt; PlatformCursor = FSlateApplication::Get().GetPlatformCursor())
+	{
+		for (const auto&amp; Entry : HardwareCursors)
+		{
+			PlatformCursor-&gt;SetTypeShape(Entry.Key, Entry.Value);
+		}
+	}
+}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">游戏工程修改</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/Core/TLGameViewportClient.cpp:25-35</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/Core/TLGameViewportClient.cpp:25" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">替换旧函数；宏关闭走 stock hover 应用，不保留不可编译 getter。Init 和 PlayerMgr 不改变时序。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">21</span>#include &quot;View/GameInputSettingsLibrary.h&quot;</span><span class="cl"><span class="ln">22</span>#include &quot;Game/UIGamepadEventMgr.h&quot;</span><span class="cl"><span class="ln">23</span> </span><span class="cl"><span class="ln">24</span> </span><span class="cl hl"><span class="ln">25</span>void UTLGameViewportClient::RefreshHardwareCursors()</span><span class="cl hl"><span class="ln">26</span>{</span><span class="cl hl"><span class="ln">27</span>    TSharedPtr&lt;ICursor&gt; PlatformCursor = FSlateApplication::Get().GetPlatformCursor();</span><span class="cl hl"><span class="ln">28</span>    if (ICursor* Cursor = PlatformCursor.Get())</span><span class="cl hl"><span class="ln">29</span>    {</span><span class="cl hl"><span class="ln">30</span>        for (auto&amp; Entry : GetHardwareCursors())</span><span class="cl hl"><span class="ln">31</span>        {</span><span class="cl hl"><span class="ln">32</span>            Cursor-&gt;SetTypeShape(Entry.Key, Entry.Value);</span><span class="cl hl"><span class="ln">33</span>        }</span><span class="cl hl"><span class="ln">34</span>    }</span><span class="cl hl"><span class="ln">35</span>}</span><span class="cl"><span class="ln">36</span> </span><span class="cl"><span class="ln">37</span>void UTLGameViewportClient::Init(struct FWorldContext&amp; WorldContext, UGameInstance* OwningGameInstance, bool bCreateNewAudioDevice)</span><span class="cl"><span class="ln">38</span>{</span><span class="cl"><span class="ln">39</span>    Super::Init(WorldContext, OwningGameInstance, bCreateNewAudioDevice);</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c380">复制</button></div><pre class="paste" id="c380">void UTLGameViewportClient::RefreshHardwareCursors()
+{
+#if XD_PC_MISC_GET_HW_CURSORS
+	ApplyXDHardwareCursorShapes();
+#endif
+}</pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>已有 SetHardwareCursor 失败分支与资源加载契约不得被刷新掩盖；仍按 Win64/其它目标正常进入和离开的事件处理。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>Win64 以未出现第一条 MouseEnter 的启动/切换设置场景换图，立即见正确 Default/Hand/Resize 与 hotspot；分别在已悬停和未悬停检查 bIsMouseOverClient 未因手动刷表变化。</li><li>PIE 多窗口、重启 viewport、鼠标移出、无 Slate 或宏关闭构建验证不泄漏、无无效句柄、默认形状能复位。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-02</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 1 个 #if 块（1 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Classes/Engine/GameViewportClient.h:643"><code>Source/Runtime/Engine/Classes/Engine/GameViewportClient.h</code></a></td><td>643-645</td><td><code>#if XD_PC_MISC_GET_HW_CURSORS</code></td><td class="count">CL1305238</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

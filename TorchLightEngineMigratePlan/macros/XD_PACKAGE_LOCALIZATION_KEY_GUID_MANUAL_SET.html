@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_PACKAGE_LOCALIZATION_KEY_GUID_MANUAL_SET · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_PACKAGE_LOCALIZATION_KEY_GUID_MANUAL_SET</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">生成资产保留稳定包本地化命名空间</p>
+<p><span class="chip d-upstream">处置：改用上游接口</span> <span class="chip u-fixed">UE5：上游已修复/已有等价</span> <span class="chip f-drop">不再声明</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">Cook / Pak / DDC / 热更</span> <span class="chip">根因：生产管线 (Cook/Pak/热更)</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:494</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:494" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDNewInterfaces</code> = <b>1</b></div>
+<div>作者</div><div>Yu Hang</div>
+<div>定义提交</div><div class="mono">CL2473537 · 2024-07-11 · tl_bot_01 / torch_zjj_yuhang_MainLineWithUGS<br><span class="count">tl_yuhang_mleugs127 | 【TORCHLIGHT-169053】：prereview到review的对齐包体异常排查 (修复简化模型、修复图集不一致、图集BP还有少量不一致的)| [ZJJ_NormalNode] | shelved_cl:2473502 | 个人服版本号：2473059 , ori_workspace_is:tl_yuhang_mleugs127&gt; |[Label_Mark][ZJJ_Submit_Final][Code_Frontend_Engine][Code_Frontend_Proj][Label_Mark]</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Support manually setting stable GUID for UPackage Localization Key</pre></div>
+<div>引用规模</div><div>引擎 2 个 #if 块 / 2 行 / 2 个文件；游戏工程 3 行</div>
+</div>
+<h2>根因总结 <span class="chip">生产管线 (Cook/Pak/热更)</span></h2>
+<div class="panel"><p><b>为什么存在：</b>TORCHLIGHT-169053／CL2473537 在 prereview→review 包体比对中发现简化模型、图集/BP 生成不一致。仅让生成器的包 GUID/PersistentGuid 确定，不会替代本地化 PackageLocalizationNamespace；重复创建包可能仍有不同元数据。</p><p><b>改动机制：</b>UE4 新增 Editor 函数 SetPackageLocalizationKeyGuid，对非 transient 包 RootMetaDataMap 的本地化 namespace 直接写输入字符串；已有值也覆盖，不会重写包内 FText。简化模型和两个图集导入器在生成/保存前传各自确定性 GUID。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:494</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:494" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">旧 UBT 定义。</div>
+<pre class="code"><span class="cl"><span class="ln">491</span>        public static int XD_MEADIA_FILE_LOCALIZED_PATH = 1;</span><span class="cl"><span class="ln">492</span>        </span><span class="cl"><span class="ln">493</span>        // Support manually setting stable GUID for UPackage Localization Key</span><span class="cl hl"><span class="ln">494</span>        public static int XD_PACKAGE_LOCALIZATION_KEY_GUID_MANUAL_SET = 1;</span><span class="cl"><span class="ln">495</span> </span><span class="cl"><span class="ln">496</span>        // Support cook below shipping build to keep debug info in usbc/metallib</span><span class="cl"><span class="ln">497</span>        // This macro also support XCode15 metallibsym debug file</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL2473537</span>
+<div class="note">对齐简化模型、图集和图集 BP 的包体。</div>
+<div class="mono count">CL2473537 · tl_bot_01 · 2024-07-11 · torch_zjj_yuhang_MainLineWithUGS<br>tl_yuhang_mleugs127 | 【TORCHLIGHT-169053】：prereview到review的对齐包体异常排查 (修复简化模型、修复图集不一致、图集BP还有少量不一致的)| [ZJJ_NormalNode] | shelved_cl:2473502 | 个人服版本号：2473059 , ori_workspace_is:tl_yuhang_mleugs127&gt; |[Label_Mark][ZJJ_Submit_Final][Code_Frontend_Engine][Code_Frontend_Proj][Label_Mark]</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/CoreUObject/Private/Internationalization/TextPackageNamespaceUtil.cpp:138-162</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/CoreUObject/Private/Internationalization/TextPackageNamespaceUtil.cpp:138" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">旧直接访问包元数据。</div>
+<pre class="code"><span class="cl"><span class="ln">135</span>}</span><span class="cl"><span class="ln">136</span> </span><span class="cl"><span class="ln">137</span>#if XD_PACKAGE_LOCALIZATION_KEY_GUID_MANUAL_SET &amp;&amp; WITH_EDITOR</span><span class="cl hl"><span class="ln">138</span>void TextNamespaceUtil::SetPackageLocalizationKeyGuid(UPackage* InPackage, const FString&amp; InGuid)</span><span class="cl hl"><span class="ln">139</span>{</span><span class="cl hl"><span class="ln">140</span>    checkf(GIsEditor, TEXT(&quot;An attempt was made to add a localization namespace while running as a non-editor. Please wrap the call to TextNamespaceUtil::EnsurePackageNamespace with a test for GIsEditor, or use TextNamespaceUtil::GetPackageNamespace instead.&quot;));</span><span class="cl hl"><span class="ln">141</span>    </span><span class="cl hl"><span class="ln">142</span>    if (InPackage)</span><span class="cl hl"><span class="ln">143</span>    {</span><span class="cl hl"><span class="ln">144</span>        const bool bIsTransientPackage = InPackage-&gt;HasAnyFlags(RF_Transient) || InPackage == GetTransientPackage();</span><span class="cl hl"><span class="ln">145</span>        // Other packages store their package namespace as meta-data</span><span class="cl hl"><span class="ln">146</span>        UMetaData* PackageMetaData = InPackage-&gt;GetMetaData();</span><span class="cl hl"><span class="ln">147</span> </span><span class="cl hl"><span class="ln">148</span>        if (!bIsTransientPackage)</span><span class="cl hl"><span class="ln">149</span>        {</span><span class="cl hl"><span class="ln">150</span>            FString&amp; PackageLocalizationNamespaceValue = PackageMetaData-&gt;RootMetaDataMap.FindOrAdd(TextNamespaceUtilImpl::PackageLocalizationNamespaceKey);</span><span class="cl hl"><span class="ln">151</span>            if (PackageLocalizationNamespaceValue.IsEmpty())</span><span class="cl hl"><span class="ln">152</span>            {</span><span class="cl hl"><span class="ln">153</span>                PackageLocalizationNamespaceValue = InGuid;</span><span class="cl hl"><span class="ln">154</span>                UE_LOG(LogTemp, Display, TEXT(&quot;XD : SetPackageLocalizationKeyGuid: PackageLocalizationNamespaceValue is empty, set to %s&quot;), *InGuid);</span><span class="cl hl"><span class="ln">155</span>            }</span><span class="cl hl"><span class="ln">156</span>            else</span><span class="cl omit"><span class="ln">⋯</span>（省略 1 行，可在 VS Code 中打开查看完整内容）</span><span class="cl hl"><span class="ln">158</span>                PackageLocalizationNamespaceValue = InGuid;</span><span class="cl hl"><span class="ln">159</span>                UE_LOG(LogTemp, Warning, TEXT(&quot;XD : SetPackageLocalizationKeyGuid: PackageLocalizationNamespaceValue is not empty, replace to %s&quot;), *InGuid);</span><span class="cl hl"><span class="ln">160</span>            }</span><span class="cl hl"><span class="ln">161</span>        }</span><span class="cl hl"><span class="ln">162</span>        else</span><span class="cl"><span class="ln">163</span>        {</span><span class="cl"><span class="ln">164</span>            UE_LOG(LogTemp, Warning, TEXT(&quot;XD : SetPackageLocalizationKeyGuid: InPackage is transient, it is not expected!&quot;));</span><span class="cl"><span class="ln">165</span>        }</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/CoreUObject/Public/Internationalization/TextPackageNamespaceUtil.h:89</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/CoreUObject/Public/Internationalization/TextPackageNamespaceUtil.h:89" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">旧 Editor 声明。</div>
+<pre class="code"><span class="cl"><span class="ln">86</span>     * @param InObject 要设置本地化键GUID的对象。此对象必须是UObject的派生类。</span><span class="cl"><span class="ln">87</span>     * @param Guid 要设置的本地化键GUID。这个GUID用于唯一标识本地化资源包。</span><span class="cl"><span class="ln">88</span>     */</span><span class="cl hl"><span class="ln">89</span>    COREUOBJECT_API void SetPackageLocalizationKeyGuid(UPackage* InPackage, const FString&amp; InGuid);</span><span class="cl"><span class="ln">90</span>#endif</span><span class="cl"><span class="ln">91</span> </span><span class="cl"><span class="ln">92</span>#endif // USE_STABLE_LOCALIZATION_KEYS</span></pre>
+</div>
+<div class="ev">
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Plugins/XDMeshSimplifyBatch/Source/XDMeshSimplifyBatch/Private/XDMeshSimplifyBatch.cpp:565-569</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Plugins/XDMeshSimplifyBatch/Source/XDMeshSimplifyBatch/Private/XDMeshSimplifyBatch.cpp:565" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">网格生成路径。</div>
+<pre class="code"><span class="cl"><span class="ln">562</span>                NewSimplifySkMesh-&gt;BodySetup-&gt;BodySetupGuid = SimplifiedMeshGUID;</span><span class="cl"><span class="ln">563</span>            }</span><span class="cl"><span class="ln">564</span>#if XD_PACKAGE_LOCALIZATION_KEY_GUID_MANUAL_SET</span><span class="cl hl"><span class="ln">565</span>            TextNamespaceUtil::SetPackageLocalizationKeyGuid(NewSimplifySkMesh-&gt;GetPackage(), SimplifiedMeshGUID.ToString());</span><span class="cl hl"><span class="ln">566</span>#endif</span><span class="cl hl"><span class="ln">567</span>            </span><span class="cl hl"><span class="ln">568</span>            UE_LOG(LogXDMeshSimplifyBatch, Display, TEXT(&quot;Set simplified skeletal mesh GUID success with %s&quot;), *SimplifiedMeshGUID.ToString());</span><span class="cl hl"><span class="ln">569</span>            bool bSavePackge = UPackage::SavePackage(NewSimplifySkMesh-&gt;GetPackage(), NULL, RF_Standalone, *SimplifiedMeshAssetFullPath, GError, nullptr, false, true, SAVE_KeepGUID);</span><span class="cl"><span class="ln">570</span>            if (!bSavePackge)</span><span class="cl"><span class="ln">571</span>            {</span><span class="cl"><span class="ln">572</span>                UE_LOG(LogXDMeshSimplifyBatch, Fatal, TEXT(&quot;Save simplified skeletal to %s failed. It name is %s.&quot;), *SimplifiedMeshAssetFullPath, *NewSimplifySkMesh-&gt;GetName());</span></pre>
+</div>
+<div class="ev">
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Plugins/AutoTexturePacker/Source/AutoTexturePacker/Private/AutoTextureImporterCommandlet.cpp:875</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Plugins/AutoTexturePacker/Source/AutoTexturePacker/Private/AutoTextureImporterCommandlet.cpp:875" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">图集纹理路径。</div>
+<pre class="code"><span class="cl"><span class="ln">872</span>                    AssetData.GetPackage()-&gt;SetGuid(Guid);</span><span class="cl"><span class="ln">873</span>                    AssetData.GetPackage()-&gt;SetPersistentGuid(Guid);</span><span class="cl"><span class="ln">874</span>#if XD_PACKAGE_LOCALIZATION_KEY_GUID_MANUAL_SET</span><span class="cl hl"><span class="ln">875</span>                    TextNamespaceUtil::SetPackageLocalizationKeyGuid(AssetData.GetPackage(), Guid.ToString());</span><span class="cl"><span class="ln">876</span>#endif</span><span class="cl"><span class="ln">877</span>                }</span><span class="cl"><span class="ln">878</span>                else</span></pre>
+</div>
+<div class="ev">
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Plugins/AutoTexturePacker/Source/AutoTexturePacker/Private/AutoTextureBPSingleImporterCommandlet.cpp:336</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Plugins/AutoTexturePacker/Source/AutoTexturePacker/Private/AutoTextureBPSingleImporterCommandlet.cpp:336" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">图集蓝图路径。</div>
+<pre class="code"><span class="cl"><span class="ln">333</span>					AssetData.GetPackage()-&gt;SetGuid(Guid);</span><span class="cl"><span class="ln">334</span>					AssetData.GetPackage()-&gt;SetPersistentGuid(Guid);</span><span class="cl"><span class="ln">335</span>#if XD_PACKAGE_LOCALIZATION_KEY_GUID_MANUAL_SET</span><span class="cl hl"><span class="ln">336</span>					TextNamespaceUtil::SetPackageLocalizationKeyGuid(AssetData.GetPackage(), Guid.ToString());</span><span class="cl"><span class="ln">337</span>#endif</span><span class="cl"><span class="ln">338</span>				}</span><span class="cl"><span class="ln">339</span>				else</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-fixed">上游已修复/已有等价</span></h2>
+<div class="panel"><p>目标公开 TextNamespaceUtil::ForcePackageNamespace 可写同一语义的 namespace；EnsurePackageNamespace 对空包生成稳定值时用包名与 PersistentGuid，区分同 GUID 的包。ResetPackageNamespace 还重写文本内部 namespace，因此不等价于旧 setter 的批量替代。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/CoreUObject/Public/Internationalization/TextPackageNamespaceUtil.h:167-177</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/CoreUObject/Public/Internationalization/TextPackageNamespaceUtil.h:167" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">API 注释说明 Force 可作用于 transient；项目必须保留生命周期约束。</div>
+<pre class="code"><span class="cl"><span class="ln">164</span> * @param InPackage			The package to set the namespace for.</span><span class="cl"><span class="ln">165</span> * @param InNamespace		The namespace to set.</span><span class="cl"><span class="ln">166</span> */</span><span class="cl hl"><span class="ln">167</span>COREUOBJECT_API void ForcePackageNamespace(UPackage* InPackage, const FString&amp; InNamespace);</span><span class="cl hl"><span class="ln">168</span> </span><span class="cl hl"><span class="ln">169</span>/**</span><span class="cl hl"><span class="ln">170</span> * Given an object, force it to have the given namespace for localization (from its owner package, even if a transient package!).</span><span class="cl hl"><span class="ln">171</span> *</span><span class="cl hl"><span class="ln">172</span> * @param InObject			The object to set the namespace for.</span><span class="cl hl"><span class="ln">173</span> * @param InNamespace		The namespace to set.</span><span class="cl hl"><span class="ln">174</span> */</span><span class="cl hl"><span class="ln">175</span>COREUOBJECT_API void ForcePackageNamespace(UObject* InObject, const FString&amp; InNamespace);</span><span class="cl hl"><span class="ln">176</span> </span><span class="cl hl"><span class="ln">177</span>#endif // USE_STABLE_LOCALIZATION_KEYS</span><span class="cl"><span class="ln">178</span> </span><span class="cl"><span class="ln">179</span>/**</span><span class="cl"><span class="ln">180</span> * Make a copy of the given text that&#x27;s valid to use with the given package, optionally preserving its existing key.</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/CoreUObject/Private/Internationalization/TextPackageNamespaceUtil.cpp:89-92</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/CoreUObject/Private/Internationalization/TextPackageNamespaceUtil.cpp:89" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">5.8.4 写 FMetaData 而非旧 UMetaData。</div>
+<pre class="code"><span class="cl"><span class="ln">86</span> </span><span class="cl"><span class="ln">87</span>		if (!FPackageName::IsScriptPackage(PackageName))</span><span class="cl"><span class="ln">88</span>		{</span><span class="cl hl"><span class="ln">89</span>			FMetaData&amp; PackageMetaData = InPackage-&gt;GetMetaData();</span><span class="cl hl"><span class="ln">90</span>			FString&amp; PackageLocalizationNamespaceValue = PackageMetaData.RootMetaDataMap.FindOrAdd(PackageLocalizationNamespaceKey);</span><span class="cl hl"><span class="ln">91</span>			PackageLocalizationNamespaceValue = InNamespace;</span><span class="cl hl"><span class="ln">92</span>		}</span><span class="cl"><span class="ln">93</span>	}</span><span class="cl"><span class="ln">94</span>}</span><span class="cl"><span class="ln">95</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/CoreUObject/Private/Internationalization/TextPackageNamespaceUtil.cpp:268-273</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/CoreUObject/Private/Internationalization/TextPackageNamespaceUtil.cpp:268" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">基于包路径与 PersistentGuid。</div>
+<pre class="code"><span class="cl"><span class="ln">265</span>	return CallbackMap;</span><span class="cl"><span class="ln">266</span>}</span><span class="cl"><span class="ln">267</span> </span><span class="cl hl"><span class="ln">268</span>FString TextNamespaceUtil::GenerateDeterministicPackageNamespace(const UPackage* InPackage)</span><span class="cl hl"><span class="ln">269</span>{</span><span class="cl hl"><span class="ln">270</span>	FString PackagePath = InPackage-&gt;GetName();</span><span class="cl hl"><span class="ln">271</span>	FGuid NonUniqueGuid = InPackage-&gt;GetPersistentGuid(); // Can be the same for duplicated packages</span><span class="cl hl"><span class="ln">272</span>	return TextNamespaceUtilImpl::GenerateDeterministicPackageNamespace(PackagePath, NonUniqueGuid);</span><span class="cl hl"><span class="ln">273</span>}</span><span class="cl"><span class="ln">274</span> </span><span class="cl"><span class="ln">275</span>bool TextNamespaceUtil::HasDeterministicPackageNamespace(const UPackage* InPackage)</span><span class="cl"><span class="ln">276</span>{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/CoreUObject/Private/Internationalization/TextPackageNamespaceUtil.cpp:303-314</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/CoreUObject/Private/Internationalization/TextPackageNamespaceUtil.cpp:303" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">清空、重建 namespace 并更新所有文本。</div>
+<pre class="code"><span class="cl"><span class="ln">300</span>	return TextNamespaceUtilImpl::HasDeterministicPackageNamespace(InPackagePath, CurrentPackageNamespace, PersistentGuid);</span><span class="cl"><span class="ln">301</span>}</span><span class="cl"><span class="ln">302</span> </span><span class="cl hl"><span class="ln">303</span>bool TextNamespaceUtil::ResetPackageNamespace(UPackage* InPackage)</span><span class="cl hl"><span class="ln">304</span>{</span><span class="cl hl"><span class="ln">305</span>	if (InPackage &amp;&amp; !HasDeterministicPackageNamespace(InPackage))</span><span class="cl hl"><span class="ln">306</span>	{</span><span class="cl hl"><span class="ln">307</span>		TextNamespaceUtil::ClearPackageNamespace(InPackage);</span><span class="cl hl"><span class="ln">308</span>		TextNamespaceUtil::EnsurePackageNamespace(InPackage);</span><span class="cl hl"><span class="ln">309</span> </span><span class="cl hl"><span class="ln">310</span>		// We also need to update package namespace on all texts within the package. Otherwise, the cache could become invalid on save.</span><span class="cl hl"><span class="ln">311</span>		TextNamespaceUtil::FUpdateTextsPackageNamespace::UpdatePackage(InPackage);</span><span class="cl hl"><span class="ln">312</span> </span><span class="cl hl"><span class="ln">313</span>		return true;</span><span class="cl hl"><span class="ln">314</span>	}</span><span class="cl"><span class="ln">315</span> </span><span class="cl"><span class="ln">316</span>	return false;</span><span class="cl"><span class="ln">317</span>}</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-upstream">改用上游接口</span></h2>
+<div class="panel"><p>上游 API 已覆盖设置与初始化；保留项目的可复现生成顺序及现存命名空间，不移植 UBT 开关或私有元数据操作。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>把相同输入的 MD5/Guid 字符串强写给所有生成包：不同路径可能有相同 namespace，已有译文在重命名/更新后会改键。</li><li>拿 ResetPackageNamespace 或修改 SetPersistentGuid 当同义 setter：前者还会改包内 FText，后者不会替原有 namespace；盲改会在 GatherText 中丢译文。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>三个 Editor 调用点在同一包名及稳定 PersistentGuid 准备好之后、生成/复制 FText 和保存之前，恢复原包 namespace，或对全新包调用 Ensure。退出前验收 GatherText 和重复 Cook。</p><p class="count">宏去留：不再声明（UE5 UBT 宏表中不再声明）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">游戏工程修改</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Plugins/XDMeshSimplifyBatch/Source/XDMeshSimplifyBatch/Private/XDMeshSimplifyBatch.cpp:564-566</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Plugins/XDMeshSimplifyBatch/Source/XDMeshSimplifyBatch/Private/XDMeshSimplifyBatch.cpp:564" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">在保存前保持稳定包名及既有 PersistentGuid 的生成约定；PriorNamespace 是工具覆盖/重建前按同一包名读取的原命名空间，没有旧产物才置空。包含 Internationalization/TextPackageNamespaceUtil.h 和 UObject/Package.h。不能覆盖已存文本 ID；若发现已有命名空间不等于期望，交给独立迁移流程而不是强改。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">560</span>            if (NewSimplifySkMesh-&gt;BodySetup)</span><span class="cl"><span class="ln">561</span>            {</span><span class="cl"><span class="ln">562</span>                NewSimplifySkMesh-&gt;BodySetup-&gt;BodySetupGuid = SimplifiedMeshGUID;</span><span class="cl"><span class="ln">563</span>            }</span><span class="cl hl"><span class="ln">564</span>#if XD_PACKAGE_LOCALIZATION_KEY_GUID_MANUAL_SET</span><span class="cl hl"><span class="ln">565</span>            TextNamespaceUtil::SetPackageLocalizationKeyGuid(NewSimplifySkMesh-&gt;GetPackage(), SimplifiedMeshGUID.ToString());</span><span class="cl hl"><span class="ln">566</span>#endif</span><span class="cl"><span class="ln">567</span>            </span><span class="cl"><span class="ln">568</span>            UE_LOG(LogXDMeshSimplifyBatch, Display, TEXT(&quot;Set simplified skeletal mesh GUID success with %s&quot;), *SimplifiedMeshGUID.ToString());</span><span class="cl"><span class="ln">569</span>            bool bSavePackge = UPackage::SavePackage(NewSimplifySkMesh-&gt;GetPackage(), NULL, RF_Standalone, *SimplifiedMeshAssetFullPath, GError, nullptr, false, true, SAVE_KeepGUID);</span><span class="cl"><span class="ln">570</span>            if (!bSavePackge)</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c383">复制</button></div><pre class="paste" id="c383">#if WITH_EDITOR &amp;&amp; USE_STABLE_LOCALIZATION_KEYS
+if (UPackage* Package = NewSimplifySkMesh-&gt;GetPackage();
+    GIsEditor &amp;&amp; Package &amp;&amp; Package != GetTransientPackage()
+    &amp;&amp; !Package-&gt;HasAnyFlags(RF_Transient))
+{
+    if (TextNamespaceUtil::GetPackageNamespace(Package).IsEmpty())
+    {
+        if (!PriorNamespace.IsEmpty())
+        {
+            TextNamespaceUtil::ForcePackageNamespace(Package, PriorNamespace);
+        }
+        else
+        {
+            TextNamespaceUtil::EnsurePackageNamespace(Package);
+        }
+    }
+}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">游戏工程修改</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Plugins/AutoTexturePacker/Source/AutoTexturePacker/Private/AutoTextureImporterCommandlet.cpp:874-876</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Plugins/AutoTexturePacker/Source/AutoTexturePacker/Private/AutoTextureImporterCommandlet.cpp:874" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">在保存前保持稳定包名及既有 PersistentGuid 的生成约定；PriorNamespace 是工具覆盖/重建前按同一包名读取的原命名空间，没有旧产物才置空。包含 Internationalization/TextPackageNamespaceUtil.h 和 UObject/Package.h。不能覆盖已存文本 ID；若发现已有命名空间不等于期望，交给独立迁移流程而不是强改。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">870</span>                {</span><span class="cl"><span class="ln">871</span>                    auto Guid = MD5TOGUID(DataMD5Hash);</span><span class="cl"><span class="ln">872</span>                    AssetData.GetPackage()-&gt;SetGuid(Guid);</span><span class="cl"><span class="ln">873</span>                    AssetData.GetPackage()-&gt;SetPersistentGuid(Guid);</span><span class="cl hl"><span class="ln">874</span>#if XD_PACKAGE_LOCALIZATION_KEY_GUID_MANUAL_SET</span><span class="cl hl"><span class="ln">875</span>                    TextNamespaceUtil::SetPackageLocalizationKeyGuid(AssetData.GetPackage(), Guid.ToString());</span><span class="cl hl"><span class="ln">876</span>#endif</span><span class="cl"><span class="ln">877</span>                }</span><span class="cl"><span class="ln">878</span>                else</span><span class="cl"><span class="ln">879</span>                {</span><span class="cl"><span class="ln">880</span>                    UE_LOG(LogAutoTexturePackerCommandlet, Error, TEXT(&quot;Deterministic GUID failed : %s&quot;), *PackageFileName);</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c384">复制</button></div><pre class="paste" id="c384">#if WITH_EDITOR &amp;&amp; USE_STABLE_LOCALIZATION_KEYS
+if (UPackage* Package = AssetData.GetPackage();
+    GIsEditor &amp;&amp; Package &amp;&amp; Package != GetTransientPackage()
+    &amp;&amp; !Package-&gt;HasAnyFlags(RF_Transient))
+{
+    if (TextNamespaceUtil::GetPackageNamespace(Package).IsEmpty())
+    {
+        if (!PriorNamespace.IsEmpty())
+        {
+            TextNamespaceUtil::ForcePackageNamespace(Package, PriorNamespace);
+        }
+        else
+        {
+            TextNamespaceUtil::EnsurePackageNamespace(Package);
+        }
+    }
+}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">游戏工程修改</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Plugins/AutoTexturePacker/Source/AutoTexturePacker/Private/AutoTextureBPSingleImporterCommandlet.cpp:335-337</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Plugins/AutoTexturePacker/Source/AutoTexturePacker/Private/AutoTextureBPSingleImporterCommandlet.cpp:335" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">在保存前保持稳定包名及既有 PersistentGuid 的生成约定；PriorNamespace 是工具覆盖/重建前按同一包名读取的原命名空间，没有旧产物才置空。包含 Internationalization/TextPackageNamespaceUtil.h 和 UObject/Package.h。不能覆盖已存文本 ID；若发现已有命名空间不等于期望，交给独立迁移流程而不是强改。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">331</span>				{</span><span class="cl"><span class="ln">332</span>					auto Guid = MD5TOGUID(DataMD5Hash);</span><span class="cl"><span class="ln">333</span>					AssetData.GetPackage()-&gt;SetGuid(Guid);</span><span class="cl"><span class="ln">334</span>					AssetData.GetPackage()-&gt;SetPersistentGuid(Guid);</span><span class="cl hl"><span class="ln">335</span>#if XD_PACKAGE_LOCALIZATION_KEY_GUID_MANUAL_SET</span><span class="cl hl"><span class="ln">336</span>					TextNamespaceUtil::SetPackageLocalizationKeyGuid(AssetData.GetPackage(), Guid.ToString());</span><span class="cl hl"><span class="ln">337</span>#endif</span><span class="cl"><span class="ln">338</span>				}</span><span class="cl"><span class="ln">339</span>				else</span><span class="cl"><span class="ln">340</span>				{</span><span class="cl"><span class="ln">341</span>					UE_LOG(LogAutoTexturePackerCommandlet, Error, TEXT(&quot;Deterministic GUID failed : %s&quot;), *PackageFileName);</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c385">复制</button></div><pre class="paste" id="c385">#if WITH_EDITOR &amp;&amp; USE_STABLE_LOCALIZATION_KEYS
+if (UPackage* Package = AssetData.GetPackage();
+    GIsEditor &amp;&amp; Package &amp;&amp; Package != GetTransientPackage()
+    &amp;&amp; !Package-&gt;HasAnyFlags(RF_Transient))
+{
+    if (TextNamespaceUtil::GetPackageNamespace(Package).IsEmpty())
+    {
+        if (!PriorNamespace.IsEmpty())
+        {
+            TextNamespaceUtil::ForcePackageNamespace(Package, PriorNamespace);
+        }
+        else
+        {
+            TextNamespaceUtil::EnsurePackageNamespace(Package);
+        }
+    }
+}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 4</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/CoreUObject/Public/Internationalization/TextPackageNamespaceUtil.h:167</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/CoreUObject/Public/Internationalization/TextPackageNamespaceUtil.h:167" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">不要在 CoreUObject 重加旧声明/定义。重建工具若在此处前已经创建有译文的文本，应把初始化提前到生成文本前，并对已有资产另做重键差异审阅。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">163</span> *</span><span class="cl"><span class="ln">164</span> * @param InPackage			The package to set the namespace for.</span><span class="cl"><span class="ln">165</span> * @param InNamespace		The namespace to set.</span><span class="cl"><span class="ln">166</span> */</span><span class="cl hl"><span class="ln">167</span>COREUOBJECT_API void ForcePackageNamespace(UPackage* InPackage, const FString&amp; InNamespace);</span><span class="cl"><span class="ln">168</span> </span><span class="cl"><span class="ln">169</span>/**</span><span class="cl"><span class="ln">170</span> * Given an object, force it to have the given namespace for localization (from its owner package, even if a transient package!).</span><span class="cl"><span class="ln">171</span> *</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>Namespace、FPackageFileSummary.PersistentGuid 和 FText 单个 Key 是不同字段；需保存并重新加载验证。对改名、复制或现有包不要无条件重用旧值；Cook 差异也可能来自其它生成数据。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>两个独立工作区生成相同输入的简化模型、纹理图集、图集 BP；比较持久 GUID、包 LocalizationId、FText namespace/key、GatherText manifest/locres 与两次 Cook 包差异。</li><li>复制同内容到两个不同包名并验证 namespace 不冲突；迁移已有译文包、修改生成输入和仅重跑三种情形，重键只能来自明确映射。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-02</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 2 个 #if 块（2 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/CoreUObject/Private/Internationalization/TextPackageNamespaceUtil.cpp:137"><code>Source/Runtime/CoreUObject/Private/Internationalization/TextPackageNamespaceUtil.cpp</code></a></td><td>137-172</td><td><code>#if XD_PACKAGE_LOCALIZATION_KEY_GUID_MANUAL_SET &amp;&amp; WITH_EDITOR</code></td><td class="count">CL2473537</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/CoreUObject/Public/Internationalization/TextPackageNamespaceUtil.h:79"><code>Source/Runtime/CoreUObject/Public/Internationalization/TextPackageNamespaceUtil.h</code></a></td><td>79-90</td><td><code>#if XD_PACKAGE_LOCALIZATION_KEY_GUID_MANUAL_SET &amp;&amp; WITH_EDITOR</code></td><td class="count">CL2473537</td></tr>
+</tbody></table></details>
+<details><summary>游戏工程引用文件（3）</summary><ul class="tight"><li><code>UE_game/Plugins/AutoTexturePacker/Source/AutoTexturePacker/Private/AutoTextureBPSingleImporterCommandlet.cpp</code></li><li><code>UE_game/Plugins/AutoTexturePacker/Source/AutoTexturePacker/Private/AutoTextureImporterCommandlet.cpp</code></li><li><code>UE_game/Plugins/XDMeshSimplifyBatch/Source/XDMeshSimplifyBatch/Private/XDMeshSimplifyBatch.cpp</code></li></ul></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

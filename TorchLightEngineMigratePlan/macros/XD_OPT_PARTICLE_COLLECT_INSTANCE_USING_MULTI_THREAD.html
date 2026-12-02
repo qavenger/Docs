@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_OPT_PARTICLE_COLLECT_INSTANCE_USING_MULTI_THREAD · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_OPT_PARTICLE_COLLECT_INSTANCE_USING_MULTI_THREAD</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">删除未接线的粒子实例采集并行宏</p>
+<p><span class="chip d-delete">处置：删除</span> <span class="chip u-changed">UE5：架构已变</span> <span class="chip f-drop">不再声明</span> <span class="chip">工作量 S (&lt;0.5d)</span> <span class="chip">粒子 (Cascade)</span> <span class="chip">根因：零引用/占位/废弃开关</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:147</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:147" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDOptimizationFeatures</code> = <b>1</b></div>
+<div>作者</div><div>Gong Bailiang</div>
+<div>定义提交</div><div class="mono">CL1396467 · 2023-02-20 · xd_ue4_engine / tl_rqs_mainline3<br><span class="count">1. 尝试修复模拟器上MemAdvisor初始化失败的Bug，并添加调试信息 2. Memreport Full支持输出AkAudioEvent相关内存数据 3. 移除不需要的 XD_OPT_PARTICLE_INSTANCING_DISABLE_ON_MAC_EDITOR 宏 4. XD_RENDEING_ADJUST_PARTICLE_LUMINANCE 重命名为 XD_RENDEING_ADJUST_PARTICLE_LUMINANCE_AND_ALPHA 5. 基于文件MD5判定是否需要编译 - Bug修复 6. 修复搜狗输入法弹窗位置错误 7. Cook一致性DIFF工具支持 8. Sequence RestoreAction Bug修复 （支持AspectRatio Restore） 9. 开启XD_BUG_FIX_MORE_ACCURATE_SOURCE_MOVEMENT_M</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Collect Particle Instance using multi-thread method</pre></div>
+<div>引用规模</div><div>引擎 0 个 #if 块 / 0 行 / 0 个文件；游戏工程 0 行</div>
+<div>相关宏</div><div><a class="mono" href="XD_OPT_PARTICLE_INSTANCING.html">XD_OPT_PARTICLE_INSTANCING</a></div>
+</div>
+<h2>根因总结 <span class="chip">零引用/占位/废弃开关</span></h2>
+<div class="panel"><p><b>为什么存在：</b>定义注释意图为实例粒子数据采集加多线程；UE4 源现态的宏只存在于构建定义。真正的 FastPSC 按项收集/指令并行在其它功能代码，不能从该宏值 1 推导并行实现。</p><p><b>改动机制：</b>对宏原名在 UE4 引擎、Shader、UBT 和游戏 Source 精确查找无消费者；作为 UBT define 不改变 CollectInstancedData 的执行次序。旧 FastPSC 仍有 ParallelFor，须与实际负责的功能一起评估。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:147</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:147" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">UE4 原构建值 1。</div>
+<pre class="code"><span class="cl"><span class="ln">144</span>        public static int XD_OPT_PARTICLE_INSTANCING_DEBUG = 0;</span><span class="cl"><span class="ln">145</span> </span><span class="cl"><span class="ln">146</span>        // Collect Particle Instance using multi-thread method</span><span class="cl hl"><span class="ln">147</span>        public static int XD_OPT_PARTICLE_COLLECT_INSTANCE_USING_MULTI_THREAD = 1;</span><span class="cl"><span class="ln">148</span> </span><span class="cl"><span class="ln">149</span>        // Disable Particle Instancing on Mac Editor</span><span class="cl"><span class="ln">150</span>        public static int XD_OPT_PARTICLE_INSTANCING_DISABLE_ON_MAC_EDITOR = 1;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Private/Particles/FastParticleSystem/FastParticleSystemRender.cpp:6192</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Particles/FastParticleSystem/FastParticleSystemRender.cpp:6192" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">实际收集方法并未引用此宏。</div>
+<pre class="code"><span class="cl"><span class="ln">6189</span>    return false;</span><span class="cl"><span class="ln">6190</span>}</span><span class="cl"><span class="ln">6191</span> </span><span class="cl hl"><span class="ln">6192</span>void FFastParticleSystemSceneProxy::CollectInstancedData(const FSceneViewFamily&amp; ViewFamily) const</span><span class="cl"><span class="ln">6193</span>{</span><span class="cl"><span class="ln">6194</span>    if (ViewFamily.EngineShowFlags.Particles)</span><span class="cl"><span class="ln">6195</span>    {</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Private/Particles/FastParticleSystem/FastParticleSystemManager.cpp:260</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Particles/FastParticleSystem/FastParticleSystemManager.cpp:260" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">现有并发命令处理不是这条空开关。</div>
+<pre class="code"><span class="cl"><span class="ln">257</span>                        }</span><span class="cl"><span class="ln">258</span>                        Proxy-&gt;CompleteCommandListExecute(CommandList);</span><span class="cl"><span class="ln">259</span>                    };</span><span class="cl hl"><span class="ln">260</span>                ParallelFor(CommandProxies.Num(), ExecuteCommandList, EParallelForFlags::NormalPriority | EParallelForFlags::PumpRenderingThread);</span><span class="cl"><span class="ln">261</span>            }</span><span class="cl"><span class="ln">262</span>        );</span><span class="cl"><span class="ln">263</span> </span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-changed">架构已变</span></h2>
+<div class="panel"><p>固定 Cascade 的入口是 GetDynamicMeshElements，经 view 调用 emitter 提交；它不对应 XD FastPSC 批实例采集的同名宏。把并行化需求并入负责实例收集的迁移单，不在这里改原生任务同步。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/ParticleSystemSceneProxy.cpp:157</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/ParticleSystemSceneProxy.cpp:157" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">目标提交入口。</div>
+<pre class="code"><span class="cl"><span class="ln">154</span> </span><span class="cl"><span class="ln">155</span>// FPrimitiveSceneProxy interface.</span><span class="cl"><span class="ln">156</span> </span><span class="cl hl"><span class="ln">157</span>void FParticleSystemSceneProxy::GetDynamicMeshElements(const TArray&lt;const FSceneView*&gt;&amp; Views, const FSceneViewFamily&amp; ViewFamily, uint32 VisibilityMap, FMeshElementCollector&amp; Collector) const</span><span class="cl"><span class="ln">158</span>{</span><span class="cl"><span class="ln">159</span>	FInGameScopedCycleCounter InGameCycleCounter(GetScene().GetWorld(), EInGamePerfTrackers::VFXSignificance, EInGamePerfTrackerThreads::RenderThread, bManagingSignificance);</span><span class="cl"><span class="ln">160</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/ParticleSystemSceneProxy.cpp:205</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/ParticleSystemSceneProxy.cpp:205" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">仍有 per-view、per-emitter 约束。</div>
+<pre class="code"><span class="cl"><span class="ln">202</span>					if (VisibilityMap &amp; (1 &lt;&lt; ViewIndex))</span><span class="cl"><span class="ln">203</span>					{</span><span class="cl"><span class="ln">204</span>						const FSceneView* View = Views[ViewIndex];</span><span class="cl hl"><span class="ln">205</span>						Data-&gt;GetDynamicMeshElementsEmitter(this, View, ViewFamily, ViewIndex, Collector);</span><span class="cl"><span class="ln">206</span>						NumDraws++;</span><span class="cl"><span class="ln">207</span>					}</span><span class="cl"><span class="ln">208</span>				}</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-delete">删除</span></h2>
+<div class="panel"><p>去掉只占 UBT 宏表的定义；实际 FPSC 数据流取证与正确性测试由 XD_OPT_PARTICLE_INSTANCING 等功能承担。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>凭名称把 GetDynamicMeshElements 里的 Collector 调用包上 ParallelFor，可能越过材质、资源生命周期及视图顺序约束；这不是恢复本宏行为。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>UE5 不登记这个开关，保留原生提交。若仍要 FPSC 效率，单独测 render collection 与 draw gather，不先把它们合并称‘现有并行开关’。</p><p class="count">宏去留：不再声明（UE5 UBT 宏表中不再声明）　·　工作量：S (&lt;0.5d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/ParticleSystemSceneProxy.cpp:205</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/ParticleSystemSceneProxy.cpp:205" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">保留原生调用顺序；提交阶段不是旧 worker 的无状态复制。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">201</span>				{</span><span class="cl"><span class="ln">202</span>					if (VisibilityMap &amp; (1 &lt;&lt; ViewIndex))</span><span class="cl"><span class="ln">203</span>					{</span><span class="cl"><span class="ln">204</span>						const FSceneView* View = Views[ViewIndex];</span><span class="cl hl"><span class="ln">205</span>						Data-&gt;GetDynamicMeshElementsEmitter(this, View, ViewFamily, ViewIndex, Collector);</span><span class="cl"><span class="ln">206</span>						NumDraws++;</span><span class="cl"><span class="ln">207</span>					}</span><span class="cl"><span class="ln">208</span>				}</span><span class="cl"><span class="ln">209</span>			}</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">删除这些行</span>
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:147</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:147" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">UE5 UBT 清单不登记此宏；不修改 UE4 源码。</div>
+<div class="codehdr">需删除的行（高亮）</div><pre class="code"><span class="cl"><span class="ln">144</span>        public static int XD_OPT_PARTICLE_INSTANCING_DEBUG = 0;</span><span class="cl"><span class="ln">145</span> </span><span class="cl"><span class="ln">146</span>        // Collect Particle Instance using multi-thread method</span><span class="cl hl"><span class="ln">147</span>        public static int XD_OPT_PARTICLE_COLLECT_INSTANCE_USING_MULTI_THREAD = 1;</span><span class="cl"><span class="ln">148</span> </span><span class="cl"><span class="ln">149</span>        // Disable Particle Instancing on Mac Editor</span><span class="cl"><span class="ln">150</span>        public static int XD_OPT_PARTICLE_INSTANCING_DISABLE_ON_MAC_EDITOR = 1;</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>检查游戏 Source 与构建/Shader 没有 token；插件若另增加了调用，要按插件实际工作树而非旧宏表判断。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>确认 UE5 UBT 结果没有旧宏且未引入新的采集分支；用多视口、主分支同发射数量比对 Cascade 显示与采集时长。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-01</span></div>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

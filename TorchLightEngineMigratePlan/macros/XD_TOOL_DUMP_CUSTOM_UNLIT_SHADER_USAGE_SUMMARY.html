@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_TOOL_DUMP_CUSTOM_UNLIT_SHADER_USAGE_SUMMARY · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_TOOL_DUMP_CUSTOM_UNLIT_SHADER_USAGE_SUMMARY</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">记录 Custom Unlit 材质实际选中的光照策略</p>
+<p><span class="chip d-rework">处置：按新架构重做</span> <span class="chip u-changed">UE5：架构已变</span> <span class="chip f-drop">不再声明</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">着色器 / ShaderLib / PSO</span> <span class="chip">根因：调试诊断/日志</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildToolsConfiguration.cs:37</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildToolsConfiguration.cs:37" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDToolsFeatures</code> = <b>0</b></div>
+<div>作者</div><div>Ran Qingsen</div>
+<div>定义提交</div><div class="mono">CL939570 · 2022-06-15 · xd_ue4_engine / swarm-07146055-f964-f6ae-e240-1478f63b6527<br><span class="count">[RQS]默认关闭掉XD_TOOL_DUMP_CUSTOM_UNLIT_SHADER_USAGE_SUMMARY功能</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Run &#x27;DumpCustomUnlitShaderSummary&#x27; command to dump all of the materials which use custom unlit shading model.</pre></div>
+<div>引用规模</div><div>引擎 4 个 #if 块 / 6 行 / 2 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">调试诊断/日志</span></h2>
+<div class="panel"><p><b>为什么存在：</b>CL939539、CL939681 用于核对 PC 与移动的 Custom Unlit 材质到底遇到哪些 lightmap policy，便于收敛着色器组合；是运行期采样，不是对所有资产或已绘像素的普查。默认随后置 0。</p><p><b>改动机制：</b>在 Mobile Base Pass 和 PC CustomUnlit 相关策略路径用 GetFriendlyName 聚合 TMap&lt;FName,TArray&lt;ELightMapPolicyType&gt;&gt;，各有 dump 命令。它观察实际走到代码点的组合；跨世界、先前场景和同名资源可能混入。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildToolsConfiguration.cs:37</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildToolsConfiguration.cs:37" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原 UBT 定义。</div>
+<pre class="code"><span class="cl"><span class="ln">34</span>        public static int XD_TOOL_PIXEL_PICKING_ROLE = 0;</span><span class="cl"><span class="ln">35</span> </span><span class="cl"><span class="ln">36</span>        // Run &#x27;DumpCustomUnlitShaderSummary&#x27; command to dump all of the materials which use custom unlit shading model.</span><span class="cl hl"><span class="ln">37</span>        public static int XD_TOOL_DUMP_CUSTOM_UNLIT_SHADER_USAGE_SUMMARY = 0;</span><span class="cl"><span class="ln">38</span> </span><span class="cl"><span class="ln">39</span>        // Fill lightmap mip&#x27;s color with pure color which used for visualize mips usage</span><span class="cl"><span class="ln">40</span>        public static int XD_TOOL_VISUALIZE_LIGHTMAP_MIPS = 0;</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL939539</span>
+<div class="note">加移动 Custom Unlit 用法 dump。</div>
+<div class="mono count">CL939539 · xd_ue4_engine · 2022-06-15 · swarm-07146055-f964-f6ae-e240-1478f63b6527<br>[RQS][XD_TOOL_DUMP_CUSTOM_UNLIT_SHADER_USAGE_SUMMARY] 添加DumpCustomUnlitShaderSummary命令，用于dump所有材质使用custom unlit的情况</div>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL939681</span>
+<div class="note">另加 PC 路径。</div>
+<div class="mono count">CL939681 · xd_ue4_engine · 2022-06-15 · swarm-07146055-f964-f6ae-e240-1478f63b6527<br>[RQS]增加PC版本使用的DumpCustomUnlitShaderSummaryPC</div>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL939570</span>
+<div class="note">落默认关闭。</div>
+<div class="mono count">CL939570 · xd_ue4_engine · 2022-06-15 · swarm-07146055-f964-f6ae-e240-1478f63b6527<br>[RQS]默认关闭掉XD_TOOL_DUMP_CUSTOM_UNLIT_SHADER_USAGE_SUMMARY功能</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Renderer/Private/MobileBasePass.cpp:111</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/MobileBasePass.cpp:111" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">移动记录点。</div>
+<pre class="code"><span class="cl"><span class="ln">108</span>	)</span><span class="cl"><span class="ln">109</span>{</span><span class="cl"><span class="ln">110</span>#if XD_TOOL_DUMP_CUSTOM_UNLIT_SHADER_USAGE_SUMMARY &amp;&amp; (UE_BUILD_TEST || UE_BUILD_DEVELOPMENT || UE_BUILD_DEBUG)</span><span class="cl hl"><span class="ln">111</span>    RecordCustomUnlitShaderSummary(LightMapPolicyType, Material);</span><span class="cl"><span class="ln">112</span>#endif</span><span class="cl"><span class="ln">113</span> </span><span class="cl"><span class="ln">114</span>	switch (LightMapPolicyType)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Renderer/Private/MobileBasePass.cpp:84-97</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/MobileBasePass.cpp:84" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">统计键是显示名。</div>
+<pre class="code"><span class="cl"><span class="ln">81</span> </span><span class="cl"><span class="ln">82</span>static void RecordCustomUnlitShaderSummary(ELightMapPolicyType LightMapPolicyType, const FMaterial&amp; Material)</span><span class="cl"><span class="ln">83</span>{</span><span class="cl hl"><span class="ln">84</span>    FName MaterialName(*Material.GetFriendlyName());</span><span class="cl hl"><span class="ln">85</span>    if (GCustomUnlitMaterialUsageSummary.Contains(MaterialName))</span><span class="cl hl"><span class="ln">86</span>    {</span><span class="cl hl"><span class="ln">87</span>        TArray&lt;ELightMapPolicyType&gt;&amp; FindedMaterialSummary = GCustomUnlitMaterialUsageSummary[MaterialName];</span><span class="cl hl"><span class="ln">88</span>        FindedMaterialSummary.AddUnique(LightMapPolicyType);</span><span class="cl hl"><span class="ln">89</span>    }</span><span class="cl hl"><span class="ln">90</span>    else</span><span class="cl hl"><span class="ln">91</span>    {</span><span class="cl hl"><span class="ln">92</span>        TArray&lt;ELightMapPolicyType&gt; LightMapPolicyShaderNum;</span><span class="cl hl"><span class="ln">93</span>        LightMapPolicyShaderNum.AddUnique(LightMapPolicyType);</span><span class="cl hl"><span class="ln">94</span> </span><span class="cl hl"><span class="ln">95</span>        GCustomUnlitMaterialUsageSummary.Add(MaterialName, LightMapPolicyShaderNum);</span><span class="cl hl"><span class="ln">96</span>    }</span><span class="cl hl"><span class="ln">97</span>}</span><span class="cl"><span class="ln">98</span> </span><span class="cl"><span class="ln">99</span>#endif // XD_TOOL_DUMP_CUSTOM_UNLIT_SHADER_USAGE_SUMMARY</span><span class="cl"><span class="ln">100</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Renderer/Private/CustomUnlitRendering.cpp:569</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/CustomUnlitRendering.cpp:569" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">桌面自定义 Pass 记录点。</div>
+<pre class="code"><span class="cl"><span class="ln">566</span>)</span><span class="cl"><span class="ln">567</span>{</span><span class="cl"><span class="ln">568</span>#if XD_TOOL_DUMP_CUSTOM_UNLIT_SHADER_USAGE_SUMMARY &amp;&amp; (UE_BUILD_TEST || UE_BUILD_DEVELOPMENT || UE_BUILD_DEBUG)</span><span class="cl hl"><span class="ln">569</span>    RecordCustomUnlitShaderSummaryPC(Policy, Material);</span><span class="cl"><span class="ln">570</span>#endif</span><span class="cl"><span class="ln">571</span> </span><span class="cl"><span class="ln">572</span>    check(bEnableAtmosphericFog == false);</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-changed">架构已变</span></h2>
+<div class="panel"><p>目标 MobileBasePass 与 BasePass 都通过 mesh processor 选择 shader 后创建 mesh draw commands；Custom Unlit 产品路径本身还要迁移。仅有输出日志或 PSO 记录，不能恢复 material→lightmap policy 关联。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/MobileBasePass.cpp:865</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/MobileBasePass.cpp:865" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">移动 pass 创建命令入口。</div>
+<pre class="code"><span class="cl"><span class="ln">862</span>}</span><span class="cl"><span class="ln">863</span> </span><span class="cl"><span class="ln">864</span>template &lt;typename LightMapPolicyType&gt;</span><span class="cl hl"><span class="ln">865</span>bool FMobileBasePassMeshProcessor::Process(</span><span class="cl"><span class="ln">866</span>		const FMeshBatch&amp; RESTRICT MeshBatch,</span><span class="cl"><span class="ln">867</span>		uint64 BatchElementMask,</span><span class="cl"><span class="ln">868</span>		int32 StaticMeshId,</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/MobileBasePass.cpp:951</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/MobileBasePass.cpp:951" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">shader/policy 选择通过后的实际构造点。</div>
+<pre class="code"><span class="cl"><span class="ln">948</span>	TMobileBasePassShaderElementData&lt;LightMapPolicyType&gt; ShaderElementData(LightMapElementData, bCanReceiveCSM);</span><span class="cl"><span class="ln">949</span>	ShaderElementData.InitializeMeshMaterialData(ViewIfDynamicMeshCommand, PrimitiveSceneProxy, MeshBatch, StaticMeshId, false);</span><span class="cl"><span class="ln">950</span> </span><span class="cl hl"><span class="ln">951</span>	BuildMeshDrawCommands(</span><span class="cl"><span class="ln">952</span>		MeshBatch,</span><span class="cl"><span class="ln">953</span>		BatchElementMask,</span><span class="cl"><span class="ln">954</span>		PrimitiveSceneProxy,</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/BasePassRendering.cpp:1777</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/BasePassRendering.cpp:1777" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">桌面普通 pass 入口，实际机制由产品 Custom Unlit 设计决定。</div>
+<pre class="code"><span class="cl"><span class="ln">1774</span>}</span><span class="cl"><span class="ln">1775</span> </span><span class="cl"><span class="ln">1776</span>template&lt;typename LightMapPolicyType&gt;</span><span class="cl hl"><span class="ln">1777</span>bool FBasePassMeshProcessor::Process(</span><span class="cl"><span class="ln">1778</span>	const FMeshBatch&amp; RESTRICT MeshBatch,</span><span class="cl"><span class="ln">1779</span>	uint64 BatchElementMask,</span><span class="cl"><span class="ln">1780</span>	int32 StaticMeshId,</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/BasePassRendering.cpp:1915</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/BasePassRendering.cpp:1915" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">桌面 CPU mesh draw 路径。</div>
+<pre class="code"><span class="cl"><span class="ln">1912</span>			BasePassShaders.PixelShader.GetShader());</span><span class="cl"><span class="ln">1913</span>	}</span><span class="cl"><span class="ln">1914</span> </span><span class="cl hl"><span class="ln">1915</span>	BuildMeshDrawCommands(</span><span class="cl"><span class="ln">1916</span>		MeshBatch,</span><span class="cl"><span class="ln">1917</span>		BatchElementMask,</span><span class="cl"><span class="ln">1918</span>		PrimitiveSceneProxy,</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-rework">按新架构重做</span></h2>
+<div class="panel"><p>按 XD_RENDERING_CUSTOM_UNLIT / XD_PC_RENDERING_CUSTOM_UNLIT 的最终实现挂调试采样；原 macro=0 不复活。用开发包开关和受限采样代替两份全局 TMap。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>在每次 ShaderMap 加载或 AssetRegistry 枚举时记录为已使用：会把所有 Cook 候选当成实际命令，掩盖哪些策略真正出现。</li><li>复制两个无锁全局 TMap，用 GT command 直接遍历：并行 mesh processor 竞争，且同名材质或上一世界记录会覆盖当前 run。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>以场景世代清晰的开发期采样为交付；桌面 Custom Unlit Pass 尚未确定时不启用对应采样。</p><p class="count">宏去留：不再声明（UE5 UBT 宏表中不再声明）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/MobileBasePass.cpp:951</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/MobileBasePass.cpp:951" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">在本函数 shader selection 成功分支登记会话/feature level、shader platform、可辨材质或代理快照 ID、实际 policy；缓存 draw commands 只统计构建事实。不得从渲染线程临时解析任意 UObject。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">947</span> </span><span class="cl"><span class="ln">948</span>	TMobileBasePassShaderElementData&lt;LightMapPolicyType&gt; ShaderElementData(LightMapElementData, bCanReceiveCSM);</span><span class="cl"><span class="ln">949</span>	ShaderElementData.InitializeMeshMaterialData(ViewIfDynamicMeshCommand, PrimitiveSceneProxy, MeshBatch, StaticMeshId, false);</span><span class="cl"><span class="ln">950</span> </span><span class="cl hl"><span class="ln">951</span>	BuildMeshDrawCommands(</span><span class="cl"><span class="ln">952</span>		MeshBatch,</span><span class="cl"><span class="ln">953</span>		BatchElementMask,</span><span class="cl"><span class="ln">954</span>		PrimitiveSceneProxy,</span><span class="cl"><span class="ln">955</span>		MaterialRenderProxy,</span></pre>
+<details open><summary>需移植的 UE4 源代码：Engine/Source/Runtime/Renderer/Private/MobileBasePass.cpp:82-97（16 行）</summary><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Renderer/Private/MobileBasePass.cpp:82-97</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/MobileBasePass.cpp:82" title="在 VS Code 中打开">VS Code ↗</a></span><pre class="code"><span class="cl"><span class="ln">82</span>static void RecordCustomUnlitShaderSummary(ELightMapPolicyType LightMapPolicyType, const FMaterial&amp; Material)</span><span class="cl"><span class="ln">83</span>{</span><span class="cl"><span class="ln">84</span>    FName MaterialName(*Material.GetFriendlyName());</span><span class="cl"><span class="ln">85</span>    if (GCustomUnlitMaterialUsageSummary.Contains(MaterialName))</span><span class="cl"><span class="ln">86</span>    {</span><span class="cl"><span class="ln">87</span>        TArray&lt;ELightMapPolicyType&gt;&amp; FindedMaterialSummary = GCustomUnlitMaterialUsageSummary[MaterialName];</span><span class="cl"><span class="ln">88</span>        FindedMaterialSummary.AddUnique(LightMapPolicyType);</span><span class="cl"><span class="ln">89</span>    }</span><span class="cl"><span class="ln">90</span>    else</span><span class="cl"><span class="ln">91</span>    {</span><span class="cl"><span class="ln">92</span>        TArray&lt;ELightMapPolicyType&gt; LightMapPolicyShaderNum;</span><span class="cl"><span class="ln">93</span>        LightMapPolicyShaderNum.AddUnique(LightMapPolicyType);</span><span class="cl"><span class="ln">94</span> </span><span class="cl"><span class="ln">95</span>        GCustomUnlitMaterialUsageSummary.Add(MaterialName, LightMapPolicyShaderNum);</span><span class="cl"><span class="ln">96</span>    }</span><span class="cl"><span class="ln">97</span>}</span></pre></details>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/BasePassRendering.cpp:1915</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/BasePassRendering.cpp:1915" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">PC 若迁回独立 pass，使用它的对应成功分支，而不是将 BasePass 全部 Unlit 识别为 Custom；若采用 Nanite/其它路径，为实际使用的选路单列覆盖。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">1911</span>			BasePassShaders.VertexShader.GetShader(),</span><span class="cl"><span class="ln">1912</span>			BasePassShaders.PixelShader.GetShader());</span><span class="cl"><span class="ln">1913</span>	}</span><span class="cl"><span class="ln">1914</span> </span><span class="cl hl"><span class="ln">1915</span>	BuildMeshDrawCommands(</span><span class="cl"><span class="ln">1916</span>		MeshBatch,</span><span class="cl"><span class="ln">1917</span>		BatchElementMask,</span><span class="cl"><span class="ln">1918</span>		PrimitiveSceneProxy,</span><span class="cl"><span class="ln">1919</span>		MaterialRenderProxy,</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/MobileBasePass.cpp:839</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/MobileBasePass.cpp:839" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">采集前建立只读对象标识映射；worker-local 缓冲合并或有限队列，显式 Start/Snapshot/Stop。从开发命令返回会话快照，只留稳定字段。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">835</span>	}</span><span class="cl"><span class="ln">836</span>	return true;</span><span class="cl"><span class="ln">837</span>}</span><span class="cl"><span class="ln">838</span> </span><span class="cl hl"><span class="ln">839</span>void FMobileBasePassMeshProcessor::AddMeshBatch(const FMeshBatch&amp; RESTRICT MeshBatch, uint64 BatchElementMask, const FPrimitiveSceneProxy* RESTRICT PrimitiveSceneProxy, int32 StaticMeshId)</span><span class="cl"><span class="ln">840</span>{</span><span class="cl"><span class="ln">841</span>	if (!MeshBatch.bUseForMaterial || </span><span class="cl"><span class="ln">842</span>		(Flags &amp; FMobileBasePassMeshProcessor::EFlags::DoNotCache) == FMobileBasePassMeshProcessor::EFlags::DoNotCache ||</span><span class="cl"><span class="ln">843</span>		(PrimitiveSceneProxy &amp;&amp; !PrimitiveSceneProxy-&gt;ShouldRenderInMainPass()))</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>真正帧级 draw 次数必须另挂执行层，不能从 cached draw 创建次数推导；普通 Unlit 与 Custom Unlit 要分列。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>各用 GLES/Vulkan mobile 和 Win D3D 袖珍场景验证：重复短名、两种 lightmap policy、切图清场、fallback/default 与多线程；核已知材质精确归类。</li><li>关掉采集时没有热路径分配；缓存构建、命令实际执行和 cook 组合输出可区分。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-02</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 4 个 #if 块（2 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/CustomUnlitRendering.cpp:64"><code>Source/Runtime/Renderer/Private/CustomUnlitRendering.cpp</code></a></td><td>64-109</td><td><code>#if XD_TOOL_DUMP_CUSTOM_UNLIT_SHADER_USAGE_SUMMARY &amp;&amp; (UE_BUILD_TEST || UE_BUILD_DEVELOPMENT || UE_BUILD_DEBUG)</code></td><td class="count">CL939681, CL943182</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/CustomUnlitRendering.cpp:568"><code>Source/Runtime/Renderer/Private/CustomUnlitRendering.cpp</code></a></td><td>568-570</td><td><code>#if XD_TOOL_DUMP_CUSTOM_UNLIT_SHADER_USAGE_SUMMARY &amp;&amp; (UE_BUILD_TEST || UE_BUILD_DEVELOPMENT || UE_BUILD_DEBUG)</code></td><td class="count">CL939681</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/MobileBasePass.cpp:54"><code>Source/Runtime/Renderer/Private/MobileBasePass.cpp</code></a></td><td>54-99</td><td><code>#if XD_TOOL_DUMP_CUSTOM_UNLIT_SHADER_USAGE_SUMMARY &amp;&amp; (UE_BUILD_TEST || UE_BUILD_DEVELOPMENT || UE_BUILD_DEBUG)</code></td><td class="count">CL939539, CL939681</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/MobileBasePass.cpp:110"><code>Source/Runtime/Renderer/Private/MobileBasePass.cpp</code></a></td><td>110-112</td><td><code>#if XD_TOOL_DUMP_CUSTOM_UNLIT_SHADER_USAGE_SUMMARY &amp;&amp; (UE_BUILD_TEST || UE_BUILD_DEVELOPMENT || UE_BUILD_DEBUG)</code></td><td class="count">CL939539, CL939681</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

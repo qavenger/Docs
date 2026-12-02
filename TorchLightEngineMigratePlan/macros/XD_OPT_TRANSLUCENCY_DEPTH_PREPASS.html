@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_OPT_TRANSLUCENCY_DEPTH_PREPASS · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_OPT_TRANSLUCENCY_DEPTH_PREPASS</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">删除未被消费的半透明预通道宏</p>
+<p><span class="chip d-delete">处置：删除</span> <span class="chip u-na">UE5：不适用</span> <span class="chip f-drop">不再声明</span> <span class="chip">工作量 S (&lt;0.5d)</span> <span class="chip">渲染管线 / Pass / 后处理</span> <span class="chip">根因：零引用/占位/废弃开关</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:217</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:217" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDOptimizationFeatures</code> = <b>1</b></div>
+<div>作者</div><div>Du Peng</div>
+<div>定义提交</div><div class="mono">CL1396467 · 2023-02-20 · xd_ue4_engine / tl_rqs_mainline3<br><span class="count">1. 尝试修复模拟器上MemAdvisor初始化失败的Bug，并添加调试信息 2. Memreport Full支持输出AkAudioEvent相关内存数据 3. 移除不需要的 XD_OPT_PARTICLE_INSTANCING_DISABLE_ON_MAC_EDITOR 宏 4. XD_RENDEING_ADJUST_PARTICLE_LUMINANCE 重命名为 XD_RENDEING_ADJUST_PARTICLE_LUMINANCE_AND_ALPHA 5. 基于文件MD5判定是否需要编译 - Bug修复 6. 修复搜狗输入法弹窗位置错误 7. Cook一致性DIFF工具支持 8. Sequence RestoreAction Bug修复 （支持AspectRatio Restore） 9. 开启XD_BUG_FIX_MORE_ACCURATE_SOURCE_MOVEMENT_M</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Translucent as Masked in Depth Prepass</pre></div>
+<div>引用规模</div><div>引擎 0 个 #if 块 / 0 行 / 0 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">零引用/占位/废弃开关</span></h2>
+<div class="panel"><p><b>为什么存在：</b>定义旁唯一可证的原意是把半透明当 Masked 绘入 depth prepass。现行 UE4 的引擎源码、shader、插件和游戏文本只命中定义，CL1396467 是批量同步，不能证明原想法已在发布版运行过。</p><p><b>改动机制：</b>UBT 反射把值 1 发给 C++；现行代码没有消费点，不会改变材质分类、PSO 或深度写入。Shader 也不自动收到这个定义。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:216-217</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:216" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">意图与下一行值；用 rg 精确字串核对 Runtime/Developer/Editor/Programs、Plugins、Shaders 与游戏 Source/Plugins，未见使用。</div>
+<pre class="code"><span class="cl"><span class="ln">213</span>        public static int XD_OPTIMIZATION_ALLOW_PARTICLE_USE_CUSTOM_TICK_FREQUENCY = 1;</span><span class="cl"><span class="ln">214</span> </span><span class="cl"><span class="ln">215</span>        /* ----------------------------------------------- DU Peng ------------------------------------------- */</span><span class="cl hl"><span class="ln">216</span>        // Translucent as Masked in Depth Prepass</span><span class="cl hl"><span class="ln">217</span>        public static int XD_OPT_TRANSLUCENCY_DEPTH_PREPASS = 1;</span><span class="cl"><span class="ln">218</span> </span><span class="cl"><span class="ln">219</span>		public static int XD_OPT_MATERIAL_NO_DYNAMIC_POINTLIGHT = 1;</span><span class="cl"><span class="ln">220</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1396467</span>
+<div class="note">定义归因到同步提交；不作为功能实现证据。</div>
+<div class="mono count">CL1396467 · xd_ue4_engine · 2023-02-20 · tl_rqs_mainline3<br>1. 尝试修复模拟器上MemAdvisor初始化失败的Bug，并添加调试信息 2. Memreport Full支持输出AkAudioEvent相关内存数据 3. 移除不需要的 XD_OPT_PARTICLE_INSTANCING_DISABLE_ON_MAC_EDITOR 宏 4. XD_RENDEING_ADJUST_PARTICLE_LUMINANCE 重命名为 XD_RENDEING_ADJUST_PARTICLE_LUMINANCE_AND_ALPHA 5. 基于文件MD5判定是否需要编译 - Bug修复 6. 修复搜狗输入法弹窗位置错误 7. Cook一致性DIFF工具支持 8. Sequence RestoreAction Bug修复 （支持AspectRatio Restore） 9. 开启XD_BUG_FIX_MORE_ACCURATE_SOURCE_MOVEMENT_MODULE_IMPLEMENTAION（解决 瞬移拉丝问题） 10. LUA内存统计功能支持 11. 手柄支持 12. 骨骼动画的剔除计算，改到插件中实现 13. Ribbon支持Pool的方式 优化内存分配和释放 14. Ribbon支持多线程填充数据 15. 粒子合批 支持多线程收集 Instance 16. 粒子降频功能支持 17. LLM Asset 统计口径标签细分 18. IOS 热更</div>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-na">不适用</span></h2>
+<div class="panel"><p>没有现行行为要替代。目标普通深度 pass 明确排除半透明且 PSO 收集也匹配；这一条不能用 r.Mobile.EarlyZPass 之类的上游预通道设置冒充原本不存在的行为。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/DepthRendering.cpp:992-998</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/DepthRendering.cpp:992" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">深度 pass 筛选。</div>
+<pre class="code"><span class="cl"><span class="ln">989</span> </span><span class="cl"><span class="ln">990</span>bool FDepthPassMeshProcessor::TryAddMeshBatch(const FMeshBatch&amp; RESTRICT MeshBatch, uint64 BatchElementMask, const FPrimitiveSceneProxy* RESTRICT PrimitiveSceneProxy, int32 StaticMeshId, const FMaterialRenderProxy&amp; MaterialRenderProxy, const FMaterial&amp; Material)</span><span class="cl"><span class="ln">991</span>{</span><span class="cl hl"><span class="ln">992</span>	const bool bIsTranslucent = IsTranslucentBlendMode(Material);</span><span class="cl hl"><span class="ln">993</span>	bool ShouldRenderInDepthPass = (!PrimitiveSceneProxy || PrimitiveSceneProxy-&gt;ShouldRenderInDepthPass());</span><span class="cl hl"><span class="ln">994</span> </span><span class="cl hl"><span class="ln">995</span>	bool bResult = true;</span><span class="cl hl"><span class="ln">996</span>	if (!bIsTranslucent</span><span class="cl hl"><span class="ln">997</span>		&amp;&amp; ShouldRenderInDepthPass</span><span class="cl hl"><span class="ln">998</span>		&amp;&amp; ShouldIncludeDomainInMeshPass(Material.GetMaterialDomain())</span><span class="cl"><span class="ln">999</span>		&amp;&amp; ShouldIncludeMaterialInDefaultOpaquePass(Material))</span><span class="cl"><span class="ln">1000</span>	{</span><span class="cl"><span class="ln">1001</span>		const bool bSupportPositionOnlyStream = MeshBatch.VertexFactory-&gt;SupportsPositionOnlyStream();</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/DepthRendering.cpp:1132-1138</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/DepthRendering.cpp:1132" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">PSO 收集亦排除半透明，不能只放开 draw gate。</div>
+<pre class="code"><span class="cl"><span class="ln">1129</span>		return;</span><span class="cl"><span class="ln">1130</span>	}</span><span class="cl"><span class="ln">1131</span> </span><span class="cl hl"><span class="ln">1132</span>	const bool bIsTranslucent = IsTranslucentBlendMode(Material);</span><span class="cl hl"><span class="ln">1133</span> </span><span class="cl hl"><span class="ln">1134</span>	// Early out if translucent or material shouldn&#x27;t be used during this pass</span><span class="cl hl"><span class="ln">1135</span>	if (bIsTranslucent ||</span><span class="cl hl"><span class="ln">1136</span>		!PreCacheParams.bRenderInDepthPass ||</span><span class="cl hl"><span class="ln">1137</span>		!ShouldIncludeDomainInMeshPass(Material.GetMaterialDomain()) || </span><span class="cl hl"><span class="ln">1138</span>		!ShouldIncludeMaterialInDefaultOpaquePass(Material))</span><span class="cl"><span class="ln">1139</span>	{</span><span class="cl"><span class="ln">1140</span>		return;</span><span class="cl"><span class="ln">1141</span>	}</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-delete">删除</span></h2>
+<div class="panel"><p>只清除失去消费者的宏，不把历史功能意图变成新迁移范围。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>在 TryAddMeshBatch 把所有 Translucent 当 Masked：混合层会写入不该遮挡的深度，PSO 收集也没有相应 permutation。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>不在 UE5 UBT 表中声明原宏，也不改 FDepthPassMeshProcessor。若项目确实需要个别材料半透明写深度，单列材质/渲染功能任务，不由这个遗留开关全局触发。</p><p class="count">宏去留：不再声明（UE5 UBT 宏表中不再声明）　·　工作量：S (&lt;0.5d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/DepthRendering.cpp:996-1000</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/DepthRendering.cpp:996" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">维持目标普通 depth pass 分类；无需迁旧代码。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">992</span>	const bool bIsTranslucent = IsTranslucentBlendMode(Material);</span><span class="cl"><span class="ln">993</span>	bool ShouldRenderInDepthPass = (!PrimitiveSceneProxy || PrimitiveSceneProxy-&gt;ShouldRenderInDepthPass());</span><span class="cl"><span class="ln">994</span> </span><span class="cl"><span class="ln">995</span>	bool bResult = true;</span><span class="cl hl"><span class="ln">996</span>	if (!bIsTranslucent</span><span class="cl hl"><span class="ln">997</span>		&amp;&amp; ShouldRenderInDepthPass</span><span class="cl hl"><span class="ln">998</span>		&amp;&amp; ShouldIncludeDomainInMeshPass(Material.GetMaterialDomain())</span><span class="cl hl"><span class="ln">999</span>		&amp;&amp; ShouldIncludeMaterialInDefaultOpaquePass(Material))</span><span class="cl hl"><span class="ln">1000</span>	{</span><span class="cl"><span class="ln">1001</span>		const bool bSupportPositionOnlyStream = MeshBatch.VertexFactory-&gt;SupportsPositionOnlyStream();</span><span class="cl"><span class="ln">1002</span>		const bool bVFTypeSupportsNullPixelShader = MeshBatch.VertexFactory-&gt;SupportsNullPixelShader();</span><span class="cl"><span class="ln">1003</span>		const bool bModifiesMeshPosition = DoMaterialAndPrimitiveModifyMeshPosition(Material, PrimitiveSceneProxy);</span><span class="cl"><span class="ln">1004</span>		bool bPositionOnly = false;</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>目标其他专用深度/半透明功能和普通 depth prepass 不是同一条路径，不在此删除。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>比较迁移 UBT 输入清单，确认不发此宏；编译样例 UE5 场景，确保半透明重叠效果不因清理变成 Masked，Masked occluder 仍参与普通 depth prepass。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-02</span></div>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_MISC_DEBUG_BODY_INSTANCE_NAMES_INCLUDE_DEV · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_MISC_DEBUG_BODY_INSTANCE_NAMES_INCLUDE_DEV</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">开发包零缩放物体补充资产名</p>
+<p><span class="chip d-carry">处置：携带补丁并反馈上游</span> <span class="chip u-changed">UE5：架构已变</span> <span class="chip f-keep">保留同名宏 = 1</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">动画 / 物理 / 骨骼网格</span> <span class="chip">根因：调试诊断/日志</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:65</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:65" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDNewInterfaces</code> = <b>1</b></div>
+<div>作者</div><div>Ran Qingsen</div>
+<div>定义提交</div><div class="mono">CL912723 · 2022-05-25 · xd_ue4_engine / swarm-07146055-f964-f6ae-e240-1478f63b6527<br><span class="count">[RQS]为Initialising Body : Scale3D is (nearly) zero添加在DEV包下Log资产名字支持</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Log &quot;Initialising Body : Scale3D is (nearly) zero&quot; component&#x27;s name in dev mode</pre></div>
+<div>引用规模</div><div>引擎 1 个 #if 块 / 1 行 / 1 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">调试诊断/日志</span></h2>
+<div class="panel"><p><b>为什么存在：</b>CL912723 要的是打包 Development 出 `Initialising Body : Scale3D is (nearly) zero` 时能定位组件/资产。原条件在通常无 Editor data、非 Debug 的开发包中没命名；不是允许零缩放创建。</p><p><b>改动机制：</b>BodyInstance.h 的唯一宏分支给 USE_BODYINSTANCE_DEBUG_NAMES 增 UE_BUILD_DEVELOPMENT，带动 UE4 的 GetDebugDebugName、CharDebugName 与 ActorParams 全链；仍排除 Shipping/Test 和 NO_LOGGING。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:65</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:65" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">默认开启开发包命名。</div>
+<pre class="code"><span class="cl"><span class="ln">62</span>        public static int XD_MISC_POP_UP_ERROR_MSG_BOX_WHEN_DEPTH_ACESS_UNMATCH = 0;</span><span class="cl"><span class="ln">63</span> </span><span class="cl"><span class="ln">64</span>        // Log &quot;Initialising Body : Scale3D is (nearly) zero&quot; component&#x27;s name in dev mode</span><span class="cl hl"><span class="ln">65</span>        public static int XD_MISC_DEBUG_BODY_INSTANCE_NAMES_INCLUDE_DEV = 1;</span><span class="cl"><span class="ln">66</span> </span><span class="cl"><span class="ln">67</span>        // Ignore gesture long press event (don&#x27;t lost focus)</span><span class="cl"><span class="ln">68</span>        public static int XD_MISC_WIDGET_IGNORE_GESTURE_LONG_PRESS_EVENT = 1;</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL912723</span>
+<div class="note">明确要求 Dev 包零缩放警告带资产名。</div>
+<div class="mono count">CL912723 · xd_ue4_engine · 2022-05-25 · swarm-07146055-f964-f6ae-e240-1478f63b6527<br>[RQS]为Initialising Body : Scale3D is (nearly) zero添加在DEV包下Log资产名字支持</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Classes/PhysicsEngine/BodyInstance.h:59-62</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Classes/PhysicsEngine/BodyInstance.h:59" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">与 :61 比只有 Development。</div>
+<pre class="code"><span class="cl"><span class="ln">56</span>struct FBodyInstnace;</span><span class="cl"><span class="ln">57</span> </span><span class="cl"><span class="ln">58</span>#if XD_MISC_DEBUG_BODY_INSTANCE_NAMES_INCLUDE_DEV</span><span class="cl hl"><span class="ln">59</span>#define USE_BODYINSTANCE_DEBUG_NAMES ((WITH_EDITORONLY_DATA || UE_BUILD_DEBUG || UE_BUILD_DEVELOPMENT || LOOKING_FOR_PERF_ISSUES || CHAOS_CHECKED) &amp;&amp; !(UE_BUILD_SHIPPING || UE_BUILD_TEST) &amp;&amp; !NO_LOGGING)</span><span class="cl hl"><span class="ln">60</span>#else</span><span class="cl hl"><span class="ln">61</span>#define USE_BODYINSTANCE_DEBUG_NAMES ((WITH_EDITORONLY_DATA || UE_BUILD_DEBUG || LOOKING_FOR_PERF_ISSUES || CHAOS_CHECKED) &amp;&amp; !(UE_BUILD_SHIPPING || UE_BUILD_TEST) &amp;&amp; !NO_LOGGING)</span><span class="cl hl"><span class="ln">62</span>#endif</span><span class="cl"><span class="ln">63</span> </span><span class="cl"><span class="ln">64</span>/** Helper struct to specify spawn behavior */</span><span class="cl"><span class="ln">65</span>struct FInitBodySpawnParams</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Private/PhysicsEngine/BodyInstance.cpp:1180</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/PhysicsEngine/BodyInstance.cpp:1180" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">旧名字构建入口。</div>
+<pre class="code"><span class="cl"><span class="ln">1177</span>	, DisableQueryOnlyActors(!!CDisableQueryOnlyActors.GetValueOnGameThread())</span><span class="cl"><span class="ln">1178</span>{</span><span class="cl"><span class="ln">1179</span>#if USE_BODYINSTANCE_DEBUG_NAMES</span><span class="cl hl"><span class="ln">1180</span>	PhysXName = GetDebugDebugName(PrimitiveComp, BodySetup, DebugName);</span><span class="cl"><span class="ln">1181</span>#endif</span><span class="cl"><span class="ln">1182</span>}</span><span class="cl"><span class="ln">1183</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Private/PhysicsEngine/BodyInstance.cpp:4001</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/PhysicsEngine/BodyInstance.cpp:4001" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原警告位置。</div>
+<pre class="code"><span class="cl"><span class="ln">3998</span>{</span><span class="cl"><span class="ln">3999</span>	if(Transform.GetScale3D().IsNearlyZero())</span><span class="cl"><span class="ln">4000</span>	{</span><span class="cl hl"><span class="ln">4001</span>		UE_LOG(LogPhysics, Warning, TEXT(&quot;Initialising Body : Scale3D is (nearly) zero: %s&quot;), *DebugName);</span><span class="cl"><span class="ln">4002</span>		return false;</span><span class="cl"><span class="ln">4003</span>	}</span><span class="cl"><span class="ln">4004</span> </span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-changed">架构已变</span></h2>
+<div class="panel"><p>5.8.4 默认以 CHAOS_DEBUG_NAME 决定整条调试名，常规未开会走 &lt;NoName&gt;。当前 CreateShapesAndActors 允许工作线程，告警时还没给 Instance 赋 Owner；不能等同于旧 UE4 同步命名。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Classes/PhysicsEngine/BodyInstance.h:96</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Classes/PhysicsEngine/BodyInstance.h:96" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">不再因 Development 自动选入。</div>
+<pre class="code"><span class="cl"><span class="ln">93</span>#define CHAOS_DEBUG_NAME 0</span><span class="cl"><span class="ln">94</span>#endif</span><span class="cl"><span class="ln">95</span> </span><span class="cl hl"><span class="ln">96</span>#define USE_BODYINSTANCE_DEBUG_NAMES (!NO_LOGGING &amp;&amp; CHAOS_DEBUG_NAME)</span><span class="cl"><span class="ln">97</span> </span><span class="cl"><span class="ln">98</span>/** Helper struct to specify spawn behavior */</span><span class="cl"><span class="ln">99</span>struct FInitBodySpawnParams</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Experimental/Chaos/Public/Chaos/ChaosDebugNameDefines.h:6</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Experimental/Chaos/Public/Chaos/ChaosDebugNameDefines.h:6" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">不改变全局 Chaos 编译条件。</div>
+<pre class="code"><span class="cl"><span class="ln">3</span>#pragma once</span><span class="cl"><span class="ln">4</span> </span><span class="cl"><span class="ln">5</span>#ifndef CHAOS_DEBUG_NAME</span><span class="cl hl"><span class="ln">6</span>#define CHAOS_DEBUG_NAME 0</span><span class="cl"><span class="ln">7</span>#endif</span><span class="cl"><span class="ln">8</span> </span><span class="cl"><span class="ln">9</span>#ifndef CHAOS_SOLVER_DEBUG_NAME</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/PhysicsEngine/BodyInstance.cpp:1398-1406</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/PhysicsEngine/BodyInstance.cpp:1398" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">未缓存 debug name 时的 fallback。</div>
+<pre class="code"><span class="cl"><span class="ln">1395</span>template&lt;typename InAllocatorType&gt;</span><span class="cl"><span class="ln">1396</span>const FString&amp; GetBodyInstanceDebugName(TInitBodiesHelperBase&lt;InAllocatorType&gt;&amp; InitHelper)</span><span class="cl"><span class="ln">1397</span>{</span><span class="cl hl"><span class="ln">1398</span>	static FString NullName = &quot;&lt;NoName&gt;&quot;;</span><span class="cl hl"><span class="ln">1399</span> </span><span class="cl hl"><span class="ln">1400</span>#if USE_BODYINSTANCE_DEBUG_NAMES</span><span class="cl hl"><span class="ln">1401</span>	if (InitHelper.DebugName.IsValid())</span><span class="cl hl"><span class="ln">1402</span>	{</span><span class="cl hl"><span class="ln">1403</span>		return *InitHelper.DebugName.Get();</span><span class="cl hl"><span class="ln">1404</span>	}</span><span class="cl hl"><span class="ln">1405</span>#endif</span><span class="cl hl"><span class="ln">1406</span>	return NullName;</span><span class="cl"><span class="ln">1407</span>}</span><span class="cl"><span class="ln">1408</span> </span><span class="cl"><span class="ln">1409</span>bool ValidateTransformScale(const FTransform&amp; Transform, const FString&amp; DebugName)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/PhysicsEngine/BodyInstance.cpp:1413</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/PhysicsEngine/BodyInstance.cpp:1413" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">现有日志，保留返回和形状行为。</div>
+<pre class="code"><span class="cl"><span class="ln">1410</span>{</span><span class="cl"><span class="ln">1411</span>	if (Transform.GetScale3D().IsNearlyZero())</span><span class="cl"><span class="ln">1412</span>	{</span><span class="cl hl"><span class="ln">1413</span>		UE_LOGF(LogPhysics, Warning, &quot;Initialising Body : Scale3D is (nearly) zero: %ls&quot;, *DebugName);</span><span class="cl"><span class="ln">1414</span>		return false;</span><span class="cl"><span class="ln">1415</span>	}</span><span class="cl"><span class="ln">1416</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Classes/PhysicsEngine/BodyInstance.h:71</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Classes/PhysicsEngine/BodyInstance.h:71" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">异步数据对象，可加只读 FName。</div>
+<pre class="code"><span class="cl"><span class="ln">68</span>	void GetReferencedObjects(TSet&lt;UObject*&gt;&amp; OutReferencedObjects);</span><span class="cl"><span class="ln">69</span> </span><span class="cl"><span class="ln">70</span>	// Cached body setup resolved on GT</span><span class="cl hl"><span class="ln">71</span>	UBodySetup* ResolvedBodySetup = nullptr;</span><span class="cl"><span class="ln">72</span> </span><span class="cl"><span class="ln">73</span>	// Cached simple material raw ptr</span><span class="cl"><span class="ln">74</span>	UPhysicalMaterial* ResolvedSimpleMaterial = nullptr;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/PhysicsEngine/BodyInstance.cpp:5077</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/PhysicsEngine/BodyInstance.cpp:5077" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">在发布 async 输入前取得源对象。</div>
+<pre class="code"><span class="cl"><span class="ln">5074</span>	FBodyInstance::GetComplexPhysicalMaterials(this, TWeakObjectPtr&lt;UPrimitiveComponent&gt;(), NewPhysicsCreationInputs-&gt;ResolvedComplexMaterials, &amp;NewPhysicsCreationInputs-&gt;ResolvedComplexMasks, InBodyInstanceOwner);</span><span class="cl"><span class="ln">5075</span> </span><span class="cl"><span class="ln">5076</span>	// Pre-compute collision filter data (avoids OwnerComponent/SourceObject weak ptr access on worker thread)</span><span class="cl hl"><span class="ln">5077</span>	UObject* SourceObj = UE::Private::GetSourceObject(InOwnerComponent, InBodyInstanceOwner);</span><span class="cl"><span class="ln">5078</span>	FBodyInstance::BuildBodyFilterData(this, InOwnerComponent, SourceObj, OwnerBodySetup, NewPhysicsCreationInputs-&gt;ResolvedCollisionData.CollisionFilterData);</span><span class="cl"><span class="ln">5079</span>	const bool bUseComplexAsSimple = OwnerBodySetup ? OwnerBodySetup-&gt;GetCollisionTraceFlag() == CTF_UseComplexAsSimple : false;</span><span class="cl"><span class="ln">5080</span>	FBodyInstance::BuildBodyCollisionFlags(NewPhysicsCreationInputs-&gt;ResolvedCollisionData.CollisionFlags, GetCollisionEnabled(), bUseComplexAsSimple);</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/PhysicsEngine/BodyInstance.cpp:1497</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/PhysicsEngine/BodyInstance.cpp:1497" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">异步也走这里，且在给 Instance 赋 OwnerComponent 前。</div>
+<pre class="code"><span class="cl"><span class="ln">1494</span> </span><span class="cl"><span class="ln">1495</span>		// Log some warnings for unexpected transforms, but treat NaNs as errors</span><span class="cl"><span class="ln">1496</span>		const FString&amp; SafeDebugName = GetBodyInstanceDebugName(*this);</span><span class="cl hl"><span class="ln">1497</span>		ValidateTransformScale(Transform, SafeDebugName);</span><span class="cl"><span class="ln">1498</span>		ValidateTransformMirror(Transform, SafeDebugName, BodySetup-&gt;bGenerateMirroredCollision, BodySetup-&gt;bGenerateNonMirroredCollision);</span><span class="cl"><span class="ln">1499</span>		const bool bValidTransform = ValidateTransformNaN(Transform, SafeDebugName, BodySetup-&gt;BoneName);</span><span class="cl"><span class="ln">1500</span>		if (!bValidTransform)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Classes/PhysicsEngine/BodyInstance.h:1569</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Classes/PhysicsEngine/BodyInstance.h:1569" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">异步 worker 用缓存。</div>
+<pre class="code"><span class="cl"><span class="ln">1566</span>	 * Returns nullptr on the game thread or if no cache is available.</span><span class="cl"><span class="ln">1567</span>	 * Use this to safely branch between cached data (off-GT) and live data (on-GT).</span><span class="cl"><span class="ln">1568</span>	 */</span><span class="cl hl"><span class="ln">1569</span>	ENGINE_API const FBodyInstancePhysicsCreationInputs* GetAsyncPhysicsCreationInputs() const;</span><span class="cl"><span class="ln">1570</span> </span><span class="cl"><span class="ln">1571</span>private:</span><span class="cl"><span class="ln">1572</span> </span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-carry">携带补丁并反馈上游</span></h2>
+<div class="panel"><p>保留同名诊断开关，窄改 warning 上下文，不多开所有 Chaos 命名功能。稳定后可将缺少异步安全上下文的问题反馈上游。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>把 UE4 条件直接覆盖 UE5，或只在一个模块设 CHAOS_DEBUG_NAME=1：会牵涉条件结构布局/跨模块及常驻 debug 名字开销。</li><li>告警前用 Instance-&gt;GetBodyDebugName() 读 OwnerComponent；目前 Instance 未完成绑定，异步 worker 还不能临时解引用弱指针或查询 outer 链。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>保留原零缩放检查，仅在 Development 命名缺失时补上下文。同步 GT 即时取名；异步沿当前输入传 FName，工作线程只读。</p><p class="count">宏去留：保留同名宏（UE5 UBT 宏表中声明 <code>XD_MISC_DEBUG_BODY_INSTANCE_NAMES_INCLUDE_DEV = 1</code>，见 <a href="../ubt.html">UBT 方案</a>）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Classes/PhysicsEngine/BodyInstance.h:71</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Classes/PhysicsEngine/BodyInstance.h:71" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">只扩展异步输入，不持有新的 UObject 引用或串改 Chaos actor。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">66</span>struct FBodyInstancePhysicsCreationInputs</span><span class="cl"><span class="ln">67</span>{</span><span class="cl"><span class="ln">68</span>	void GetReferencedObjects(TSet&lt;UObject*&gt;&amp; OutReferencedObjects);</span><span class="cl"><span class="ln">69</span> </span><span class="cl"><span class="ln">70</span>	// Cached body setup resolved on GT</span><span class="cl hl"><span class="ln">71</span>	UBodySetup* ResolvedBodySetup = nullptr;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">72</span> </span><span class="cl"><span class="ln">73</span>	// Cached simple material raw ptr</span><span class="cl"><span class="ln">74</span>	UPhysicalMaterial* ResolvedSimpleMaterial = nullptr;</span><span class="cl"><span class="ln">75</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c207">复制</button></div><pre class="paste" id="c207">#if XD_MISC_DEBUG_BODY_INSTANCE_NAMES_INCLUDE_DEV &amp;&amp; UE_BUILD_DEVELOPMENT &amp;&amp; !NO_LOGGING
+	FName ZeroScaleOwnerName;
+	FName ZeroScaleSourceName;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/PhysicsEngine/BodyInstance.cpp:5077</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/PhysicsEngine/BodyInstance.cpp:5077" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">在同一 GT 快照里记录实际源对象，必要时回退 BodySetup。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">5072</span>	NewPhysicsCreationInputs-&gt;ResolvedBodySetup = OwnerBodySetup;</span><span class="cl"><span class="ln">5073</span>	NewPhysicsCreationInputs-&gt;ResolvedSimpleMaterial = FBodyInstance::GetSimplePhysicalMaterial(this, TWeakObjectPtr&lt;UPrimitiveComponent&gt;(), OwnerBodySetup, InBodyInstanceOwner);</span><span class="cl"><span class="ln">5074</span>	FBodyInstance::GetComplexPhysicalMaterials(this, TWeakObjectPtr&lt;UPrimitiveComponent&gt;(), NewPhysicsCreationInputs-&gt;ResolvedComplexMaterials, &amp;NewPhysicsCreationInputs-&gt;ResolvedComplexMasks, InBodyInstanceOwner);</span><span class="cl"><span class="ln">5075</span> </span><span class="cl"><span class="ln">5076</span>	// Pre-compute collision filter data (avoids OwnerComponent/SourceObject weak ptr access on worker thread)</span><span class="cl hl"><span class="ln">5077</span>	UObject* SourceObj = UE::Private::GetSourceObject(InOwnerComponent, InBodyInstanceOwner);</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">5078</span>	FBodyInstance::BuildBodyFilterData(this, InOwnerComponent, SourceObj, OwnerBodySetup, NewPhysicsCreationInputs-&gt;ResolvedCollisionData.CollisionFilterData);</span><span class="cl"><span class="ln">5079</span>	const bool bUseComplexAsSimple = OwnerBodySetup ? OwnerBodySetup-&gt;GetCollisionTraceFlag() == CTF_UseComplexAsSimple : false;</span><span class="cl"><span class="ln">5080</span>	FBodyInstance::BuildBodyCollisionFlags(NewPhysicsCreationInputs-&gt;ResolvedCollisionData.CollisionFlags, GetCollisionEnabled(), bUseComplexAsSimple);</span><span class="cl"><span class="ln">5081</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c208">复制</button></div><pre class="paste" id="c208">#if XD_MISC_DEBUG_BODY_INSTANCE_NAMES_INCLUDE_DEV &amp;&amp; UE_BUILD_DEVELOPMENT &amp;&amp; !NO_LOGGING
+	NewPhysicsCreationInputs-&gt;ZeroScaleOwnerName = InOwnerComponent ? InOwnerComponent-&gt;GetFName() : NAME_None;
+	const UObject* ScaleSource = SourceObj ? SourceObj : OwnerBodySetup;
+	NewPhysicsCreationInputs-&gt;ZeroScaleSourceName = ScaleSource ? ScaleSource-&gt;GetFName() : NAME_None;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/PhysicsEngine/BodyInstance.cpp:1497</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/PhysicsEngine/BodyInstance.cpp:1497" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">只在缺名且将报错时格式化。缓存不可用就保留原日志；不改另外的 mirror/NaN 输出和控制流。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">1494</span> </span><span class="cl"><span class="ln">1495</span>		// Log some warnings for unexpected transforms, but treat NaNs as errors</span><span class="cl"><span class="ln">1496</span>		const FString&amp; SafeDebugName = GetBodyInstanceDebugName(*this);</span><span class="cl hl"><span class="ln">1497</span>		ValidateTransformScale(Transform, SafeDebugName);</span><span class="cl"><span class="ln">1498</span>		ValidateTransformMirror(Transform, SafeDebugName, BodySetup-&gt;bGenerateMirroredCollision, BodySetup-&gt;bGenerateNonMirroredCollision);</span><span class="cl"><span class="ln">1499</span>		const bool bValidTransform = ValidateTransformNaN(Transform, SafeDebugName, BodySetup-&gt;BoneName);</span><span class="cl"><span class="ln">1500</span>		if (!bValidTransform)</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c209">复制</button></div><pre class="paste" id="c209">#if XD_MISC_DEBUG_BODY_INSTANCE_NAMES_INCLUDE_DEV &amp;&amp; UE_BUILD_DEVELOPMENT &amp;&amp; !NO_LOGGING
+		if (Transform.GetScale3D().IsNearlyZero() &amp;&amp; SafeDebugName == TEXT(&quot;&lt;NoName&gt;&quot;))
+		{
+			if (bIsInGameThread)
+			{
+				const UObject* ScaleSource = SourceObject ? SourceObject : BodySetup;
+				ValidateTransformScale(Transform, FString::Printf(TEXT(&quot;%s; asset=%s&quot;), *GetPathNameSafe(PrimitiveComp), *GetPathNameSafe(ScaleSource)));
+			}
+			else if (const FBodyInstancePhysicsCreationInputs* Cached = Instance-&gt;GetAsyncPhysicsCreationInputs())
+			{
+				ValidateTransformScale(Transform, FString::Printf(TEXT(&quot;%s; asset=%s&quot;), *Cached-&gt;ZeroScaleOwnerName.ToString(), *Cached-&gt;ZeroScaleSourceName.ToString()));
+			}
+			else
+			{
+				ValidateTransformScale(Transform, SafeDebugName);
+			}
+		}
+		else
+#endif
+		{
+			ValidateTransformScale(Transform, SafeDebugName);
+		}</pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>同步名可带完整路径，异步为简单 FName，重名时需配合测试关卡信息。不以 Editor 内打开上游命名作为 Development 回归。</li><li>独立 ValidateTransform 调用目前不经 CreateShapesAndActors；若实际故障来自另一入口先收栈，不扩散更改。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>在 Cooked Development 以零缩放碰撞体分别触发同步/受支持的 p.Chaos.EnableAsyncInitBody 路径，确认同一 warning 附组件及资产标识且次数不增。正常缩放为负例。</li><li>宏 0、Shipping/Test、NO_LOGGING 的代码不包含附加字段与诊断；批量流送测创建耗时和分配，验证 shape、mass、collision 行为未变。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-01</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 1 个 #if 块（1 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Classes/PhysicsEngine/BodyInstance.h:58"><code>Source/Runtime/Engine/Classes/PhysicsEngine/BodyInstance.h</code></a></td><td>58-62</td><td><code>#if XD_MISC_DEBUG_BODY_INSTANCE_NAMES_INCLUDE_DEV | #else </code></td><td class="count">CL912723, CL417223</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

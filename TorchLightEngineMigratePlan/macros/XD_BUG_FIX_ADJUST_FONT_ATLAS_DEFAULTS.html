@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_BUG_FIX_ADJUST_FONT_ATLAS_DEFAULTS · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_BUG_FIX_ADJUST_FONT_ATLAS_DEFAULTS</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">按目标设备调节字体图集回收阈值</p>
+<p><span class="chip d-upstream">处置：改用上游接口</span> <span class="chip u-fixed">UE5：上游已修复/已有等价</span> <span class="chip f-drop">不再声明</span> <span class="chip">工作量 S (&lt;0.5d)</span> <span class="chip">UI / Slate / UMG / 字体</span> <span class="chip">根因：性能/内存/包体优化</span> <span class="chip rv-ok">R2 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:325</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:325" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDFixBugFeatures</code> = <b>1</b></div>
+<div>作者</div><div>Gong Bailiang</div>
+<div>定义提交</div><div class="mono">CL3048596 · 2024-12-19 · tl_bot_01 / torch_zjj_gongbailiang_TestUGS<br><span class="count">tl_gongbailiang_test | 【TORCHLIGHT-157189】：[XDE] FontAtlas 默认参数调整| [ZJJ_NormalNode] | shelved_cl:3001865 | 个人服版本号：3048330 , ori_workspace_is:tl_gongbailiang_test&gt; |[Label_Mark][ZJJ_Submit_Final][Code_Frontend_Engine][Label_Mark]</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Adjust font atlas default values, avoiding ui flickering
+See https://xindong.atlassian.net/browse/UE4-6450</pre></div>
+<div>引用规模</div><div>引擎 3 个 #if 块 / 3 行 / 1 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">性能/内存/包体优化</span></h2>
+<div class="panel"><p><b>为什么存在：</b>TORCHLIGHT-157189/CL3048596 调整 FontAtlas 默认值。代码表明改动是让页容量/短期增长更宽松并在非编辑器的 flush 保留 FreeType 数据，以减少反复栅格化/重载；并非修复字体缺字或内存泄露，原工单未给收益数。</p><p><b>改动机制：</b>FontCache 的默认阈值从 1 到 4、允许增长窗口 1 到 2 帧、UnloadFreeTypeDataOnFlush 从 1 到 0；三项均本来就是控制台变量，仍有 flush。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:325</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:325" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原始宏名、定义和值。</div>
+<pre class="code"><span class="cl"><span class="ln">322</span> </span><span class="cl"><span class="ln">323</span>        // Adjust font atlas default values, avoiding ui flickering</span><span class="cl"><span class="ln">324</span>        // See https://xindong.atlassian.net/browse/UE4-6450</span><span class="cl hl"><span class="ln">325</span>        public static int XD_BUG_FIX_ADJUST_FONT_ATLAS_DEFAULTS = 1;</span><span class="cl"><span class="ln">326</span> </span><span class="cl"><span class="ln">327</span>        // Fix a bug when a check in AudioDecoderAAC_Apple.cpp - FElectraAudioDecoderAAC_Apple::FAudioConverterInstance::AudioToolbox_ComplexInputCallback</span><span class="cl"><span class="ln">328</span>        // will always be triggered regardlessly</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL3048596</span>
+<div class="note">提交只记录 FontAtlas 默认参数调整。</div>
+<div class="mono count">CL3048596 · tl_bot_01 · 2024-12-19 · torch_zjj_gongbailiang_TestUGS<br>tl_gongbailiang_test | 【TORCHLIGHT-157189】：[XDE] FontAtlas 默认参数调整| [ZJJ_NormalNode] | shelved_cl:3001865 | 个人服版本号：3048330 , ori_workspace_is:tl_gongbailiang_test&gt; |[Label_Mark][ZJJ_Submit_Final][Code_Frontend_Engine][Label_Mark]</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:36</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:36" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原生默认 1，对照宏后 4。</div>
+<pre class="code"><span class="cl"><span class="ln">33</span>	);</span><span class="cl"><span class="ln">34</span> </span><span class="cl"><span class="ln">35</span>#if XD_BUG_FIX_ADJUST_FONT_ATLAS_DEFAULTS</span><span class="cl hl"><span class="ln">36</span>static int32 InitialMaxAtlasPagesBeforeFlushRequest = 4;</span><span class="cl"><span class="ln">37</span>#else</span><span class="cl"><span class="ln">38</span>static int32 InitialMaxAtlasPagesBeforeFlushRequest = 1;</span><span class="cl"><span class="ln">39</span>#endif</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:52</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:52" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">短期并发页增长窗口。</div>
+<pre class="code"><span class="cl"><span class="ln">49</span>	TEXT(&quot;The number of large glyph font textures initially.&quot;));</span><span class="cl"><span class="ln">50</span> </span><span class="cl"><span class="ln">51</span>#if XD_BUG_FIX_ADJUST_FONT_ATLAS_DEFAULTS</span><span class="cl hl"><span class="ln">52</span>static int32 GrowFontAtlasFrameWindow = 2;</span><span class="cl"><span class="ln">53</span>#else</span><span class="cl"><span class="ln">54</span>static int32 GrowFontAtlasFrameWindow = 1;</span><span class="cl"><span class="ln">55</span>#endif</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:68</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:68" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">是否清 FreeType 数据。</div>
+<pre class="code"><span class="cl"><span class="ln">65</span>	TEXT(&quot;The number of frames within the large font glyph pool will resize rather than flush.&quot;));</span><span class="cl"><span class="ln">66</span> </span><span class="cl"><span class="ln">67</span>#if XD_BUG_FIX_ADJUST_FONT_ATLAS_DEFAULTS</span><span class="cl hl"><span class="ln">68</span>static int32 UnloadFreeTypeDataOnFlush = 0;</span><span class="cl"><span class="ln">69</span>#else</span><span class="cl"><span class="ln">70</span>static int32 UnloadFreeTypeDataOnFlush = 1;</span><span class="cl"><span class="ln">71</span>#endif</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-fixed">上游已修复/已有等价</span></h2>
+<div class="panel"><p>5.8.4 保留同名三个 CVar。FSlateFlushableAtlasCache 把灰度、彩色和 MSDF 阈值各自计算，非图集纹理用独立 CVar；FontCache 的 Editor 强制清 FreeType 缓存，即使 unload 配置为 0。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:32</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:32" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">只改初始阈值，不改 atlas 单页物理尺寸。</div>
+<pre class="code"><span class="cl"><span class="ln">29</span> </span><span class="cl"><span class="ln">30</span>static FAtlasFlushParams FontAtlasFlushParams;</span><span class="cl"><span class="ln">31</span>FAutoConsoleVariableRef CVarMaxAtlasPagesBeforeFlush(</span><span class="cl hl"><span class="ln">32</span>	TEXT(&quot;Slate.MaxFontAtlasPagesBeforeFlush&quot;),</span><span class="cl"><span class="ln">33</span>	FontAtlasFlushParams.InitialMaxAtlasPagesBeforeFlushRequest,</span><span class="cl"><span class="ln">34</span>	TEXT(&quot;The number of font atlas textures created and used before we flush the font cache if a texture atlas is full&quot;));</span><span class="cl"><span class="ln">35</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:42</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:42" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">目标保留增长窗口 CVar。</div>
+<pre class="code"><span class="cl"><span class="ln">39</span>	TEXT(&quot;The number of large glyph font textures initially.&quot;));</span><span class="cl"><span class="ln">40</span> </span><span class="cl"><span class="ln">41</span>FAutoConsoleVariableRef CVarGrowFontAtlasFrameWindow(</span><span class="cl hl"><span class="ln">42</span>	TEXT(&quot;Slate.GrowFontAtlasFrameWindow&quot;),</span><span class="cl"><span class="ln">43</span>	FontAtlasFlushParams.GrowAtlasFrameWindow,</span><span class="cl"><span class="ln">44</span>	TEXT(&quot;The number of frames within the font atlas will resize rather than flush.&quot;));</span><span class="cl"><span class="ln">45</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:53</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:53" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">与持久数据释放相关，不是全部 atlas flush。</div>
+<pre class="code"><span class="cl"><span class="ln">50</span> </span><span class="cl"><span class="ln">51</span>static int32 UnloadFreeTypeDataOnFlush = 1;</span><span class="cl"><span class="ln">52</span>FAutoConsoleVariableRef CVarUnloadFreeTypeDataOnFlush(</span><span class="cl hl"><span class="ln">53</span>	TEXT(&quot;Slate.UnloadFreeTypeDataOnFlush&quot;),</span><span class="cl"><span class="ln">54</span>	UnloadFreeTypeDataOnFlush,</span><span class="cl"><span class="ln">55</span>	TEXT(&quot;Releases the free type data when the font cache is flushed&quot;));</span><span class="cl"><span class="ln">56</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/SlateCore/Private/Textures/TextureAtlas.cpp:435-438</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/SlateCore/Private/Textures/TextureAtlas.cpp:435" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">分别更新各类，不等于全工程最多四张 atlas。</div>
+<pre class="code"><span class="cl"><span class="ln">432</span>void FSlateFlushableAtlasCache::UpdateFlushCounters(int32 NumGrayscale, int32 NumColor, int32 NumMsdf, int32 NumNonAtlased)</span><span class="cl"><span class="ln">433</span>{</span><span class="cl"><span class="ln">434</span>	bool bFlushRequested = false;</span><span class="cl hl"><span class="ln">435</span>	bFlushRequested |= UpdateInternal(NumGrayscale, CurrentMaxGrayscaleAtlasPagesBeforeFlushRequest, FlushParams-&gt;InitialMaxAtlasPagesBeforeFlushRequest, FlushParams-&gt;GrowAtlasFrameWindow);</span><span class="cl hl"><span class="ln">436</span>	bFlushRequested |= UpdateInternal(NumColor, CurrentMaxColorAtlasPagesBeforeFlushRequest, FlushParams-&gt;InitialMaxAtlasPagesBeforeFlushRequest, FlushParams-&gt;GrowAtlasFrameWindow);</span><span class="cl hl"><span class="ln">437</span>	bFlushRequested |= UpdateInternal(NumMsdf, CurrentMaxMsdfAtlasPagesBeforeFlushRequest, FlushParams-&gt;InitialMaxAtlasPagesBeforeFlushRequest, FlushParams-&gt;GrowAtlasFrameWindow);</span><span class="cl hl"><span class="ln">438</span>	bFlushRequested |= UpdateInternal(NumNonAtlased, CurrentMaxNonAtlasedTexturesBeforeFlushRequest, FlushParams-&gt;InitialMaxNonAtlasPagesBeforeFlushRequest, FlushParams-&gt;GrowNonAtlasFrameWindow);</span><span class="cl"><span class="ln">439</span> </span><span class="cl"><span class="ln">440</span>	if (bFlushRequested)</span><span class="cl"><span class="ln">441</span>	{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:2002-2005</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:2002" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">在 Editor 不改变此支。</div>
+<pre class="code"><span class="cl"><span class="ln">1999</span> </span><span class="cl"><span class="ln">2000</span>	TextShaper-&gt;FlushCache();</span><span class="cl"><span class="ln">2001</span> </span><span class="cl hl"><span class="ln">2002</span>	if (GIsEditor || UnloadFreeTypeDataOnFlush)</span><span class="cl hl"><span class="ln">2003</span>	{</span><span class="cl hl"><span class="ln">2004</span>		FTCacheDirectory-&gt;FlushCache();</span><span class="cl hl"><span class="ln">2005</span>		CompositeFontCache-&gt;FlushCache();</span><span class="cl"><span class="ln">2006</span>	}</span><span class="cl"><span class="ln">2007</span> </span><span class="cl"><span class="ln">2008</span>	FontToCharacterListCache.Empty();</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/DeviceProfiles/DeviceProfileManager.cpp:672</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/DeviceProfiles/DeviceProfileManager.cpp:672" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">项目 CVar 段有正式消费入口。</div>
+<pre class="code"><span class="cl"><span class="ln">669</span>		check(PushedSettings.Num() == 0);</span><span class="cl"><span class="ln">670</span> </span><span class="cl"><span class="ln">671</span>		// Preload a cvar we rely on in the loop below</span><span class="cl hl"><span class="ln">672</span>		if (const FConfigSection* Section = GConfig-&gt;GetSection(TEXT(&quot;ConsoleVariables&quot;), false, *GEngineIni))</span><span class="cl"><span class="ln">673</span>		{</span><span class="cl"><span class="ln">674</span>			static FName AllowScalabilityAtRuntimeName = &quot;dp.AllowScalabilityGroupsToChangeAtRuntime&quot;;</span><span class="cl"><span class="ln">675</span>			if (const FConfigValue* Value = Section-&gt;Find(AllowScalabilityAtRuntimeName))</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-upstream">改用上游接口</span></h2>
+<div class="panel"><p>直接走目标 CVar 按设备档做 A/B，不把 UE4 默认值硬编码入目标 engine；项目只在有数据收益的发布档启用。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>按 4 解读为整个进程最多 4 页，或增大全局 atlas 像素尺寸求同效：5.8.4 分颜色/灰度/MSDF/独立 glyph，各自有占用及回收意义。</li><li>仅在 Editor 设置 Unload=0 即判通过：编辑器仍在 flush 清 FreeType，量测不代表设备 Shipping。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>在对应目标包冷启动对比原值与 4/2/0，确认 UI P95/峰值纹理与 FreeType 常驻后，再在设备档合入项目 CVar。</p><p class="count">宏去留：不再声明（UE5 UBT 宏表中不再声明）　·　工作量：S (&lt;0.5d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">配置 / ini</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Config/DefaultEngine.ini:665</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Config/DefaultEngine.ini:665" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">4/2/0 为候选；先放到相应平台层或目标 DeviceProfile 的 CVars，仅实测支持全局后才进 DefaultEngine.ini。已有更窄覆盖要显式保留或调整，打包后读回有效值。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">661</span>[/Script/Engine.GarbageCollectionSettings]</span><span class="cl"><span class="ln">662</span>gc.TimeBetweenPurgingPendingKillObjects=31.010000</span><span class="cl"><span class="ln">663</span>gc.MinGCClusterSize=2</span><span class="cl"><span class="ln">664</span> </span><span class="cl hl"><span class="ln">665</span>[ConsoleVariables]</span><span class="cl"><span class="ln">666</span>Slate.WorldWidgetZOrder = 0</span><span class="cl"><span class="ln">667</span> </span><span class="cl"><span class="ln">668</span>[LogFiles]</span><span class="cl"><span class="ln">669</span>MaxLogFilesOnDisk=2</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c53">复制</button></div><pre class="paste" id="c53">Slate.MaxFontAtlasPagesBeforeFlush=4
+Slate.GrowFontAtlasFrameWindow=2
+Slate.UnloadFreeTypeDataOnFlush=0</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:919</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:919" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">比较用新进程或显式刷新后的稳定状态，避免仅在热改一次后读旧 tracker。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">915</span>	return nullptr;</span><span class="cl"><span class="ln">916</span>}</span><span class="cl"><span class="ln">917</span> </span><span class="cl"><span class="ln">918</span>FSlateFontCache::FSlateFontCache( TSharedRef&lt;ISlateFontAtlasFactory&gt; InFontAtlasFactory, ESlateTextureAtlasThreadId InOwningThread)</span><span class="cl hl"><span class="ln">919</span>	: FSlateFlushableAtlasCache(&amp;FontAtlasFlushParams)</span><span class="cl"><span class="ln">920</span>	, FTLibrary( new FFreeTypeLibrary() )</span><span class="cl"><span class="ln">921</span>	, FTCacheDirectory( new FFreeTypeCacheDirectory() )</span><span class="cl"><span class="ln">922</span>	, CompositeFontCache( new FCompositeFontCache( FTLibrary.Get() ) )</span><span class="cl"><span class="ln">923</span>	, FontRenderer( new FSlateFontRenderer( FTLibrary.Get(), FTCacheDirectory.Get(), CompositeFontCache.Get() ) )</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:53</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:53" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">与持久数据释放相关，不是全部 atlas flush。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">49</span>	TEXT(&quot;The number of frames within the large font glyph pool will resize rather than flush.&quot;));</span><span class="cl"><span class="ln">50</span> </span><span class="cl"><span class="ln">51</span>static int32 UnloadFreeTypeDataOnFlush = 1;</span><span class="cl"><span class="ln">52</span>FAutoConsoleVariableRef CVarUnloadFreeTypeDataOnFlush(</span><span class="cl hl"><span class="ln">53</span>	TEXT(&quot;Slate.UnloadFreeTypeDataOnFlush&quot;),</span><span class="cl"><span class="ln">54</span>	UnloadFreeTypeDataOnFlush,</span><span class="cl"><span class="ln">55</span>	TEXT(&quot;Releases the free type data when the font cache is flushed&quot;));</span><span class="cl"><span class="ln">56</span> </span><span class="cl"><span class="ln">57</span>static TAutoConsoleVariable&lt;int32&gt; CVarDefaultTextShapingMethod(</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 4</span> <span class="opn">删除这些行</span>
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:325</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:325" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">只表示目标 UE5 UBT 表不声明此项；不更改 UE4。</div>
+<div class="codehdr">需删除的行（高亮）</div><pre class="code"><span class="cl"><span class="ln">322</span> </span><span class="cl"><span class="ln">323</span>        // Adjust font atlas default values, avoiding ui flickering</span><span class="cl"><span class="ln">324</span>        // See https://xindong.atlassian.net/browse/UE4-6450</span><span class="cl hl"><span class="ln">325</span>        public static int XD_BUG_FIX_ADJUST_FONT_ATLAS_DEFAULTS = 1;</span><span class="cl"><span class="ln">326</span> </span><span class="cl"><span class="ln">327</span>        // Fix a bug when a check in AudioDecoderAAC_Apple.cpp - FElectraAudioDecoderAAC_Apple::FAudioConverterInstance::AudioToolbox_ComplexInputCallback</span><span class="cl"><span class="ln">328</span>        // will always be triggered regardlessly</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>字体内容、字号、描边和渲染后端均影响图集增长。项目 WindowsEngine.ini 已设 atlas/non-atlas 上限各为 4；不因本宏改动独立的 non-atlas 项，也不照搬 Editor 量测。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>低档真机和 PC 各录一轮短时间多语言、emoji、极大描边、快速翻页/图集 flush；比较帧 P95/P99、Num Font Atlases、Non-Atlased Textures 和 CPU/GPU 内存。</li><li>复测退出 UI 或切语言后的内存回落，确认 0 没造成 FreeType 常驻超预算；同时记录三 CVar 的生效来源。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-fix">修订</span>　<span class="count">2026-12-02</span><div><b>发现的问题：</b><ul class="tight"><li>项目已有平台层覆盖未列入目标落点，且‘tag’没有对应配置项。</li></ul></div><div><b>已做修订：</b><ul class="tight"><li>明确 Windows 层的现有上限和独立的非图集值，窄范围试配并按真机有效值验收。</li></ul></div></div>
+<div class="ev"><b>第 2 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-02</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 3 个 #if 块（1 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:35"><code>Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp</code></a></td><td>35-39</td><td><code>#if XD_BUG_FIX_ADJUST_FONT_ATLAS_DEFAULTS | #else </code></td><td class="count">CL3048596, CL1232246</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:51"><code>Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp</code></a></td><td>51-55</td><td><code>#if XD_BUG_FIX_ADJUST_FONT_ATLAS_DEFAULTS | #else </code></td><td class="count">CL3048596, CL284345</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp:67"><code>Source/Runtime/SlateCore/Private/Fonts/FontCache.cpp</code></a></td><td>67-71</td><td><code>#if XD_BUG_FIX_ADJUST_FONT_ATLAS_DEFAULTS | #else </code></td><td class="count">CL3048596, CL284345</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

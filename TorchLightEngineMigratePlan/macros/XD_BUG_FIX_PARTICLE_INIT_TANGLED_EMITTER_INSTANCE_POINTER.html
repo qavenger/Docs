@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_BUG_FIX_PARTICLE_INIT_TANGLED_EMITTER_INSTANCE_POINTER · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_BUG_FIX_PARTICLE_INIT_TANGLED_EMITTER_INSTANCE_POINTER</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">缩减 Cascade 发射器数组前释放将被丢弃的实例</p>
+<p><span class="chip d-carry">处置：携带补丁并反馈上游</span> <span class="chip u-absent">UE5：上游没有/问题仍在</span> <span class="chip f-keep">保留同名宏 = 1</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">粒子 (Cascade)</span> <span class="chip">根因：UE4.26 自身缺陷</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:303</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:303" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDFixBugFeatures</code> = <b>1</b></div>
+<div>作者</div><div>Gong Bailiang</div>
+<div>定义提交</div><div class="mono">CL1352048 · 2023-01-13 · xd_ue4_engine / tl_gbl_review<br><span class="count">[XDE][BugFix] 修复在PSC进行InitParticles时，可能会产生tangled pointer，从而造成EmitterInstance new出的内存无法正确被追踪并释放掉的问题</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Fix and reinforce a situation where tangled pointer may be introduced when initializing psc</pre></div>
+<div>引用规模</div><div>引擎 1 个 #if 块 / 2 行 / 1 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">UE4.26 自身缺陷</span></h2>
+<div class="panel"><p><b>为什么存在：</b>CL1352048：同一 PSC 在重初始化、模板中 Emitters 变少时，直接缩短原始指针数组会丢失仍由它拥有的实例，后续无法跟踪和释放。不是仅把某个空指针置 None 就能解决的问题。</p><p><b>改动机制：</b>UE4 试图在 NumInstances&gt;NumEmitters 时先 delete 并置空。但旧循环从 NumEmitters-1 开始，可能删除最后一个仍有效的槽，零发射器时访问负下标；这条分支也没有缩短数组。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:303</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:303" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原始 UBT 开关默认 1。</div>
+<pre class="code"><span class="cl"><span class="ln">300</span>		public static int XD_BUG_FIX_PSO_FOUND_DUPLICATED_PROGRAM_KEY_WHEN_LOADING_PROGRAM_BINARY_CACHE = 1;</span><span class="cl"><span class="ln">301</span> </span><span class="cl"><span class="ln">302</span>        // Fix and reinforce a situation where tangled pointer may be introduced when initializing psc</span><span class="cl hl"><span class="ln">303</span>        public static int XD_BUG_FIX_PARTICLE_INIT_TANGLED_EMITTER_INSTANCE_POINTER = 1;</span><span class="cl"><span class="ln">304</span> </span><span class="cl"><span class="ln">305</span>        // Add debug log to analyze Lock vertex&amp;index buffer crash</span><span class="cl"><span class="ln">306</span>        public static int XD_BUG_FIX_DEBUG_LOCK_BUFFER_CRASH_ISSUE = 1;</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1352048</span>
+<div class="note">提交说明确认丢失 new 出的 EmitterInstance。</div>
+<div class="mono count">CL1352048 · xd_ue4_engine · 2023-01-13 · tl_gbl_review<br>[XDE][BugFix] 修复在PSC进行InitParticles时，可能会产生tangled pointer，从而造成EmitterInstance new出的内存无法正确被追踪并释放掉的问题</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Private/Particles/ParticleComponents.cpp:6857-6874</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Particles/ParticleComponents.cpp:6857" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">旧修补的裁剪起点错一位；:6869 仅在 else 中 SetNumZeroed。</div>
+<pre class="code"><span class="cl"><span class="ln">6854</span>        // XD - To avoid a situation where NumInstances &gt; NumEmitters, which may introduce tangled pointer - Begin</span><span class="cl"><span class="ln">6855</span>        if (NumInstances &gt; NumEmitters)</span><span class="cl"><span class="ln">6856</span>        {</span><span class="cl hl"><span class="ln">6857</span>            for (int Idx = NumEmitters - 1; Idx &lt; NumInstances; Idx++)</span><span class="cl hl"><span class="ln">6858</span>            {</span><span class="cl hl"><span class="ln">6859</span>                FParticleEmitterInstance* Instance = EmitterInstances[Idx];</span><span class="cl hl"><span class="ln">6860</span>                if (Instance)</span><span class="cl hl"><span class="ln">6861</span>                {</span><span class="cl hl"><span class="ln">6862</span>                    delete Instance;</span><span class="cl hl"><span class="ln">6863</span>                    EmitterInstances[Idx] = nullptr;</span><span class="cl hl"><span class="ln">6864</span>                }</span><span class="cl hl"><span class="ln">6865</span>            }</span><span class="cl hl"><span class="ln">6866</span>        }</span><span class="cl hl"><span class="ln">6867</span>        else</span><span class="cl hl"><span class="ln">6868</span>        {</span><span class="cl hl"><span class="ln">6869</span>            EmitterInstances.SetNumZeroed(NumEmitters);</span><span class="cl hl"><span class="ln">6870</span>        }</span><span class="cl hl"><span class="ln">6871</span>        // XD - End</span><span class="cl hl"><span class="ln">6872</span>#else</span><span class="cl hl"><span class="ln">6873</span>        EmitterInstances.SetNumZeroed(NumEmitters);</span><span class="cl hl"><span class="ln">6874</span>#endif // XD_BUG_FIX_PARTICLE_INIT_TANGLED_EMITTER_INSTANCE_POINTER</span><span class="cl"><span class="ln">6875</span>		bWasCompleted = bIsFirstCreate ? false : bWasCompleted;</span><span class="cl"><span class="ln">6876</span> </span><span class="cl"><span class="ln">6877</span>		bool bClearDynamicData = false;</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-absent">上游没有/问题仍在</span></h2>
+<div class="panel"><p>5.8.4 的 InitParticles 仍直接缩 raw 指针数组。SetTemplate 换模板已走全量 ResetParticles，不应扩大补丁到普通切换；既有 DeactivateSystem 分支有同组件的引用失效、Stats 和删除模式可参考。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Particles/ParticleSystemComponent.cpp:2795-2798</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Particles/ParticleSystemComponent.cpp:2795" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">由数组长度驱动重初始化；:2798 缩容没有 delete。</div>
+<pre class="code"><span class="cl"><span class="ln">2792</span>		const bool bCanEverRender = CanEverRender();</span><span class="cl"><span class="ln">2793</span> </span><span class="cl"><span class="ln">2794</span>		//simplified version.</span><span class="cl hl"><span class="ln">2795</span>		int32 NumInstances = EmitterInstances.Num();</span><span class="cl hl"><span class="ln">2796</span>		int32 NumEmitters = Template-&gt;Emitters.Num();</span><span class="cl hl"><span class="ln">2797</span>		const bool bIsFirstCreate = NumInstances == 0;</span><span class="cl hl"><span class="ln">2798</span>		EmitterInstances.SetNumZeroed(NumEmitters);</span><span class="cl"><span class="ln">2799</span> </span><span class="cl"><span class="ln">2800</span>		bWasCompleted = bIsFirstCreate ? false : bWasCompleted;</span><span class="cl"><span class="ln">2801</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Particles/ParticleSystemComponent.cpp:3005</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Particles/ParticleSystemComponent.cpp:3005" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">换模板走原生命周期重置。</div>
+<pre class="code"><span class="cl"><span class="ln">3002</span>		}</span><span class="cl"><span class="ln">3003</span>		if (bIsTemplate == false)</span><span class="cl"><span class="ln">3004</span>		{</span><span class="cl hl"><span class="ln">3005</span>			ResetParticles(bResetInstances);</span><span class="cl"><span class="ln">3006</span>		}</span><span class="cl"><span class="ln">3007</span> </span><span class="cl"><span class="ln">3008</span>		Template = NewTemplate;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Particles/ParticleSystemComponent.cpp:3405-3410</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Particles/ParticleSystemComponent.cpp:3405" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">被其它实例引用时先通知再释放。</div>
+<pre class="code"><span class="cl"><span class="ln">3402</span>				{</span><span class="cl"><span class="ln">3403</span>					if (InnerIndex != i &amp;&amp; EmitterInstances[InnerIndex] != NULL)</span><span class="cl"><span class="ln">3404</span>					{</span><span class="cl hl"><span class="ln">3405</span>						EmitterInstances[InnerIndex]-&gt;OnEmitterInstanceKilled(Instance);</span><span class="cl hl"><span class="ln">3406</span>					}</span><span class="cl hl"><span class="ln">3407</span>				}</span><span class="cl hl"><span class="ln">3408</span>				delete Instance;</span><span class="cl hl"><span class="ln">3409</span>				EmitterInstances[i] = NULL;</span><span class="cl hl"><span class="ln">3410</span>				bShouldMarkRenderStateDirty = true;</span><span class="cl"><span class="ln">3411</span>			}</span><span class="cl"><span class="ln">3412</span>			else</span><span class="cl"><span class="ln">3413</span>			{</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-carry">携带补丁并反馈上游</span></h2>
+<div class="panel"><p>对仍用 Cascade 的项目携带精确的所有权修复；可用仅缩发射器尾部的编辑器复例，向上游反馈并附实例分配/释放验证。保留对正常模板替换的原生全量重置。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>直接用旧循环从 NumEmitters-1 删除：NumEmitters 为 0 时访问负槽，非 0 会误删最后一个存活槽；不缩容还保留了无效尾槽。</li><li>仅调用 SetNum 或把旧实例转换成智能指针而不处理依赖：可能丢回收或保留 Beam/Ribbon 的旧引用；不应为了小改动将整条实例所有权和渲染交接重写。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>在异步等待之后、SetNumZeroed 之前裁剪 [NumEmitters, NumInstances)，保留原 Stats teardown，通知同组件其它实例，再沿用原生 REBUILD 路径。</p><p class="count">宏去留：保留同名宏（UE5 UBT 宏表中声明 <code>XD_BUG_FIX_PARTICLE_INIT_TANGLED_EMITTER_INSTANCE_POINTER = 1</code>，见 <a href="../ubt.html">UBT 方案</a>）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Particles/ParticleSystemComponent.cpp:2798</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Particles/ParticleSystemComponent.cpp:2798" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">先清理将被缩掉的尾区指针，再沿用原生 SetNumZeroed。调用点已经完成异步模拟同步 (:2779)。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">2794</span>		//simplified version.</span><span class="cl"><span class="ln">2795</span>		int32 NumInstances = EmitterInstances.Num();</span><span class="cl"><span class="ln">2796</span>		int32 NumEmitters = Template-&gt;Emitters.Num();</span><span class="cl"><span class="ln">2797</span>		const bool bIsFirstCreate = NumInstances == 0;</span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">2798</span>		EmitterInstances.SetNumZeroed(NumEmitters);</span><span class="cl"><span class="ln">2799</span> </span><span class="cl"><span class="ln">2800</span>		bWasCompleted = bIsFirstCreate ? false : bWasCompleted;</span><span class="cl"><span class="ln">2801</span> </span><span class="cl"><span class="ln">2802</span>		bool bClearDynamicData = false;</span><span class="cl"><span class="ln">2803</span>		int32 PreferredLODLevel = LODLevel;</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c50">复制</button></div><pre class="paste" id="c50">#if XD_BUG_FIX_PARTICLE_INIT_TANGLED_EMITTER_INSTANCE_POINTER
+		const bool bTrimmedEmitterInstances = NumEmitters &lt; NumInstances;
+		for (int32 RemovedIndex = NumEmitters; RemovedIndex &lt; NumInstances; ++RemovedIndex)
+		{
+			FParticleEmitterInstance* RemovedInstance = EmitterInstances[RemovedIndex];
+			if (!RemovedInstance)
+			{
+				continue;
+			}
+#if STATS
+			RemovedInstance-&gt;PreDestructorCall();
+#endif
+			for (int32 OtherIndex = 0; OtherIndex &lt; NumInstances; ++OtherIndex)
+			{
+				if (OtherIndex != RemovedIndex &amp;&amp; EmitterInstances[OtherIndex])
+				{
+					EmitterInstances[OtherIndex]-&gt;OnEmitterInstanceKilled(RemovedInstance);
+				}
+			}
+			delete RemovedInstance;
+			EmitterInstances[RemovedIndex] = nullptr;
+		}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Particles/ParticleSystemComponent.cpp:2802</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Particles/ParticleSystemComponent.cpp:2802" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">把裁剪接到已有的失效标记，保留 :2859-2862 的共享 ClearDynamicData。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">2799</span> </span><span class="cl"><span class="ln">2800</span>		bWasCompleted = bIsFirstCreate ? false : bWasCompleted;</span><span class="cl"><span class="ln">2801</span> </span><span class="cl hl"><span class="ln">2802</span>		bool bClearDynamicData = false;</span><span class="cl"><span class="ln">2803</span>		int32 PreferredLODLevel = LODLevel;</span><span class="cl"><span class="ln">2804</span>		bool bSetLodLevels = LODLevel &gt; 0; //We should set the lod level even when creating all emitters if the requested LOD is not 0. </span><span class="cl"><span class="ln">2805</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c51">复制</button></div><pre class="paste" id="c51">#if XD_BUG_FIX_PARTICLE_INIT_TANGLED_EMITTER_INSTANCE_POINTER
+		bool bClearDynamicData = bTrimmedEmitterInstances;
+#else
+		bool bClearDynamicData = false;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Particles/ParticleSystemComponent.cpp:2859-2862</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Particles/ParticleSystemComponent.cpp:2859" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">保持原来的 RT 动态数据清除，不在新代码直接操作 proxy。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">2855</span>				}</span><span class="cl"><span class="ln">2856</span>			}</span><span class="cl"><span class="ln">2857</span>		}</span><span class="cl"><span class="ln">2858</span> </span><span class="cl hl"><span class="ln">2859</span>		if (bClearDynamicData)</span><span class="cl hl"><span class="ln">2860</span>		{</span><span class="cl hl"><span class="ln">2861</span>			ClearDynamicData();</span><span class="cl hl"><span class="ln">2862</span>		}</span><span class="cl"><span class="ln">2863</span> </span><span class="cl"><span class="ln">2864</span>		if (bSetLodLevels)</span><span class="cl"><span class="ln">2865</span>		{</span><span class="cl"><span class="ln">2866</span>			if (PreferredLODLevel != LODLevel)</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>此补丁只负责数组尾部被缩掉的槽；移除中间发射器、同数量替换/重排可能需要按模板编辑流程全量重置，不以索引相同假定实例类型相同。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>在固定版带 Cascade 的编辑器测试将已初始化同一模板的三槽尾裁至一槽、再到零槽并恢复；统计每个被切掉实例恰好销毁一次，未被裁的实例不误删，数组长度等于模板。</li><li>测试仍存活的 Beam/Ribbon 对被裁发射器的引用失效、动态数据清理，分别检查 Stats 开关、异步 tick 与正常 SetTemplate 路径。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-01</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 1 个 #if 块（1 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Particles/ParticleComponents.cpp:6853"><code>Source/Runtime/Engine/Private/Particles/ParticleComponents.cpp</code></a></td><td>6853-6874</td><td><code>#if XD_BUG_FIX_PARTICLE_INIT_TANGLED_EMITTER_INSTANCE_POINTER | #else </code></td><td class="count">CL1350706, CL958084</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

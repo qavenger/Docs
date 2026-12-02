@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">把 Android trim level 安全传给游戏内存清理</p>
+<p><span class="chip d-rework">处置：按新架构重做</span> <span class="chip u-partial">UE5：部分覆盖</span> <span class="chip f-keep">保留同名宏 = 1</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">Android 平台</span> <span class="chip">根因：项目需求的能力缺口</span> <span class="chip rv-ok">R2 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:190</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:190" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDNewInterfaces</code> = <b>1</b></div>
+<div>作者</div><div>Ran Qingsen</div>
+<div>定义提交</div><div class="mono">CL1991250 · 2024-01-10 · tl_bot_01 / torch_zjj_rqs_MainLineWithUGS<br><span class="count">tl_rqs_ml_2 | 【TORCHLIGHT-144858】：[RQS]引擎分支同步代码：添加XD_MISC_XCODE_SUPPORT_15 代码，支持XCode15，因为还没升级xcode15，所以此宏当前关闭| [ZJJ_NormalNode] | shelved_cl:1991247 | 个人服版本号：1991212 , ori_workspace_is:tl_rqs_ml_2&gt; |[Label_Mark][ZJJ_Submit_Final][Code_Frontend_Engine][Label_Mark]</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Add low level memory delegates</pre></div>
+<div>引用规模</div><div>引擎 8 个 #if 块 / 14 行 / 8 个文件；游戏工程 2 行</div>
+</div>
+<h2>根因总结 <span class="chip">项目需求的能力缺口</span></h2>
+<div class="panel"><p><b>为什么存在：</b>CL1991009/TORCHLIGHT-144358 为低内存增加应用侧委托，CL1996368 修 Shipping 编译。旧 Android JNI 能收到系统 trim level，但无可供项目 Lua 处理等级的安全游戏线程入口；TorchLight 会转给 GameMgr。不是新的 allocator，也不是 iOS 没有内存警告。</p><p><b>改动机制：</b>旧 JNI 采 int32 level，构造 FGenericMemoryWarningContext，在 Engine handler 把 level 入队到 GT，给当前权威 GameMode hook 与 FCoreDelegates 广播。ACoreGameMode 只需 LuaMgr 可用即可转发。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:190</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:190" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">UE4 生效值 1。</div>
+<pre class="code"><span class="cl"><span class="ln">187</span>        public static int XD_EXT_EMULATOR_GAMEPAD_CONTROLLER_SUPPORT_DEBUG = 0;</span><span class="cl"><span class="ln">188</span> </span><span class="cl"><span class="ln">189</span>        // Add low level memory delegates</span><span class="cl hl"><span class="ln">190</span>        public static int XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE = 1;</span><span class="cl"><span class="ln">191</span> </span><span class="cl"><span class="ln">192</span>        // Add debug material names when hit compile issues</span><span class="cl"><span class="ln">193</span>        public static int XD_EXT_LOG_COMPILE_ISSUE_MATERIAL_NAMES = 1;</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1991009</span>
+<div class="note">Android 低内存警告新增项目回调接口。</div>
+<div class="mono count">CL1991009 · tl_bot_01 · 2024-01-10 · torch_zjj_rqs_MainLineWithUGS<br>tl_rqs_ml_2 | 【TORCHLIGHT-144358】：[RQS]引擎分支同步代码：XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE 当低内存警告时，提供项目回调接口| [ZJJ_NormalNode] | shelved_cl:1990998 | 个人服版本号：1990367 , ori_workspace_is:tl_rqs_ml_2&gt; |[Label_Mark][ZJJ_Submit_Final][Code_Frontend_Engine][Label_Mark]</div>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1996368</span>
+<div class="note">同一需求的 Shipping 编译补修。</div>
+<div class="mono count">CL1996368 · tl_bot_01 · 2024-01-12 · torch_zjj_rqs_MainLineWithUGS<br>tl_rqs_ml_2 | 【TORCHLIGHT-144358】：[RQS]修复低内存警告Feature 在出shipping包时的编译错误问题| [ZJJ_NormalNode] | shelved_cl:1996351 | 个人服版本号：1996230 , ori_workspace_is:tl_rqs_ml_2&gt; |[Label_Mark][ZJJ_Submit_Final][Code_Frontend_Engine][Label_Mark]</div>
+</div>
+<div class="ev">
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/Game/LuaMgr.cpp:296</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/Game/LuaMgr.cpp:296" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">GameInstance 订阅早于 Lua ready；检查该状态及 :223 返回的 LuaUnit。</div>
+<pre class="code"><span class="cl"><span class="ln">293</span>    }</span><span class="cl"><span class="ln">294</span>}</span><span class="cl"><span class="ln">295</span> </span><span class="cl hl"><span class="ln">296</span>bool ULuaMgr::GetLuaStartState() const</span><span class="cl"><span class="ln">297</span>{</span><span class="cl"><span class="ln">298</span>    return bStart;</span><span class="cl"><span class="ln">299</span>}</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Core/Private/Android/AndroidPlatformMisc.cpp:461-469</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Android/AndroidPlatformMisc.cpp:461" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">旧 JNI 命名与 raw level。</div>
+<pre class="code"><span class="cl"><span class="ln">458</span>	}</span><span class="cl"><span class="ln">459</span> </span><span class="cl"><span class="ln">460</span>#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE</span><span class="cl hl"><span class="ln">461</span>    JNIEXPORT void Java_com_epicgames_ue4_GameActivity_onTrimMemoryEvent(JNIEnv* jni, jclass clazz, jint level)</span><span class="cl hl"><span class="ln">462</span>    {</span><span class="cl hl"><span class="ln">463</span>        FPlatformMisc::LowLevelOutputDebugStringf(TEXT(&quot;nativeOnTrimMemoryEvent, level = %i&quot;), level);</span><span class="cl hl"><span class="ln">464</span> </span><span class="cl hl"><span class="ln">465</span>        /*</span><span class="cl hl"><span class="ln">466</span>        Tells the delegate when the application receives a memory warning from the system</span><span class="cl hl"><span class="ln">467</span>        */</span><span class="cl hl"><span class="ln">468</span>        FPlatformMisc::HandleLowMemoryWarning(level);</span><span class="cl hl"><span class="ln">469</span>    }</span><span class="cl"><span class="ln">470</span>#endif</span><span class="cl"><span class="ln">471</span>}</span><span class="cl"><span class="ln">472</span>#endif</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Private/UnrealEngine.cpp:1742-1762</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/UnrealEngine.cpp:1742" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">GameThread、GameMode 和全局委托。</div>
+<pre class="code"><span class="cl"><span class="ln">1739</span>	GLastMemoryWarningTime = FPlatformTime::Seconds();</span><span class="cl"><span class="ln">1740</span> </span><span class="cl"><span class="ln">1741</span>#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE</span><span class="cl hl"><span class="ln">1742</span>    int32 Level = GenericContext.GetLevel();</span><span class="cl hl"><span class="ln">1743</span>    AsyncTask(ENamedThreads::GameThread, [Level]() {</span><span class="cl hl"><span class="ln">1744</span>        if (GEngine &amp;&amp; GEngine-&gt;GetCurrentPlayWorld())</span><span class="cl hl"><span class="ln">1745</span>        {</span><span class="cl hl"><span class="ln">1746</span>            AGameModeBase* CurrentGameMode = GEngine-&gt;GetCurrentPlayWorld()-&gt;GetAuthGameMode();</span><span class="cl hl"><span class="ln">1747</span>            if (CurrentGameMode)</span><span class="cl hl"><span class="ln">1748</span>            {</span><span class="cl hl"><span class="ln">1749</span>                CurrentGameMode-&gt;OnHandleLowMemoryWarning(Level);</span><span class="cl hl"><span class="ln">1750</span>            }</span><span class="cl hl"><span class="ln">1751</span>            else</span><span class="cl hl"><span class="ln">1752</span>            {</span><span class="cl hl"><span class="ln">1753</span>                FPlatformMisc::LowLevelOutputDebugStringf(TEXT(&quot;No game mode found for EngineMemoryWarningHandler\n&quot;));</span><span class="cl hl"><span class="ln">1754</span>            }</span><span class="cl hl"><span class="ln">1755</span>        }            </span><span class="cl hl"><span class="ln">1756</span> </span><span class="cl hl"><span class="ln">1757</span>        if (FCoreDelegates::ApplicationOnLowMemoryWarning.IsBound())</span><span class="cl hl"><span class="ln">1758</span>        {</span><span class="cl hl"><span class="ln">1759</span>            FCoreDelegates::ApplicationOnLowMemoryWarning.Broadcast(Level);</span><span class="cl hl"><span class="ln">1760</span>        }</span><span class="cl hl"><span class="ln">1761</span>    });</span><span class="cl hl"><span class="ln">1762</span>#endif//XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE</span><span class="cl"><span class="ln">1763</span>}</span><span class="cl"><span class="ln">1764</span> </span><span class="cl"><span class="ln">1765</span>UEngine::FOnNewStatRegistered UEngine::NewStatDelegate;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Core/Public/Misc/CoreDelegates.h:714</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Public/Misc/CoreDelegates.h:714" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">公开项目委托。</div>
+<pre class="code"><span class="cl"><span class="ln">711</span>// XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE - Begin</span><span class="cl"><span class="ln">712</span>    /** Called when the application receive low memory warning */</span><span class="cl"><span class="ln">713</span>    DECLARE_MULTICAST_DELEGATE_OneParam(FApplicationOnLowMemoryWarning, int32 /*Level*/);</span><span class="cl hl"><span class="ln">714</span>    static FApplicationOnLowMemoryWarning ApplicationOnLowMemoryWarning;</span><span class="cl"><span class="ln">715</span>// XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE - End</span><span class="cl"><span class="ln">716</span> </span><span class="cl"><span class="ln">717</span>// #if XD_OPT_CUSTOM_CONCURRENT_SLATE_TASK begin</span></pre>
+</div>
+<div class="ev">
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/Core/CoreGameMode.cpp:308-310</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/Core/CoreGameMode.cpp:308" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">真实项目消费者。</div>
+<pre class="code"><span class="cl"><span class="ln">305</span>{</span><span class="cl"><span class="ln">306</span>    if (ULuaMgr::Instance() &amp;&amp; ULuaMgr::Instance()-&gt;IsValidLowLevel())</span><span class="cl"><span class="ln">307</span>    {</span><span class="cl hl"><span class="ln">308</span>        ULuaMgr::Instance()-&gt;GetLuaUnit()-&gt;CallFunction(&quot;CallLuaFuncArgs&quot;, &quot;GameMgr:OnHandleLowMemoryWarning&quot;, Level);</span><span class="cl hl"><span class="ln">309</span>    }</span><span class="cl hl"><span class="ln">310</span>}</span><span class="cl"><span class="ln">311</span>#endif</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-partial">部分覆盖</span></h2>
+<div class="panel"><p>5.8.4 的 GameActivity.nativeOnTrimMemory 走注册 JNI，OnTrimMessage 保留原 int 并更新 Android 平台压力与统计；平台 memory handler 还可能通知压力恢复并已转 GT。默认 EngineMemoryWarningHandler 记录内存而不向游戏传原始按次 level。需要项目回调，但不用改通用 context 或重新入一条 Java JNI。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Build/Android/Java/src/com/epicgames/unreal/GameActivity.java.template:5667</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Build/Android/Java/src/com/epicgames/unreal/GameActivity.java.template:5667" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">目标 Java 输入。</div>
+<pre class="code"><span class="cl"><span class="ln">5664</span>				Log.debug(&quot;==============&gt; GameActive.onTrimMemory(&quot; + level + &quot;) called!&quot;);</span><span class="cl"><span class="ln">5665</span>				break;</span><span class="cl"><span class="ln">5666</span>		}</span><span class="cl hl"><span class="ln">5667</span>		nativeOnTrimMemory(level);</span><span class="cl"><span class="ln">5668</span>	}</span><span class="cl"><span class="ln">5669</span> </span><span class="cl"><span class="ln">5670</span>	@Override</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:2593-2595</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:2593" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">现行统一接点，包括可用模拟命令。</div>
+<pre class="code"><span class="cl"><span class="ln">2590</span> </span><span class="cl"><span class="ln">2591</span>static void OnTrimMessage(int MemoryTrimValue)</span><span class="cl"><span class="ln">2592</span>{</span><span class="cl hl"><span class="ln">2593</span>	FAndroidPlatformMemory::UpdateOSMemoryStatus(FAndroidPlatformMemory::EOSMemoryStatusCategory::OSTrim, MemoryTrimValue);</span><span class="cl hl"><span class="ln">2594</span>	FAndroidStats::OnTrimMemory(MemoryTrimValue);</span><span class="cl hl"><span class="ln">2595</span>}</span><span class="cl"><span class="ln">2596</span> </span><span class="cl"><span class="ln">2597</span>#if !UE_BUILD_SHIPPING</span><span class="cl"><span class="ln">2598</span>FAutoConsoleCommand TestTrimMessage(</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:2618-2621</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:2618" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">现代 JNI 保持。</div>
+<pre class="code"><span class="cl"><span class="ln">2615</span>		}));</span><span class="cl"><span class="ln">2616</span>#endif</span><span class="cl"><span class="ln">2617</span> </span><span class="cl hl"><span class="ln">2618</span>void JNICALL UE::Jni::FGameActivity::nativeOnTrimMemory(JNIEnv* jenv, jobject thiz, jint MemoryTrimValue)</span><span class="cl hl"><span class="ln">2619</span>{</span><span class="cl hl"><span class="ln">2620</span>	OnTrimMessage(MemoryTrimValue);</span><span class="cl hl"><span class="ln">2621</span>}</span><span class="cl"><span class="ln">2622</span> </span><span class="cl"><span class="ln">2623</span> </span><span class="cl"><span class="ln">2624</span>class FAndroidEmbeddedExec : public FSelfRegisteringExec</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Android/AndroidPlatformMemory.cpp:153-161</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Android/AndroidPlatformMemory.cpp:153" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">pressure handler 语义单独保留，可在恢复时回调。</div>
+<pre class="code"><span class="cl"><span class="ln">150</span>	{</span><span class="cl"><span class="ln">151</span>		if (FTaskGraphInterface::IsRunning())</span><span class="cl"><span class="ln">152</span>		{</span><span class="cl hl"><span class="ln">153</span>			// Run on game thread to avoid mem handler callback getting confused.</span><span class="cl hl"><span class="ln">154</span>			AsyncTask(ENamedThreads::GameThread, [AndroidMemoryWarningContext = GAndroidMemoryWarningContext]()</span><span class="cl hl"><span class="ln">155</span>				{</span><span class="cl hl"><span class="ln">156</span>					if (GMemoryWarningHandler)</span><span class="cl hl"><span class="ln">157</span>					{</span><span class="cl hl"><span class="ln">158</span>						// note that we may also call this when recovering from low memory conditions. (i.e. not in low memory state.)</span><span class="cl hl"><span class="ln">159</span>						GMemoryWarningHandler(AndroidMemoryWarningContext);</span><span class="cl hl"><span class="ln">160</span>					}</span><span class="cl hl"><span class="ln">161</span>				});</span><span class="cl"><span class="ln">162</span>		}</span><span class="cl"><span class="ln">163</span>		else</span><span class="cl"><span class="ln">164</span>		{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/UnrealEngine.cpp:1742</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/UnrealEngine.cpp:1742" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">目标 Engine handler 保留，不替换。</div>
+<pre class="code"><span class="cl"><span class="ln">1739</span>	}</span><span class="cl"><span class="ln">1740</span>#endif</span><span class="cl"><span class="ln">1741</span> </span><span class="cl hl"><span class="ln">1742</span>	GLastMemoryWarningTime = FPlatformTime::Seconds();</span><span class="cl"><span class="ln">1743</span>}</span><span class="cl"><span class="ln">1744</span> </span><span class="cl"><span class="ln">1745</span>UEngine::FOnNewStatRegistered UEngine::NewStatDelegate;</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-rework">按新架构重做</span></h2>
+<div class="panel"><p>保留原宏与委托名，用已存在的 raw trim 入口追加独立事件。游戏用 GameInstance 订阅避免客户端没有 AuthGameMode；不抢占引擎唯一 handler，也不重定义 Context。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>复制旧 `Java_com_epicgames_ue4...` 方法：固定版包名与注册接口不同，不能接到信号；重新注册 FPlatformMisc handler 还会抢掉引擎诊断。</li><li>在 Java/worker callback 直接进 Lua/GC，或把 background/UI hidden 等级无条件当严重 OOM：可能重入引擎或造成频繁重载。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>在 Android OnTrimMessage 保留现有 OSMemoryStatus+stats 后，复用一次 game-thread relay；只接一个 app-level handler，把原 GameMode Lua 转发拿到 GameInstance。没有新的 iOS/native Java 入口。</p><p class="count">宏去留：保留同名宏（UE5 UBT 宏表中声明 <code>XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE = 1</code>，见 <a href="../ubt.html">UBT 方案</a>）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Public/Misc/CoreDelegates.h:361</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Public/Misc/CoreDelegates.h:361" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">原名字的事件，仅 Android 且 compile flag，不修改 delegate layout。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">356</span>	// The game should release shared resources, save state, etc..., since it can be</span><span class="cl"><span class="ln">357</span>	// terminated from the background state without any further warning.</span><span class="cl"><span class="ln">358</span>	static CORE_API TMulticastDelegate&lt;void()&gt; ApplicationWillEnterBackgroundDelegate; // for instance, hitting the home button</span><span class="cl"><span class="ln">359</span> </span><span class="cl"><span class="ln">360</span>	// Called when the application is returning to the foreground (reverse any processing done in the EnterBackground delegate)</span><span class="cl hl"><span class="ln">361</span>	static CORE_API TMulticastDelegate&lt;void()&gt; ApplicationHasEnteredForegroundDelegate;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">362</span> </span><span class="cl"><span class="ln">363</span>	// This *may* be called when the application is getting terminated by the OS.</span><span class="cl"><span class="ln">364</span>	// There is no guarantee that this will ever be called on a mobile device,</span><span class="cl"><span class="ln">365</span>	// save state when ApplicationWillEnterBackgroundDelegate is called instead.</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c251">复制</button></div><pre class="paste" id="c251">#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE &amp;&amp; PLATFORM_ANDROID
+static CORE_API TMulticastDelegate&lt;void(int32)&gt; ApplicationOnLowMemoryWarning;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Misc/CoreDelegates.cpp:159</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Misc/CoreDelegates.cpp:159" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">单一定义和 Core 的公开声明同条件。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">154</span>TMulticastDelegate&lt;void(bool)&gt; FCoreDelegates::OnLowPowerMode;</span><span class="cl"><span class="ln">155</span> </span><span class="cl"><span class="ln">156</span>TMulticastDelegate&lt;void()&gt; FCoreDelegates::ApplicationWillDeactivateDelegate;</span><span class="cl"><span class="ln">157</span>TMulticastDelegate&lt;void()&gt; FCoreDelegates::ApplicationHasReactivatedDelegate;</span><span class="cl"><span class="ln">158</span>TMulticastDelegate&lt;void()&gt; FCoreDelegates::ApplicationWillEnterBackgroundDelegate;</span><span class="cl hl"><span class="ln">159</span>TMulticastDelegate&lt;void()&gt; FCoreDelegates::ApplicationHasEnteredForegroundDelegate;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">160</span> </span><span class="cl"><span class="ln">161</span>TTSMulticastDelegate&lt;void()&gt;&amp; FCoreDelegates::GetApplicationWillTerminateDelegate()</span><span class="cl"><span class="ln">162</span>{</span><span class="cl"><span class="ln">163</span>	static TTSMulticastDelegate&lt;void()&gt; Singleton;</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c252">复制</button></div><pre class="paste" id="c252">#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE &amp;&amp; PLATFORM_ANDROID
+TMulticastDelegate&lt;void(int32)&gt; FCoreDelegates::ApplicationOnLowMemoryWarning;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:12</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:12" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">使用标准 GT AsyncTask。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">7</span>#include &quot;Android/AndroidInputInterface.h&quot;</span><span class="cl"><span class="ln">8</span>#include &quot;Android/AndroidJniGameActivity.h&quot;</span><span class="cl"><span class="ln">9</span>#include &quot;Android/AndroidJniNativeCalls.h&quot;</span><span class="cl"><span class="ln">10</span>#include &quot;Android/AndroidPlatformCrashContext.h&quot;</span><span class="cl"><span class="ln">11</span>#include &quot;Android/AndroidStats.h&quot;</span><span class="cl hl"><span class="ln">12</span>#include &quot;Async/TaskGraphInterfaces.h&quot;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">13</span>#include &quot;HAL/ExceptionHandling.h&quot;</span><span class="cl"><span class="ln">14</span>#include &quot;HAL/PlatformStackWalk.h&quot;</span><span class="cl"><span class="ln">15</span>#include &quot;Math/Vector.h&quot;</span><span class="cl"><span class="ln">16</span>#include &quot;Misc/ConfigCacheIni.h&quot;</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c253">复制</button></div><pre class="paste" id="c253">#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE &amp;&amp; PLATFORM_ANDROID
+#include &quot;Async/Async.h&quot;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 4</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:2594</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:2594" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">只转原 trim 通知，不从通用 pressure callback 再广播一次。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">2589</span>}</span><span class="cl"><span class="ln">2590</span> </span><span class="cl"><span class="ln">2591</span>static void OnTrimMessage(int MemoryTrimValue)</span><span class="cl"><span class="ln">2592</span>{</span><span class="cl"><span class="ln">2593</span>	FAndroidPlatformMemory::UpdateOSMemoryStatus(FAndroidPlatformMemory::EOSMemoryStatusCategory::OSTrim, MemoryTrimValue);</span><span class="cl hl"><span class="ln">2594</span>	FAndroidStats::OnTrimMemory(MemoryTrimValue);</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">2595</span>}</span><span class="cl"><span class="ln">2596</span> </span><span class="cl"><span class="ln">2597</span>#if !UE_BUILD_SHIPPING</span><span class="cl"><span class="ln">2598</span>FAutoConsoleCommand TestTrimMessage(</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c254">复制</button></div><pre class="paste" id="c254">#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE &amp;&amp; PLATFORM_ANDROID
+if (FTaskGraphInterface::IsRunning())
+{
+    AsyncTask(ENamedThreads::GameThread, [MemoryTrimValue]()
+    {
+        if (!IsEngineExitRequested())
+        {
+            FCoreDelegates::ApplicationOnLowMemoryWarning.Broadcast(MemoryTrimValue);
+        }
+    });
+}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 5</span> <span class="opn">在此行之后插入</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/Core/CoreGameInstance.cpp:9</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/Core/CoreGameInstance.cpp:9" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">声明事件所需头。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">4</span>#include &quot;Game/AutoTestMgr.h&quot;</span><span class="cl"><span class="ln">5</span>#include &quot;Game/DebugMgr.h&quot;</span><span class="cl"><span class="ln">6</span>#include &quot;Game/VideoMgr.h&quot;</span><span class="cl"><span class="ln">7</span>#include &quot;Game/ViewScriptMgr.h&quot;</span><span class="cl"><span class="ln">8</span>#include &quot;Game/GameMgr.h&quot;</span><span class="cl hl"><span class="ln">9</span>#include &quot;Game/LuaMgr.h&quot;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">10</span>#include &quot;Game/LuaEventMgr.h&quot;</span><span class="cl"><span class="ln">11</span>#include &quot;Game/SceneMgr.h&quot;</span><span class="cl"><span class="ln">12</span>#include &quot;Game/SceneLevelMgr.h&quot;</span><span class="cl"><span class="ln">13</span>#include &quot;Game/UIMainLevelMgr.h&quot;</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c255">复制</button></div><pre class="paste" id="c255">#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE &amp;&amp; PLATFORM_ANDROID
+#include &quot;Misc/CoreDelegates.h&quot;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 6</span> <span class="opn">在此行之后插入</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/Core/CoreGameInstance.h:26</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/Core/CoreGameInstance.h:26" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">声明新的唯一转发。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">21</span>	UFUNCTION()</span><span class="cl"><span class="ln">22</span>	void EndLoadingScreen(UWorld* InLoadedWorld);</span><span class="cl"><span class="ln">23</span> </span><span class="cl"><span class="ln">24</span>public:</span><span class="cl"><span class="ln">25</span>	virtual void Init() override;</span><span class="cl hl"><span class="ln">26</span>	virtual void Shutdown() override;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">27</span> </span><span class="cl"><span class="ln">28</span>protected:</span><span class="cl"><span class="ln">29</span>	virtual void OnStart() override;</span><span class="cl"><span class="ln">30</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c256">复制</button></div><pre class="paste" id="c256">#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE &amp;&amp; PLATFORM_ANDROID
+void HandleXDAndroidTrimMemory(int32 Level);
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 7</span> <span class="opn">在此行之后插入</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/Core/CoreGameInstance.cpp:127</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/Core/CoreGameInstance.cpp:127" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">所有客户端在 App owner 准备好后订阅，仅在 Init 一次。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">122</span> </span><span class="cl"><span class="ln">123</span>}</span><span class="cl"><span class="ln">124</span> </span><span class="cl"><span class="ln">125</span>void UCoreGameInstance::Init()</span><span class="cl"><span class="ln">126</span>{</span><span class="cl hl"><span class="ln">127</span>    Super::Init();</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">128</span> </span><span class="cl"><span class="ln">129</span>    UUserEventLibrary::UserEvent(TEXT(&quot;game&quot;), TEXT(&quot;game_init_core&quot;));</span><span class="cl"><span class="ln">130</span>    UGlobalGameFlag::InitFlags();</span><span class="cl"><span class="ln">131</span>    UGameInputSettingsLibrary::InitSettings();</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c257">复制</button></div><pre class="paste" id="c257">#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE &amp;&amp; PLATFORM_ANDROID
+FCoreDelegates::ApplicationOnLowMemoryWarning.AddUObject(this, &amp;UCoreGameInstance::HandleXDAndroidTrimMemory);
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 8</span> <span class="opn">在此行之前插入</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/Core/CoreGameInstance.cpp:153</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/Core/CoreGameInstance.cpp:153" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">先解绑再关闭 Lua。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">149</span>}</span><span class="cl"><span class="ln">150</span> </span><span class="cl"><span class="ln">151</span>void UCoreGameInstance::Shutdown()</span><span class="cl"><span class="ln">152</span>{</span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">153</span>    ExitGame();</span><span class="cl"><span class="ln">154</span> </span><span class="cl"><span class="ln">155</span>    Super::Shutdown();</span><span class="cl"><span class="ln">156</span>}</span><span class="cl"><span class="ln">157</span> </span><span class="cl"><span class="ln">158</span>void UCoreGameInstance::InitGame()</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c258">复制</button></div><pre class="paste" id="c258">#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE &amp;&amp; PLATFORM_ANDROID
+FCoreDelegates::ApplicationOnLowMemoryWarning.RemoveAll(this);
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 9</span> <span class="opn">在此行之前插入</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/Core/CoreGameInstance.cpp:158</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/Core/CoreGameInstance.cpp:158" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">唯一 app relay 保留原 Lua payload；Lua 未启动或正在销毁不重放。Init/ExitGame 可以各自早于/晚于系统通知。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">154</span> </span><span class="cl"><span class="ln">155</span>    Super::Shutdown();</span><span class="cl"><span class="ln">156</span>}</span><span class="cl"><span class="ln">157</span> </span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">158</span>void UCoreGameInstance::InitGame()</span><span class="cl"><span class="ln">159</span>{</span><span class="cl"><span class="ln">160</span>    bInited = true;</span><span class="cl"><span class="ln">161</span> </span><span class="cl"><span class="ln">162</span>#if TORCH_USE_LLM</span><span class="cl"><span class="ln">163</span>    LLM(TorchLLM::Initialize());</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c259">复制</button></div><pre class="paste" id="c259">#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE &amp;&amp; PLATFORM_ANDROID
+void UCoreGameInstance::HandleXDAndroidTrimMemory(int32 Level)
+{
+    ULuaMgr* LuaManager = ULuaMgr::Instance();
+    if (IsValid(LuaManager) &amp;&amp; LuaManager-&gt;GetLuaStartState())
+    {
+        if (auto* LuaUnit = LuaManager-&gt;GetLuaUnit())
+        {
+            LuaUnit-&gt;CallFunction(&quot;CallLuaFuncArgs&quot;, &quot;GameMgr:OnHandleLowMemoryWarning&quot;, Level);
+        }
+    }
+}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 10</span> <span class="opn">删除这些行</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/Core/CoreGameMode.h:46-49</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/Core/CoreGameMode.h:46" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">不要恢复引擎 GameMode virtual override。</div>
+<div class="codehdr">需删除的行（高亮）</div><pre class="code"><span class="cl"><span class="ln">43</span>    virtual void OnWorldTickStart(UWorld* InWorld, ELevelTick InLevelTick, float InDeltaSeconds);</span><span class="cl"><span class="ln">44</span>    void OnSettingOrClose_Press();</span><span class="cl"><span class="ln">45</span>    void OnAndroidBack_Press();</span><span class="cl hl"><span class="ln">46</span>#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE</span><span class="cl hl"><span class="ln">47</span>public:</span><span class="cl hl"><span class="ln">48</span>    virtual void OnHandleLowMemoryWarning(int32 Level) override;</span><span class="cl hl"><span class="ln">49</span>#endif</span><span class="cl"><span class="ln">50</span> </span><span class="cl"><span class="ln">51</span>public:</span><span class="cl"><span class="ln">52</span>    UPROPERTY()</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 11</span> <span class="opn">删除这些行</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/Core/CoreGameMode.cpp:303-311</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/Core/CoreGameMode.cpp:303" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">拆掉第二个 Lua 入口。</div>
+<div class="codehdr">需删除的行（高亮）</div><pre class="code"><span class="cl"><span class="ln">300</span>    }</span><span class="cl"><span class="ln">301</span>}</span><span class="cl"><span class="ln">302</span> </span><span class="cl hl"><span class="ln">303</span>#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE</span><span class="cl hl"><span class="ln">304</span>void ACoreGameMode::OnHandleLowMemoryWarning(int32 Level)</span><span class="cl hl"><span class="ln">305</span>{</span><span class="cl hl"><span class="ln">306</span>    if (ULuaMgr::Instance() &amp;&amp; ULuaMgr::Instance()-&gt;IsValidLowLevel())</span><span class="cl hl"><span class="ln">307</span>    {</span><span class="cl hl"><span class="ln">308</span>        ULuaMgr::Instance()-&gt;GetLuaUnit()-&gt;CallFunction(&quot;CallLuaFuncArgs&quot;, &quot;GameMgr:OnHandleLowMemoryWarning&quot;, Level);</span><span class="cl hl"><span class="ln">309</span>    }</span><span class="cl hl"><span class="ln">310</span>}</span><span class="cl hl"><span class="ln">311</span>#endif</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>测试开关 `android.TestTrimMessage &lt;level&gt;` 是 Development 本地注入，只能验同一路控制流、不能证明操作系统何时派发。加载前、退出时不应进入已经关闭的 Lua。</li><li>产品单次事件可在 Lua/项目层做去抖与按等级降级，不要在 Core 延长统配对象生命周期；多本地 World/PIE 避免订阅多次触发。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>Development 调用安卓测试命令注入 UI hidden/运行低内存两种值，验证 stock OSMemoryStatus/统计不变，同时有效客户端 GT 上 Lua 只收到相同 int 一次；切换场景/退出无死引用。</li><li>真机用压力测试与前后台对照，确认客户端无需权威 GameMode、无第二个 Lua 入口；在 Lua 尚未启动/退出前后注入，确认不解引用空 VM 或重复订阅。iOS、PC、宏 0 Android 与 Shipping Android 都编译验证。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-fix">修订</span>　<span class="count">2026-12-02</span><div><b>发现的问题：</b><ul class="tight"><li>原稿将 Xcode15 同步 CL1991250 当成低内存功能来源；在 GameInstance Init 提前订阅后，仅检查 UObject 不保证 Lua VM 与 GameMgr 已启动。</li></ul></div><div><b>已做修订：</b><ul class="tight"><li>改引用 CL1991009/1996368，回调先检查 Lua 启动状态和 LuaUnit，再转发；补启动和关闭窗口测试。</li></ul></div></div>
+<div class="ev"><b>第 2 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-02</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 8 个 #if 块（8 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Android/AndroidPlatformMisc.cpp:311"><code>Source/Runtime/Core/Private/Android/AndroidPlatformMisc.cpp</code></a></td><td>311-347</td><td><code>#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE</code></td><td class="count">CL1991009</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Android/AndroidPlatformMisc.cpp:460"><code>Source/Runtime/Core/Private/Android/AndroidPlatformMisc.cpp</code></a></td><td>460-470</td><td><code>#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE</code></td><td class="count">CL1991009</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Public/Android/AndroidPlatformMisc.h:157"><code>Source/Runtime/Core/Public/Android/AndroidPlatformMisc.h</code></a></td><td>157-162</td><td><code>#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE</code></td><td class="count">CL1991009</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Public/GenericPlatform/GenericPlatformCrashContext.h:572"><code>Source/Runtime/Core/Public/GenericPlatform/GenericPlatformCrashContext.h</code></a></td><td>572-579</td><td><code>#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE</code></td><td class="count">CL1991009</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Classes/GameFramework/GameModeBase.h:568"><code>Source/Runtime/Engine/Classes/GameFramework/GameModeBase.h</code></a></td><td>568-571</td><td><code>#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE</code></td><td class="count">CL1991009</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/GameModeBase.cpp:1404"><code>Source/Runtime/Engine/Private/GameModeBase.cpp</code></a></td><td>1404-1409</td><td><code>#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE</code></td><td class="count">CL1991009</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/UnrealEngine.cpp:235"><code>Source/Runtime/Engine/Private/UnrealEngine.cpp</code></a></td><td>235-237</td><td><code>#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE &amp;&amp; UE_BUILD_SHIPPING</code></td><td class="count">CL1996368</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/UnrealEngine.cpp:1741"><code>Source/Runtime/Engine/Private/UnrealEngine.cpp</code></a></td><td>1741-1762</td><td><code>#if XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE</code></td><td class="count">CL1991009</td></tr>
+</tbody></table></details>
+<details><summary>游戏工程引用文件（2）</summary><ul class="tight"><li><code>UE_game/Source/UE_game/Private/Core/CoreGameMode.cpp</code></li><li><code>UE_game/Source/UE_game/Private/Core/CoreGameMode.h</code></li></ul></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

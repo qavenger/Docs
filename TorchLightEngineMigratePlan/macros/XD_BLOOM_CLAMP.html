@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_BLOOM_CLAMP · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_BLOOM_CLAMP</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">为专用 Bloom 下采样的每次取样限幅</p>
+<p><span class="chip d-port">处置：原样移植</span> <span class="chip u-absent">UE5：上游没有/问题仍在</span> <span class="chip f-keep">保留同名宏 = 1</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">渲染管线 / Pass / 后处理</span> <span class="chip">根因：项目需求的能力缺口</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:269</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:269" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDRenderingFeatures</code> = <b>1</b></div>
+<div>作者</div><div>Peng Tiancheng</div>
+<div>定义提交</div><div class="mono">CL2712917 · 2024-09-25 · tl_bot_01 / torch_zjj_pengtiancheng_TestUGS<br><span class="count">tl_pengtiancheng_test | 【TORCHLIGHT-178372】：Bloom Clamp| [ZJJ_NormalNode] | shelved_cl:2712246 | 个人服版本号：2712725 , ori_workspace_is:tl_pengtiancheng_test&gt; |[Label_Mark][ZJJ_Submit_Final][Code_Frontend_Engine][Label_Mark]</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Bloom Clamp</pre></div>
+<div>引用规模</div><div>引擎 8 个 #if 块 / 8 行 / 3 个文件；游戏工程 0 行</div>
+<div>相关宏</div><div><a class="mono" href="XD_RENDERING_ADJUST_BLOOM_MIN_RGB_VALUE.html">XD_RENDERING_ADJUST_BLOOM_MIN_RGB_VALUE</a></div>
+</div>
+<h2>根因总结 <span class="chip">项目需求的能力缺口</span></h2>
+<div class="panel"><p><b>为什么存在：</b>CL2712917（TORCHLIGHT-178372，Bloom Clamp）为专用 Bloom 降采样限制极亮输入；此前每个双线性采样值直接进入低质量输出或高质量四取样均值，HDR 热点可随多级降采样扩散并贡献很强的光晕。提交未说明素材阈值为何选 50；实际需求边界以代码为准。</p><p><b>改动机制：</b>UE4 仅在未复用 SceneDownsampleChain 时为 BloomDownsampleChain 传 true，选择 PS/CS 共用的 BLOOM_DOWNSAMPLE 置换。HLSL 每次双线性采样后、累加前对 RGBA 做 min(sample, 50)，未改主 SceneColor、链的第 0 级或基础曝光链。Lens Flare 复用获选链；旧 FFT 只取该链第 0 级作半分辨率输入，不经过限幅。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:269</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:269" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">4.26 开启</div>
+<pre class="code"><span class="cl"><span class="ln">266</span>        public static int XD_OIT_SORTKEY = 1;</span><span class="cl"><span class="ln">267</span>        </span><span class="cl"><span class="ln">268</span>        //Bloom Clamp</span><span class="cl hl"><span class="ln">269</span>        public static int XD_BLOOM_CLAMP = 1;</span><span class="cl"><span class="ln">270</span> </span><span class="cl"><span class="ln">271</span>        // Highp Output for Custom Node</span><span class="cl"><span class="ln">272</span>        public static int XD_HIGHP_CUSTOM_NODE_OUTPUT = 1;</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL2712917</span>
+<div class="note">TORCHLIGHT-178372：改 Downsample 的 C++/HLSL 与 Bloom 专用链调用</div>
+<div class="mono count">CL2712917 · tl_bot_01 · 2024-09-25 · torch_zjj_pengtiancheng_TestUGS<br>tl_pengtiancheng_test | 【TORCHLIGHT-178372】：Bloom Clamp| [ZJJ_NormalNode] | shelved_cl:2712246 | 个人服版本号：2712725 , ori_workspace_is:tl_pengtiancheng_test&gt; |[Label_Mark][ZJJ_Submit_Final][Code_Frontend_Engine][Label_Mark]</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessing.cpp:895-902</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessing.cpp:895" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">共享链存在且阈值关闭时保留共享链</div>
+<pre class="code"><span class="cl"><span class="ln">892</span>			FBloomInputs PassInputs;</span><span class="cl"><span class="ln">893</span>			PassInputs.SceneColor = SceneColor;</span><span class="cl"><span class="ln">894</span> </span><span class="cl hl"><span class="ln">895</span>			const bool bBloomThresholdEnabled = View.FinalPostProcessSettings.BloomThreshold &gt; -1.0f;</span><span class="cl hl"><span class="ln">896</span> </span><span class="cl hl"><span class="ln">897</span>			if (SceneDownsampleChain.IsInitialized() &amp;&amp; !bBloomThresholdEnabled)</span><span class="cl hl"><span class="ln">898</span>			{</span><span class="cl hl"><span class="ln">899</span>				PassInputs.SceneDownsampleChain = &amp;SceneDownsampleChain;</span><span class="cl hl"><span class="ln">900</span>			}</span><span class="cl hl"><span class="ln">901</span>			else</span><span class="cl hl"><span class="ln">902</span>			{</span><span class="cl"><span class="ln">903</span>				FScreenPassTexture DownsampleInput = HalfResolutionSceneColor;</span><span class="cl"><span class="ln">904</span> </span><span class="cl"><span class="ln">905</span>				if (bBloomThresholdEnabled)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessing.cpp:919-924</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessing.cpp:919" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">专用链才打开置换</div>
+<pre class="code"><span class="cl"><span class="ln">916</span> </span><span class="cl"><span class="ln">917</span>				const bool bLogLumaInAlpha = false;</span><span class="cl"><span class="ln">918</span>#if XD_BLOOM_CLAMP</span><span class="cl hl"><span class="ln">919</span>			    BloomDownsampleChain.Init(GraphBuilder, View, EyeAdaptationParameters, DownsampleInput, DownsampleQuality, bLogLumaInAlpha, 1);</span><span class="cl hl"><span class="ln">920</span>#else</span><span class="cl hl"><span class="ln">921</span>				BloomDownsampleChain.Init(GraphBuilder, View, EyeAdaptationParameters, DownsampleInput, DownsampleQuality, bLogLumaInAlpha);</span><span class="cl hl"><span class="ln">922</span>#endif</span><span class="cl hl"><span class="ln">923</span> </span><span class="cl hl"><span class="ln">924</span>				PassInputs.SceneDownsampleChain = &amp;BloomDownsampleChain;</span><span class="cl"><span class="ln">925</span>			}</span><span class="cl"><span class="ln">926</span> </span><span class="cl"><span class="ln">927</span>			FBloomOutputs PassOutputs = AddBloomPass(GraphBuilder, View, PassInputs);</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:235-250</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:235" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">输入直接成为一级，之后逐级传 bBloom</div>
+<pre class="code"><span class="cl"><span class="ln">232</span>	static_assert(UE_ARRAY_COUNT(PassNames) == StageCount, &quot;PassNames size must equal StageCount&quot;);</span><span class="cl"><span class="ln">233</span> </span><span class="cl"><span class="ln">234</span>	// The first stage is the input.</span><span class="cl hl"><span class="ln">235</span>	Textures[0] = HalfResolutionSceneColor;</span><span class="cl hl"><span class="ln">236</span> </span><span class="cl hl"><span class="ln">237</span>	for (uint32 StageIndex = 1; StageIndex &lt; StageCount; StageIndex++)</span><span class="cl hl"><span class="ln">238</span>	{</span><span class="cl hl"><span class="ln">239</span>		const uint32 PreviousStageIndex = StageIndex - 1;</span><span class="cl hl"><span class="ln">240</span> </span><span class="cl hl"><span class="ln">241</span>		FDownsamplePassInputs PassInputs;</span><span class="cl hl"><span class="ln">242</span>		PassInputs.Name = PassNames[StageIndex];</span><span class="cl hl"><span class="ln">243</span>		PassInputs.SceneColor = Textures[PreviousStageIndex];</span><span class="cl hl"><span class="ln">244</span>		PassInputs.Quality = DownsampleQuality;</span><span class="cl hl"><span class="ln">245</span> </span><span class="cl hl"><span class="ln">246</span>#if XD_BLOOM_CLAMP</span><span class="cl hl"><span class="ln">247</span>	    Textures[StageIndex] = AddDownsamplePass(GraphBuilder, View, PassInputs, bBloom);</span><span class="cl hl"><span class="ln">248</span>#else</span><span class="cl hl"><span class="ln">249</span>	    Textures[StageIndex] = AddDownsamplePass(GraphBuilder, View, PassInputs);</span><span class="cl hl"><span class="ln">250</span>#endif</span><span class="cl"><span class="ln">251</span> </span><span class="cl"><span class="ln">252</span>		if (bLogLumaInAlpha)</span><span class="cl"><span class="ln">253</span>		{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Shaders/Private/PostProcessDownsample.usf:34-38</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Shaders/Private/PostProcessDownsample.usf:34" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">仅在采样值上设 RGBA 上限 50；不还原 PreExposure</div>
+<pre class="code"><span class="cl"><span class="ln">31</span>{</span><span class="cl"><span class="ln">32</span>	UV = clamp(UV, Input_UVViewportBilinearMin, Input_UVViewportBilinearMax);</span><span class="cl"><span class="ln">33</span> </span><span class="cl hl"><span class="ln">34</span>#if BLOOM_DOWNSAMPLE</span><span class="cl hl"><span class="ln">35</span>    return min(Texture2DSampleLevel(InputTexture, InputSampler, UV, 0), float4(50,50,50,50));</span><span class="cl hl"><span class="ln">36</span>#else</span><span class="cl hl"><span class="ln">37</span>	return Texture2DSampleLevel(InputTexture, InputSampler, UV, 0);</span><span class="cl hl"><span class="ln">38</span>#endif</span><span class="cl"><span class="ln">39</span>}</span><span class="cl"><span class="ln">40</span> </span><span class="cl"><span class="ln">41</span>float4 DownsampleCommon(float2 UV)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessBloomSetup.cpp:202</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessBloomSetup.cpp:202" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">FFT 自身没有使用截断级</div>
+<pre class="code"><span class="cl"><span class="ln">199</span>		if (bFFTBloomEnabled)</span><span class="cl"><span class="ln">200</span>		{</span><span class="cl"><span class="ln">201</span>			FScreenPassTexture FullResolution = Inputs.SceneColor;</span><span class="cl hl"><span class="ln">202</span>			FScreenPassTexture HalfResolution = Inputs.SceneDownsampleChain-&gt;GetFirstTexture();</span><span class="cl"><span class="ln">203</span> </span><span class="cl"><span class="ln">204</span>			FFFTBloomInputs PassInputs;</span><span class="cl"><span class="ln">205</span>			PassInputs.FullResolutionTexture = FullResolution.Texture;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessing.cpp:931</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessing.cpp:931" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">镜头光斑使用同一条链</div>
+<pre class="code"><span class="cl"><span class="ln">928</span>			SceneColor = PassOutputs.SceneColor;</span><span class="cl"><span class="ln">929</span>			Bloom = PassOutputs.Bloom;</span><span class="cl"><span class="ln">930</span> </span><span class="cl hl"><span class="ln">931</span>			FScreenPassTexture LensFlares = AddLensFlaresPass(GraphBuilder, View, Bloom, *PassInputs.SceneDownsampleChain);</span><span class="cl"><span class="ln">932</span> </span><span class="cl"><span class="ln">933</span>			if (LensFlares.IsValid())</span><span class="cl"><span class="ln">934</span>			{</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-absent">上游没有/问题仍在</span></h2>
+<div class="panel"><p>5.8.4 的通用下采样只有质量维度，PS/CS 的共同采样函数无 50 上限。Gaussian 仍可复用主场景链；专用链改用 FTextureDownsampleChain 与动态级数，并在启用双边局部曝光处理 Bloom 时也需要 Setup。FFT 自行调度，其独立 compute 调用不能改变。所检索的 ue5-main/ue6-main 同名 shader 也没有旧限幅置换。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessing.cpp:1527-1536</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessing.cpp:1527" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">复用条件受局部曝光控制</div>
+<pre class="code"><span class="cl"><span class="ln">1524</span>					&amp;&amp; View.FinalPostProcessSettings.LocalExposureMethod == ELocalExposureMethod::Bilateral</span><span class="cl"><span class="ln">1525</span>					&amp;&amp; LocalExposureBilateralGridTexture != nullptr;</span><span class="cl"><span class="ln">1526</span> </span><span class="cl hl"><span class="ln">1527</span>				const bool bBloomSetupRequiredEnabled = View.FinalPostProcessSettings.BloomThreshold &gt; -1.0f || bApplyLocalExposureToBloom;</span><span class="cl hl"><span class="ln">1528</span> </span><span class="cl hl"><span class="ln">1529</span>				// Reuse the main scene downsample chain if setup isn&#x27;t required for gaussian bloom.</span><span class="cl hl"><span class="ln">1530</span>				if (SceneDownsampleChain.IsInitialized() &amp;&amp; !bBloomSetupRequiredEnabled)</span><span class="cl hl"><span class="ln">1531</span>				{</span><span class="cl hl"><span class="ln">1532</span>					LensFlareSceneDownsampleChain = &amp;SceneDownsampleChain;</span><span class="cl hl"><span class="ln">1533</span>				}</span><span class="cl hl"><span class="ln">1534</span>				else</span><span class="cl hl"><span class="ln">1535</span>				{</span><span class="cl hl"><span class="ln">1536</span>					FScreenPassTextureSlice DownsampleInput = bProcessEighthResolution ? EighthResSceneColor : (bProcessQuarterResolution ? QuarterResSceneColor : HalfResSceneColor);</span><span class="cl"><span class="ln">1537</span> </span><span class="cl"><span class="ln">1538</span>					if (bBloomSetupRequiredEnabled)</span><span class="cl"><span class="ln">1539</span>					{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessing.cpp:1561-1574</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessing.cpp:1561" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">专用链供 Gaussian 与 Lens Flare 使用</div>
+<pre class="code"><span class="cl"><span class="ln">1558</span>					const bool bLogLumaInAlpha = false;</span><span class="cl"><span class="ln">1559</span>					BloomDownsampleChain.Init(GraphBuilder, View, EyeAdaptationParameters, DownsampleInput, DownsampleChainQuality, (uint32)EBloomQuality::MAX, bLogLumaInAlpha, nullptr, bProcessEighthResolution ? 3 : (bProcessQuarterResolution ? 2 : 1));</span><span class="cl"><span class="ln">1560</span> </span><span class="cl hl"><span class="ln">1561</span>					LensFlareSceneDownsampleChain = &amp;BloomDownsampleChain;</span><span class="cl hl"><span class="ln">1562</span>				}</span><span class="cl hl"><span class="ln">1563</span> </span><span class="cl hl"><span class="ln">1564</span>				Bloom = AddGaussianBloomPasses(GraphBuilder, View, LensFlareSceneDownsampleChain);</span><span class="cl hl"><span class="ln">1565</span>			}</span><span class="cl hl"><span class="ln">1566</span> </span><span class="cl hl"><span class="ln">1567</span>			if (bLensFlareEnabled)</span><span class="cl hl"><span class="ln">1568</span>			{</span><span class="cl hl"><span class="ln">1569</span>				const ELensFlareQuality LensFlareQuality = GetLensFlareQuality();</span><span class="cl hl"><span class="ln">1570</span>				const uint32 LensFlareDownsampleStageIndex = static_cast&lt;uint32&gt;(ELensFlareQuality::MAX) - static_cast&lt;uint32&gt;(LensFlareQuality) - 1;</span><span class="cl hl"><span class="ln">1571</span>				Bloom = AddLensFlaresPass(GraphBuilder, View, Bloom,</span><span class="cl hl"><span class="ln">1572</span>					LensFlareSceneDownsampleChain-&gt;GetTexture(LensFlareDownsampleStageIndex),</span><span class="cl hl"><span class="ln">1573</span>					LensFlareSceneDownsampleChain-&gt;GetFirstTexture());</span><span class="cl hl"><span class="ln">1574</span>			}</span><span class="cl"><span class="ln">1575</span>		}</span><span class="cl"><span class="ln">1576</span> </span><span class="cl"><span class="ln">1577</span>		SceneColorBeforeTonemapSlice = SceneColorSlice;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:40</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:40" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">上游置换仅质量</div>
+<pre class="code"><span class="cl"><span class="ln">37</span>}</span><span class="cl"><span class="ln">38</span> </span><span class="cl"><span class="ln">39</span>class FDownsampleQualityDimension : SHADER_PERMUTATION_ENUM_CLASS(&quot;DOWNSAMPLE_QUALITY&quot;, EDownsampleQuality);</span><span class="cl hl"><span class="ln">40</span>using FDownsamplePermutationDomain = TShaderPermutationDomain&lt;FDownsampleQualityDimension&gt;;</span><span class="cl"><span class="ln">41</span> </span><span class="cl"><span class="ln">42</span>class FDownsamplePS : public FGlobalShader</span><span class="cl"><span class="ln">43</span>{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:218-220</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:218" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">仍保存原输入，循环从 1 开始</div>
+<pre class="code"><span class="cl"><span class="ln">215</span>	Textures.SetNum(StageCount);</span><span class="cl"><span class="ln">216</span> </span><span class="cl"><span class="ln">217</span>	// The first stage is the input.</span><span class="cl hl"><span class="ln">218</span>	Textures[0] = InputTexture;</span><span class="cl hl"><span class="ln">219</span> </span><span class="cl hl"><span class="ln">220</span>	for (uint32 StageIndex = 1; StageIndex &lt; StageCount; StageIndex++)</span><span class="cl"><span class="ln">221</span>	{</span><span class="cl"><span class="ln">222</span>		const uint32 PreviousStageIndex = StageIndex - 1;</span><span class="cl"><span class="ln">223</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Shaders/Private/PostProcessDownsample.usf:27-40</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Shaders/Private/PostProcessDownsample.usf:27" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">双线性取样后直接返回，PS/CS 共用</div>
+<pre class="code"><span class="cl"><span class="ln">24</span>SCREEN_PASS_TEXTURE_VIEWPORT(Input)</span><span class="cl"><span class="ln">25</span>SCREEN_PASS_TEXTURE_VIEWPORT(Output)</span><span class="cl"><span class="ln">26</span> </span><span class="cl hl"><span class="ln">27</span>float4 SampleInput(float2 UV)</span><span class="cl hl"><span class="ln">28</span>{</span><span class="cl hl"><span class="ln">29</span>	UV = clamp(UV, Input_UVViewportBilinearMin, Input_UVViewportBilinearMax);</span><span class="cl hl"><span class="ln">30</span> </span><span class="cl hl"><span class="ln">31</span>	return Texture2DSampleLevel(InputTexture, InputSampler, UV, 0);</span><span class="cl hl"><span class="ln">32</span>}</span><span class="cl hl"><span class="ln">33</span> </span><span class="cl hl"><span class="ln">34</span>float4 DownsampleCommon(float2 UV)</span><span class="cl hl"><span class="ln">35</span>{</span><span class="cl hl"><span class="ln">36</span>	float4 OutColor;</span><span class="cl hl"><span class="ln">37</span> </span><span class="cl hl"><span class="ln">38</span>#if DOWNSAMPLE_QUALITY == DOWNSAMPLE_QUALITY_LOW</span><span class="cl hl"><span class="ln">39</span>	// Output: low quality, 1 filtered sample</span><span class="cl hl"><span class="ln">40</span>	OutColor = SampleInput(UV);</span><span class="cl"><span class="ln">41</span>#elif DOWNSAMPLE_QUALITY == DOWNSAMPLE_QUALITY_HIGH</span><span class="cl"><span class="ln">42</span>	// Output: float4(RGBA), 4 filtered samples</span><span class="cl"><span class="ln">43</span>	float2 UVs[4];</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessFFTBloom.cpp:819</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessFFTBloom.cpp:819" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">独立 FFT 路径的直接 compute 调用</div>
+<pre class="code"><span class="cl"><span class="ln">816</span>			GraphBuilder.CreateTexture(Desc, TEXT(&quot;Bloom.FFT.Input&quot;))));</span><span class="cl"><span class="ln">817</span>		FFTInputSceneColor.ViewRect = FIntRect(FIntPoint::ZeroValue, Intermediates.ImageSize);</span><span class="cl"><span class="ln">818</span> </span><span class="cl hl"><span class="ln">819</span>		AddDownsampleComputePass(GraphBuilder, View, InputSceneColor, FScreenPassTexture(FFTInputSceneColor.TextureSRV-&gt;Desc.Texture, FFTInputSceneColor.ViewRect), EDownsampleQuality::Low, Intermediates.ComputePassFlags);</span><span class="cl"><span class="ln">820</span>	}</span><span class="cl"><span class="ln">821</span>	else</span><span class="cl"><span class="ln">822</span>	{</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-port">原样移植</span></h2>
+<div class="panel"><p>UE5 仍有对应专用链和共同 shader 采样点，可用同名宏携带旧效果，保留 PS/CS、共享链与第 0 级语义。接入仅适配 UE5 的链签名和两条 dispatch，不改眼适应、FFT 或 Bloom Setup。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>无条件在 SampleInput 里 min(50)，或把开关设成默认 true：此 shader 也下采样主场景及曝光链，FFT 单独的 compute 调用也会被限幅，改变曝光及其它后处理输入。</li><li>用 BloomThreshold=50、Setup 的 RGB 上限 100 或均值之后的 clamp 替代：阈值决定进入 Bloom 的亮度，Setup 作用于另一级；均值之后的 clamp 则不能抑制先被热点抬高、但仍低于 50 的输出。</li><li>为了兼容强制改成固定半分辨率或新建一条限幅链：UE5 选择 1/2、1/4 或 1/8 输入并可复用主链；额外处理会改变采样尺度、带宽及 Lens Flare 的输入。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>仅由 Gaussian 的专用 FTextureDownsampleChain 传入 true；从后续级的 Inputs 经 PS 或 CS 选择 BLOOM_DOWNSAMPLE，最后在共同的 SampleInput 对 RGBA 做旧版 50 上限。按下面的原始文件行号和锚点定位，同一文件的后续锚点不要按改后行号硬套。</p><p class="count">宏去留：保留同名宏（UE5 UBT 宏表中声明 <code>XD_BLOOM_CLAMP = 1</code>，见 <a href="../ubt.html">UBT 方案</a>）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.h:50</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.h:50" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">集中在通用下采样输入，现有调用全部默认 false。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">45</span> </span><span class="cl"><span class="ln">46</span>	// Flags to control how the downsample pass is run.</span><span class="cl"><span class="ln">47</span>	EDownsampleFlags Flags = EDownsampleFlags::None;</span><span class="cl"><span class="ln">48</span> </span><span class="cl"><span class="ln">49</span>	// The format to use for the output texture (if unknown, the input format is used).</span><span class="cl hl"><span class="ln">50</span>	EPixelFormat FormatOverride = PF_Unknown;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">51</span>};</span><span class="cl"><span class="ln">52</span> </span><span class="cl"><span class="ln">53</span>FScreenPassTexture AddDownsamplePass(FRDGBuilder&amp; GraphBuilder, const FViewInfo&amp; View, const FDownsamplePassInputs&amp; Inputs);</span><span class="cl"><span class="ln">54</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c601">复制</button></div><pre class="paste" id="c601">#if XD_BLOOM_CLAMP
+	bool bClampBloomSamples = false;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.h:56</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.h:56" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">仅扩展 Slice 重载；另一重载仍以默认 false 委托，FFT 参数保持不变。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">53</span>FScreenPassTexture AddDownsamplePass(FRDGBuilder&amp; GraphBuilder, const FViewInfo&amp; View, const FDownsamplePassInputs&amp; Inputs);</span><span class="cl"><span class="ln">54</span> </span><span class="cl"><span class="ln">55</span>void AddDownsampleComputePass(FRDGBuilder&amp; GraphBuilder, const FViewInfo&amp; View, FScreenPassTexture Input, FScreenPassTexture Output, EDownsampleQuality Quality, ERDGPassFlags PassFlags);</span><span class="cl hl"><span class="ln">56</span>void AddDownsampleComputePass(FRDGBuilder&amp; GraphBuilder, const FViewInfo&amp; View, FScreenPassTextureSlice Input, FScreenPassTexture Output, EDownsampleQuality Quality, ERDGPassFlags PassFlags);</span><span class="cl"><span class="ln">57</span> </span><span class="cl"><span class="ln">58</span> </span><span class="cl"><span class="ln">59</span>class FTextureDownsampleChain</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c602">复制</button></div><pre class="paste" id="c602">void AddDownsampleComputePass(
+	FRDGBuilder&amp; GraphBuilder, const FViewInfo&amp; View, FScreenPassTextureSlice Input,
+	FScreenPassTexture Output, EDownsampleQuality Quality, ERDGPassFlags PassFlags
+#if XD_BLOOM_CLAMP
+	, bool bClampBloomSamples = false
+#endif
+);</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.h:73</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.h:73" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">追加默认关闭的选项，保留 stage count、名称和输入分辨率标注。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">70</span>		uint32 StageCount,</span><span class="cl"><span class="ln">71</span>		bool bLogLumaInAlpha,</span><span class="cl"><span class="ln">72</span>		const TCHAR* TextureName = nullptr,</span><span class="cl hl"><span class="ln">73</span>		uint32 InputResolutionExponent = 0);</span><span class="cl"><span class="ln">74</span> </span><span class="cl"><span class="ln">75</span>	bool IsInitialized() const</span><span class="cl"><span class="ln">76</span>	{</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c603">复制</button></div><pre class="paste" id="c603">		uint32 InputResolutionExponent = 0
+#if XD_BLOOM_CLAMP
+		, bool bClampBloomSamples = false
+#endif
+	);</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 4</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:40</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:40" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">ShaderPermutation 自动把原版的 BLOOM_DOWNSAMPLE 名传到两种 shader 编译环境，无需全局 SetDefine。宏=0 保持上游置换域。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">37</span>}</span><span class="cl"><span class="ln">38</span> </span><span class="cl"><span class="ln">39</span>class FDownsampleQualityDimension : SHADER_PERMUTATION_ENUM_CLASS(&quot;DOWNSAMPLE_QUALITY&quot;, EDownsampleQuality);</span><span class="cl hl"><span class="ln">40</span>using FDownsamplePermutationDomain = TShaderPermutationDomain&lt;FDownsampleQualityDimension&gt;;</span><span class="cl"><span class="ln">41</span> </span><span class="cl"><span class="ln">42</span>class FDownsamplePS : public FGlobalShader</span><span class="cl"><span class="ln">43</span>{</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c604">复制</button></div><pre class="paste" id="c604">#if XD_BLOOM_CLAMP
+class FBloomClampDownSample : SHADER_PERMUTATION_BOOL(&quot;BLOOM_DOWNSAMPLE&quot;);
+using FDownsamplePermutationDomain = TShaderPermutationDomain&lt;FDownsampleQualityDimension, FBloomClampDownSample&gt;;
+#else
+using FDownsamplePermutationDomain = TShaderPermutationDomain&lt;FDownsampleQualityDimension&gt;;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 5</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:136</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:136" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">保持原调度和 pass flags，在 compute 分支传 Slice 侧选项。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">133</span> </span><span class="cl"><span class="ln">134</span>	if (bIsComputePass)</span><span class="cl"><span class="ln">135</span>	{</span><span class="cl hl"><span class="ln">136</span>		AddDownsampleComputePass(GraphBuilder, View, Inputs.SceneColor, Output, Inputs.Quality, bIsComputePass ? ERDGPassFlags::Compute : ERDGPassFlags::Raster);</span><span class="cl"><span class="ln">137</span>	}</span><span class="cl"><span class="ln">138</span>	else</span><span class="cl"><span class="ln">139</span>	{</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c605">复制</button></div><pre class="paste" id="c605">		AddDownsampleComputePass(GraphBuilder, View, Inputs.SceneColor, Output, Inputs.Quality,
+			bIsComputePass ? ERDGPassFlags::Compute : ERDGPassFlags::Raster
+#if XD_BLOOM_CLAMP
+			, Inputs.bClampBloomSamples
+#endif
+		);</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 6</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:141</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:141" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">PS 在取 TShaderMapRef 前设布尔置换。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">136</span>		AddDownsampleComputePass(GraphBuilder, View, Inputs.SceneColor, Output, Inputs.Quality, bIsComputePass ? ERDGPassFlags::Compute : ERDGPassFlags::Raster);</span><span class="cl"><span class="ln">137</span>	}</span><span class="cl"><span class="ln">138</span>	else</span><span class="cl"><span class="ln">139</span>	{</span><span class="cl"><span class="ln">140</span>		FDownsamplePermutationDomain PermutationVector;</span><span class="cl hl"><span class="ln">141</span>		PermutationVector.Set&lt;FDownsampleQualityDimension&gt;(Inputs.Quality);</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">142</span> </span><span class="cl"><span class="ln">143</span>		FDownsamplePS::FParameters* PassParameters = GraphBuilder.AllocParameters&lt;FDownsamplePS::FParameters&gt;();</span><span class="cl"><span class="ln">144</span>		PassParameters-&gt;Common = GetDownsampleParameters(View, Output, Inputs.SceneColor, Inputs.Quality);</span><span class="cl"><span class="ln">145</span>		PassParameters-&gt;RenderTargets[0] = Output.GetRenderTargetBinding();</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c606">复制</button></div><pre class="paste" id="c606">#if XD_BLOOM_CLAMP
+		PermutationVector.Set&lt;FBloomClampDownSample&gt;(Inputs.bClampBloomSamples);
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 7</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:164</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:164" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">与 header 的 Slice 声明同步，默认值只放声明。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">161</span>	return MoveTemp(Output);</span><span class="cl"><span class="ln">162</span>}</span><span class="cl"><span class="ln">163</span> </span><span class="cl hl"><span class="ln">164</span>void AddDownsampleComputePass(FRDGBuilder&amp; GraphBuilder, const FViewInfo&amp; View, FScreenPassTextureSlice Input, FScreenPassTexture Output, EDownsampleQuality Quality, ERDGPassFlags PassFlags)</span><span class="cl"><span class="ln">165</span>{</span><span class="cl"><span class="ln">166</span>	check(PassFlags == ERDGPassFlags::Compute || PassFlags == ERDGPassFlags::AsyncCompute);</span><span class="cl"><span class="ln">167</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c607">复制</button></div><pre class="paste" id="c607">void AddDownsampleComputePass(
+	FRDGBuilder&amp; GraphBuilder, const FViewInfo&amp; View, FScreenPassTextureSlice Input,
+	FScreenPassTexture Output, EDownsampleQuality Quality, ERDGPassFlags PassFlags
+#if XD_BLOOM_CLAMP
+	, bool bClampBloomSamples
+#endif
+)</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 8</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:174</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:174" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">CS 在取 TShaderMapRef 前设布尔置换。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">169</span>	PassParameters-&gt;Common = GetDownsampleParameters(View, Output, Input, Quality);</span><span class="cl"><span class="ln">170</span>	PassParameters-&gt;DispatchThreadIdToInputUV = ((FScreenTransform::Identity + 0.5f) / Output.ViewRect.Size()) * FScreenTransform::ChangeTextureBasisFromTo(FScreenPassTextureViewport(Input), FScreenTransform::ETextureBasis::ViewportUV, FScreenTransform::ETextureBasis::TextureUV);</span><span class="cl"><span class="ln">171</span>	PassParameters-&gt;OutComputeTexture = GraphBuilder.CreateUAV(Output.Texture);</span><span class="cl"><span class="ln">172</span> </span><span class="cl"><span class="ln">173</span>	FDownsamplePermutationDomain PermutationVector;</span><span class="cl hl"><span class="ln">174</span>	PermutationVector.Set&lt;FDownsampleQualityDimension&gt;(Quality);</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">175</span> </span><span class="cl"><span class="ln">176</span>	TShaderMapRef&lt;FDownsampleCS&gt; ComputeShader(View.ShaderMap, PermutationVector);</span><span class="cl"><span class="ln">177</span>	FComputeShaderUtils::AddPass(</span><span class="cl"><span class="ln">178</span>		GraphBuilder,</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c608">复制</button></div><pre class="paste" id="c608">#if XD_BLOOM_CLAMP
+	PermutationVector.Set&lt;FBloomClampDownSample&gt;(bClampBloomSamples);
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 9</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:204</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:204" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">定义同步 header；不要改 Textures[0]。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">201</span>	uint32 StageCount,</span><span class="cl"><span class="ln">202</span>	bool bLogLumaInAlpha,</span><span class="cl"><span class="ln">203</span>	const TCHAR* TextureName,</span><span class="cl hl"><span class="ln">204</span>	uint32 InputResolutionExponent)</span><span class="cl"><span class="ln">205</span>{</span><span class="cl"><span class="ln">206</span>	check(InputTexture.IsValid());</span><span class="cl"><span class="ln">207</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c609">复制</button></div><pre class="paste" id="c609">	uint32 InputResolutionExponent
+#if XD_BLOOM_CLAMP
+	, bool bClampBloomSamples
+#endif
+)</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 10</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:233</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:233" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">独占链路的选项只传给实际生成的级（StageIndex &gt;= 1）。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">228</span>#endif</span><span class="cl"><span class="ln">229</span> </span><span class="cl"><span class="ln">230</span>		FDownsamplePassInputs PassInputs;</span><span class="cl"><span class="ln">231</span>		PassInputs.Name = DebugNamePtr;</span><span class="cl"><span class="ln">232</span>		PassInputs.SceneColor = Textures[PreviousStageIndex];</span><span class="cl hl"><span class="ln">233</span>		PassInputs.Quality = DownsampleQuality;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">234</span> </span><span class="cl"><span class="ln">235</span>		Textures[StageIndex] = FScreenPassTextureSlice::CreateFromScreenPassTexture(GraphBuilder, AddDownsamplePass(GraphBuilder, View, PassInputs));</span><span class="cl"><span class="ln">236</span> </span><span class="cl"><span class="ln">237</span>		if (bLogLumaInAlpha)</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c610">复制</button></div><pre class="paste" id="c610">#if XD_BLOOM_CLAMP
+		PassInputs.bClampBloomSamples = bClampBloomSamples;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 11</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessing.cpp:1559</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessing.cpp:1559" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">只有专用链传 true；不移动至外层或复用分支。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">1556</span>					}</span><span class="cl"><span class="ln">1557</span> </span><span class="cl"><span class="ln">1558</span>					const bool bLogLumaInAlpha = false;</span><span class="cl hl"><span class="ln">1559</span>					BloomDownsampleChain.Init(GraphBuilder, View, EyeAdaptationParameters, DownsampleInput, DownsampleChainQuality, (uint32)EBloomQuality::MAX, bLogLumaInAlpha, nullptr, bProcessEighthResolution ? 3 : (bProcessQuarterResolution ? 2 : 1));</span><span class="cl"><span class="ln">1560</span> </span><span class="cl"><span class="ln">1561</span>					LensFlareSceneDownsampleChain = &amp;BloomDownsampleChain;</span><span class="cl"><span class="ln">1562</span>				}</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c611">复制</button></div><pre class="paste" id="c611">					BloomDownsampleChain.Init(GraphBuilder, View, EyeAdaptationParameters, DownsampleInput, DownsampleChainQuality,
+						(uint32)EBloomQuality::MAX, bLogLumaInAlpha, nullptr, bProcessEighthResolution ? 3 : (bProcessQuarterResolution ? 2 : 1)
+#if XD_BLOOM_CLAMP
+						, true
+#endif
+					);</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 12</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Shaders/Private/PostProcessDownsample.usf:31</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Shaders/Private/PostProcessDownsample.usf:31" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">保留 UV 方式与高质量分支末尾的负值防护，只给采样增加上限（不是原始 texel 逐个限幅）。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">28</span>{</span><span class="cl"><span class="ln">29</span>	UV = clamp(UV, Input_UVViewportBilinearMin, Input_UVViewportBilinearMax);</span><span class="cl"><span class="ln">30</span> </span><span class="cl hl"><span class="ln">31</span>	return Texture2DSampleLevel(InputTexture, InputSampler, UV, 0);</span><span class="cl"><span class="ln">32</span>}</span><span class="cl"><span class="ln">33</span> </span><span class="cl"><span class="ln">34</span>float4 DownsampleCommon(float2 UV)</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c612">复制</button></div><pre class="paste" id="c612">#if defined(BLOOM_DOWNSAMPLE) &amp;&amp; BLOOM_DOWNSAMPLE
+	return min(Texture2DSampleLevel(InputTexture, InputSampler, UV, 0), float4(50.0f, 50.0f, 50.0f, 50.0f));
+#else
+	return Texture2DSampleLevel(InputTexture, InputSampler, UV, 0);
+#endif</pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>50 对应采样值所在的预曝光空间，不是 50 nits。为还原旧视觉不要乘 OneOverPreExposure；自动曝光下需按真实纹理值解释抓帧。</li><li>阈值=-1 不等于禁用：无共享链，或局部曝光要求专用链时仍应限幅；存在可复用主链则不得限幅。不要为迁就旧路径关闭 UE5 的局部曝光。</li><li>这是后续级的 RGBA 限制，不替代 Setup 的 100 RGB 上限；两条宏可分别关闭。Lens Flare 若读取专用链后续级可间接受影响，读取第 0 级不受影响。UE5 将 FFT 与专用链分开调度，不为旧 FFT 的 Lens Flare 补新链，单独做视觉对比确认。</li><li>宏=1 会增加 Downsample PS/CS 的编译置换数；宏=0 必须无新置换。冷启动 cook 与现有 DDC 都要验证实际绑定的置换，不能只看编辑器热重载。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>固定预曝光，用高发光点和 RGB 分通道色板抓专用链（启用 Gaussian、阈值 &gt;= 0）第 0/1/2 级。第 0 级不变；高质量四取样测试可选一项 100、其余 0：单通道应得到 12.5 而不是后钳制得到的 25。低质量单采样的正通道最大为 50；负值处理沿用原分支。</li><li>在支持的 SM5/SM6 工程分别通过 r.PostProcessing.PreferCompute=0/1 选择 PS/CS，抓帧核对同一输入的置换与输出；两种质量、宏=0/1 各至少运行一次并验证 cooked shader 都存在。</li><li>设置阈值=-1 分别验证（a）存在主链且 Bloom 不应用局部曝光，（b）无主链，（c）启用双边局部曝光且有有效网格：仅 (b)/(c) 的专用链第 1 级和以后限幅。切换自动曝光后比较主链和曝光 buffer，宏本身不应改变它们。</li><li>在 Gaussian 下切换 Lens Flare 质量检查选取级及首级；另测 FFT、移动后处理及 r.BloomQuality=0，确保没有改成强制专用链，也未启用限幅置换。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-01</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 8 个 #if 块（3 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:46"><code>Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp</code></a></td><td>46-51</td><td><code>#if XD_BLOOM_CLAMP | #else </code></td><td class="count">CL2712917, CL417223</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:110"><code>Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp</code></a></td><td>110-121</td><td><code>#if XD_BLOOM_CLAMP | #else </code></td><td class="count">CL2712917, CL417223</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:158"><code>Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp</code></a></td><td>158-160</td><td><code>#if XD_BLOOM_CLAMP</code></td><td class="count">CL2712917</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:200"><code>Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp</code></a></td><td>200-217</td><td><code>#if XD_BLOOM_CLAMP | #else </code></td><td class="count">CL2712917, CL417223</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp:246"><code>Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.cpp</code></a></td><td>246-250</td><td><code>#if XD_BLOOM_CLAMP | #else </code></td><td class="count">CL2712917</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.h:53"><code>Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.h</code></a></td><td>53-57</td><td><code>#if XD_BLOOM_CLAMP | #else </code></td><td class="count">CL2712917, CL417223</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.h:67"><code>Source/Runtime/Renderer/Private/PostProcess/PostProcessDownsample.h</code></a></td><td>67-84</td><td><code>#if XD_BLOOM_CLAMP | #else </code></td><td class="count">CL2712917</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessing.cpp:918"><code>Source/Runtime/Renderer/Private/PostProcess/PostProcessing.cpp</code></a></td><td>918-922</td><td><code>#if XD_BLOOM_CLAMP | #else </code></td><td class="count">CL2712917, CL417223</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

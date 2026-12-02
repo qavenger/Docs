@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_MISC_FIX_COOK_PACKAGE_NEVER_END_BUG · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_MISC_FIX_COOK_PACKAGE_NEVER_END_BUG</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">删除无实现的 Cook 未结束修复宏</p>
+<p><span class="chip d-delete">处置：删除</span> <span class="chip u-na">UE5：不适用</span> <span class="chip f-drop">不再声明</span> <span class="chip">工作量 S (&lt;0.5d)</span> <span class="chip">Cook / Pak / DDC / 热更</span> <span class="chip">根因：零引用/占位/废弃开关</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:92</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:92" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDNewInterfaces</code> = <b>1</b></div>
+<div>作者</div><div>Ran Qingsen</div>
+<div>定义提交</div><div class="mono">CL1113921 · 2022-09-08 · xd_ue4_engine / tl_gbl_sprintugs<br><span class="count">[Engine][GBL] 添加供引擎使用的项目CrashSight插件上报委托，宏：XD_EXT_REPORT_VIA_CRASHSIGHT</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Fix the bug (Packages Remain n Total m)</pre></div>
+<div>引用规模</div><div>引擎 0 个 #if 块 / 0 行 / 0 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">零引用/占位/废弃开关</span></h2>
+<div class="panel"><p><b>为什么存在：</b>定义注释把它标为‘Packages Remain n Total m’问题的修复开关，但 CL1113921 说明不涉及 Cook，当前源码也没有留下受该宏控制的修复。只能确定症状字样，不能确认触发条件、队列错误或当年如何修复。</p><p><b>改动机制：</b>在 UE4 Engine 源码、配置、插件、着色器、构建目录、游戏工程以及 trunk/Tools 中精确查询只找到 UBT 定义。原版进度日志在 CookOnTheFlyServer.cpp:2169-2175 读取计数，不受本宏影响。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:91-92</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:91" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">定义附近只留下症状，没有修复描述。</div>
+<pre class="code"><span class="cl"><span class="ln">88</span>        // Tmp code, which helps debug cook issue (Packages Remain n Total m)</span><span class="cl"><span class="ln">89</span>        public static int XD_MISC_DEBUG_COOK_ISSUE_PACKAGES_NEVER_DEC = 1;</span><span class="cl"><span class="ln">90</span> </span><span class="cl hl"><span class="ln">91</span>        // Fix the bug (Packages Remain n Total m)</span><span class="cl hl"><span class="ln">92</span>        public static int XD_MISC_FIX_COOK_PACKAGE_NEVER_END_BUG = 1;</span><span class="cl"><span class="ln">93</span> </span><span class="cl"><span class="ln">94</span>        // For android 12 or higer version, google need some special settings</span><span class="cl"><span class="ln">95</span>        // such as : android:exported=true</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1113921</span>
+<div class="note">定义行对应的提交说明是 CrashSight，不能作为 Cook 已修复的证据。</div>
+<div class="mono count">CL1113921 · xd_ue4_engine · 2022-09-08 · tl_gbl_sprintugs<br>[Engine][GBL] 添加供引擎使用的项目CrashSight插件上报委托，宏：XD_EXT_REPORT_VIA_CRASHSIGHT</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Editor/UnrealEd/Private/CookOnTheFlyServer.cpp:2172-2175</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Editor/UnrealEd/Private/CookOnTheFlyServer.cpp:2172" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">上述字样也出现在上游进度输出，不代表该开关有实现。</div>
+<pre class="code"><span class="cl"><span class="ln">2169</span>		UE_CLOG(!(TickFlags &amp; ECookTickFlags::HideProgressDisplay) &amp;&amp; (GCookProgressDisplay &amp; (int32)ECookProgressDisplayMode::RemainingPackages),</span><span class="cl"><span class="ln">2170</span>			LogCook,</span><span class="cl"><span class="ln">2171</span>			Display,</span><span class="cl hl"><span class="ln">2172</span>			TEXT(&quot;Cooked packages %d Packages Remain %d Total %d&quot;),</span><span class="cl hl"><span class="ln">2173</span>			CookedPackagesCount,</span><span class="cl hl"><span class="ln">2174</span>			CookPendingCount,</span><span class="cl hl"><span class="ln">2175</span>			CookedPackagesCount + CookPendingCount);</span><span class="cl"><span class="ln">2176</span>#endif</span><span class="cl"><span class="ln">2177</span> </span><span class="cl"><span class="ln">2178</span>		LastCookedPackagesCount = CookedPackagesCount;</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-na">不适用</span></h2>
+<div class="panel"><p>无受控 UE4 补丁可比对。5.8.4 的 HasRemainingWork 查询 WorkerRequests 和包状态监视器；显示的剩余数量与是否真正完成不能画等号。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Editor/UnrealEd/Private/CookOnTheFlyServer.cpp:1408-1412</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Editor/UnrealEd/Private/CookOnTheFlyServer.cpp:1408" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">真实剩余工作靠外部请求与在途包状态，不读取日志。</div>
+<pre class="code"><span class="cl"><span class="ln">1405</span>	WorkerRequests-&gt;WaitForCookOnTheFlyEvents(TimeoutMs);</span><span class="cl"><span class="ln">1406</span>}</span><span class="cl"><span class="ln">1407</span> </span><span class="cl hl"><span class="ln">1408</span>bool UCookOnTheFlyServer::HasRemainingWork() const</span><span class="cl hl"><span class="ln">1409</span>{ </span><span class="cl hl"><span class="ln">1410</span>	return WorkerRequests-&gt;HasExternalRequests() ||</span><span class="cl hl"><span class="ln">1411</span>		PackageDatas-&gt;GetMonitor().GetNumInProgress() &gt; 0;</span><span class="cl hl"><span class="ln">1412</span>}</span><span class="cl"><span class="ln">1413</span> </span><span class="cl"><span class="ln">1414</span>bool UCookOnTheFlyServer::RequestPackage(const FName&amp; StandardFileName, const TArrayView&lt;const ITargetPlatform* const&gt;&amp; TargetPlatforms, const bool bForceFrontOfQueue)</span><span class="cl"><span class="ln">1415</span>{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Editor/UnrealEd/Private/CookOnTheFlyServer.cpp:1760-1765</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Editor/UnrealEd/Private/CookOnTheFlyServer.cpp:1760" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">保存阻塞现有诊断，可供新问题取证。</div>
+<pre class="code"><span class="cl"><span class="ln">1757</span>			</span><span class="cl"><span class="ln">1758</span>		bool bExpectedDueToSlowBuildOperations = !ExpectedObjects.IsEmpty() &amp;&amp; NonExpectedObjects.IsEmpty();</span><span class="cl"><span class="ln">1759</span>			</span><span class="cl hl"><span class="ln">1760</span>		FString Message = FString::Printf(TEXT(&quot;Cooker has been blocked from saving the current packages for %.0f seconds.&quot;),</span><span class="cl hl"><span class="ln">1761</span>			(float)CurrentTime - SaveBusyStartTimeSeconds);</span><span class="cl hl"><span class="ln">1762</span>		ELogVerbosity::Type MessageSeverity = ELogVerbosity::Display;</span><span class="cl hl"><span class="ln">1763</span>		if (!bExpectedDueToSlowBuildOperations)</span><span class="cl hl"><span class="ln">1764</span>		{</span><span class="cl hl"><span class="ln">1765</span>			MessageSeverity = CookerIdleWarningSeverity;</span><span class="cl"><span class="ln">1766</span>		}</span><span class="cl"><span class="ln">1767</span>#if !NO_LOGGING</span><span class="cl"><span class="ln">1768</span>		FMsg::Logf(__FILE__, __LINE__, LogCook.GetCategoryName(), MessageSeverity, TEXT(&quot;%s&quot;), *Message);</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-delete">删除</span></h2>
+<div class="panel"><p>删除无引用的 UBT 定义，不修改 UE5 的 Cook 结束条件。若出现新停滞，按当前阻塞的包和状态另立缺陷，不将本条视为已修复的证明。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>看到 Packages Remain 不降就定时把监视器清零或让 HasRemainingWork 返回 false：可能在包尚未 Commit 时结束 Cook，生成缺包产物。</li><li>保留同名宏并置 0 当作已迁移：它不会改变任何行为，却使排期误以为存在可重新打开的修复。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>从 UE5 UBT 定义清单排除该宏；不移植任何包计数或结束条件的分支。</p><p class="count">宏去留：不再声明（UE5 UBT 宏表中不再声明）　·　工作量：S (&lt;0.5d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Editor/UnrealEd/Private/CookOnTheFlyServer.cpp:1408-1412</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Editor/UnrealEd/Private/CookOnTheFlyServer.cpp:1408" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">仅核对现有结束判断，不改 WorkerRequests 或监视器。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">1404</span>{</span><span class="cl"><span class="ln">1405</span>	WorkerRequests-&gt;WaitForCookOnTheFlyEvents(TimeoutMs);</span><span class="cl"><span class="ln">1406</span>}</span><span class="cl"><span class="ln">1407</span> </span><span class="cl hl"><span class="ln">1408</span>bool UCookOnTheFlyServer::HasRemainingWork() const</span><span class="cl hl"><span class="ln">1409</span>{ </span><span class="cl hl"><span class="ln">1410</span>	return WorkerRequests-&gt;HasExternalRequests() ||</span><span class="cl hl"><span class="ln">1411</span>		PackageDatas-&gt;GetMonitor().GetNumInProgress() &gt; 0;</span><span class="cl hl"><span class="ln">1412</span>}</span><span class="cl"><span class="ln">1413</span> </span><span class="cl"><span class="ln">1414</span>bool UCookOnTheFlyServer::RequestPackage(const FName&amp; StandardFileName, const TArrayView&lt;const ITargetPlatform* const&gt;&amp; TargetPlatforms, const bool bForceFrontOfQueue)</span><span class="cl"><span class="ln">1415</span>{</span><span class="cl"><span class="ln">1416</span>	using namespace UE::Cook;</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>与 XD_MISC_DEBUG_COOK_ISSUE_PACKAGES_NEVER_DEC 同属无引用定义，但不能据此认定两者曾共用一个实现或对应同一缺陷。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>rg -n -w 检查迁移目标的 UBT 表和本地 Cook 代码不存在原宏；确认没有为本宏改动 CookOnTheFlyServer。</li><li>对包含已知软引用/硬引用资源的小地图执行 Cook，等正常退出并核对所需包全部进入目标 Cook 清单。若超时，保存上游 loading/saving 阻塞日志和未完成包名，不按最后一行进度数判定成功。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-01</span></div>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

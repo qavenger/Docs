@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_BUG_FIX_PARTICLE_MODULE_SPAWN_RELATIVE_TIME_EXTRA_CALIBRATION · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_BUG_FIX_PARTICLE_MODULE_SPAWN_RELATIVE_TIME_EXTRA_CALIBRATION</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">保留出生子帧年龄，不把过期粒子重置为新生</p>
+<p><span class="chip d-delete">处置：删除</span> <span class="chip u-absent">UE5：上游没有/问题仍在</span> <span class="chip f-drop">不再声明</span> <span class="chip">工作量 S (&lt;0.5d)</span> <span class="chip">粒子 (Cascade)</span> <span class="chip">根因：UE4.26 自身缺陷</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:310</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:310" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDFixBugFeatures</code> = <b>0</b></div>
+<div>作者</div><div>Gong Bailiang</div>
+<div>定义提交</div><div class="mono">CL2162614 · 2024-03-29 · tl_bot_01 / torch_zjj_gongbailiang_S6QA<br><span class="count">tl_gongbailiang_s6qa | 【TORCHLIGHT-152477】：[XDE] 修复拖尾特效播放不可见问题，修复粒子创建时 relative time 可能出现的异常问题，修复拖尾粒子的初始化大小为 1 而不是 0| [ZJJ_NormalNode] | shelved_cl:2162434 | 个人服版本号：2162328 , ori_workspace_is:tl_gongbailiang_s6qa&gt; |[Label_Mark][ZJJ_Submit_Final][Code_Frontend_Engine][Label_Mark]</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Re-calibrate relative time in particle emitter instances.
+When spawning too slow, the time calculated may cause the new-spawned to get killed instantly, with wrongly applied scale.</pre></div>
+<div>引用规模</div><div>引擎 1 个 #if 块 / 1 行 / 1 个文件；游戏工程 0 行</div>
+<div>相关宏</div><div><a class="mono" href="XD_BUG_FIX_PARTICLE_RIBBON_EMITTER_INSTANCE_CURRENTSIZES_INIT.html">XD_BUG_FIX_PARTICLE_RIBBON_EMITTER_INSTANCE_CURRENTSIZES_INIT</a> <a class="mono" href="XD_BUG_FIX_PARTICLE_MODULE_SIZE_BY_TIME_SPAWN_INITIAL_SIZE.html">XD_BUG_FIX_PARTICLE_MODULE_SIZE_BY_TIME_SPAWN_INITIAL_SIZE</a></div>
+</div>
+<h2>根因总结 <span class="chip">UE4.26 自身缺陷</span></h2>
+<div class="panel"><p><b>为什么存在：</b>TORCHLIGHT-152477 / CL2162614：部分拖尾不显示。短寿命与较大的出生子帧偏移叠加时，寿命模块计算出的 RelativeTime 可到 1 或以上，粒子可能出生即过期，并使后续大小曲线落到末端；这是拖尾组合修复中的寿命分支。</p><p><b>改动机制：</b>仅对已有 RelativeTime&lt;=1 的出生粒子，将新算出的 SpawnTime*OneOverMaxLifetime &gt;=1 改为 0；既有 &gt;1 的死亡标记不动。不新增固定步，也不改其他模块的年龄写入。当前 UBT 已关闭。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:310</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:310" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原始构建值 0。</div>
+<pre class="code"><span class="cl"><span class="ln">307</span> </span><span class="cl"><span class="ln">308</span>        // Re-calibrate relative time in particle emitter instances.</span><span class="cl"><span class="ln">309</span>        // When spawning too slow, the time calculated may cause the new-spawned to get killed instantly, with wrongly applied scale.</span><span class="cl hl"><span class="ln">310</span>        public static int XD_BUG_FIX_PARTICLE_MODULE_SPAWN_RELATIVE_TIME_EXTRA_CALIBRATION = 0;</span><span class="cl"><span class="ln">311</span> </span><span class="cl"><span class="ln">312</span>        // Fix the initial ribbon particle size as 1, which should not be a problem unless relative time goes out off the lifespan of spawned particles.</span><span class="cl"><span class="ln">313</span>        public static int XD_BUG_FIX_PARTICLE_RIBBON_EMITTER_INSTANCE_CURRENTSIZES_INIT = 0;</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL2162614</span>
+<div class="note">同一 CL 同时处理年龄、Ribbon 初始缓存与 SizeByLife 起点。</div>
+<div class="mono count">CL2162614 · tl_bot_01 · 2024-03-29 · torch_zjj_gongbailiang_S6QA<br>tl_gongbailiang_s6qa | 【TORCHLIGHT-152477】：[XDE] 修复拖尾特效播放不可见问题，修复粒子创建时 relative time 可能出现的异常问题，修复拖尾粒子的初始化大小为 1 而不是 0| [ZJJ_NormalNode] | shelved_cl:2162434 | 个人服版本号：2162328 , ori_workspace_is:tl_gongbailiang_s6qa&gt; |[Label_Mark][ZJJ_Submit_Final][Code_Frontend_Engine][Label_Mark]</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Private/Particles/ParticleModules.cpp:3974-3977</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Particles/ParticleModules.cpp:3974" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">XD 在计算年龄时改写 &gt;=1 路径；:3977 是原生行为。</div>
+<pre class="code"><span class="cl"><span class="ln">3971</span>			Particle.OneOverMaxLifetime = MaxLifetime &gt; 0.f ? 1.f / MaxLifetime : 0.f;</span><span class="cl"><span class="ln">3972</span>		}</span><span class="cl"><span class="ln">3973</span>#if XD_BUG_FIX_PARTICLE_MODULE_SPAWN_RELATIVE_TIME_EXTRA_CALIBRATION</span><span class="cl hl"><span class="ln">3974</span>        Particle.RelativeTime = Particle.RelativeTime &gt; 1.0f ? Particle.RelativeTime : SpawnTime * Particle.OneOverMaxLifetime &gt;= 1.0f ? 0.0f : SpawnTime * Particle.OneOverMaxLifetime;</span><span class="cl hl"><span class="ln">3975</span>#else</span><span class="cl hl"><span class="ln">3976</span>		//If the relative time is already &gt; 1.0f then we don&#x27;t want to be setting it. Some modules use this to mark a particle as dead during spawn.</span><span class="cl hl"><span class="ln">3977</span>		Particle.RelativeTime = Particle.RelativeTime &gt; 1.0f ? Particle.RelativeTime : SpawnTime * Particle.OneOverMaxLifetime;</span><span class="cl"><span class="ln">3978</span>#endif</span><span class="cl"><span class="ln">3979</span>    }</span><span class="cl"><span class="ln">3980</span>}</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-absent">上游没有/问题仍在</span></h2>
+<div class="panel"><p>5.8.4 没有重置分支，Lifetime::SpawnEx 和发射器 spawn 后淘汰仍使用一致的相对年龄。目标版未经验证不会出现同类资产问题，不能声称上游已修。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Particles/ParticleModules.cpp:3954-3955</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Particles/ParticleModules.cpp:3954" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">保留由出生子帧偏移和寿命计算的归一化年龄，以及模块预设的死亡标记。</div>
+<pre class="code"><span class="cl"><span class="ln">3951</span>			Particle.OneOverMaxLifetime = MaxLifetime &gt; 0.f ? 1.f / MaxLifetime : 0.f;</span><span class="cl"><span class="ln">3952</span>		}</span><span class="cl"><span class="ln">3953</span>		//If the relative time is already &gt; 1.0f then we don&#x27;t want to be setting it. Some modules use this to mark a particle as dead during spawn.</span><span class="cl hl"><span class="ln">3954</span>		Particle.RelativeTime = Particle.RelativeTime &gt; 1.0f ? Particle.RelativeTime : Context.SpawnTime * Particle.OneOverMaxLifetime;</span><span class="cl hl"><span class="ln">3955</span>	}</span><span class="cl"><span class="ln">3956</span>}</span><span class="cl"><span class="ln">3957</span> </span><span class="cl"><span class="ln">3958</span>void UParticleModuleLifetime::SetToSensibleDefaults(UParticleEmitter* Owner)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Particles/ParticleEmitterInstances.cpp:2237-2241</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Particles/ParticleEmitterInstances.cpp:2237" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">已经超过寿命的新粒子允许在本次 spawn 丢弃，不能一律复活。</div>
+<pre class="code"><span class="cl"><span class="ln">2234</span>			PostSpawn(Particle, Interp, SpawnTime);</span><span class="cl"><span class="ln">2235</span> </span><span class="cl"><span class="ln">2236</span>			// Spawn modules may set a relative time greater than 1.0f to indicate that a particle should not be spawned. We kill these particles.</span><span class="cl hl"><span class="ln">2237</span>			if (Particle-&gt;RelativeTime &gt; 1.0f)</span><span class="cl hl"><span class="ln">2238</span>			{</span><span class="cl hl"><span class="ln">2239</span>				KillParticle(CurrentParticleIndex);</span><span class="cl hl"><span class="ln">2240</span> </span><span class="cl hl"><span class="ln">2241</span>				// Process next particle</span><span class="cl"><span class="ln">2242</span>				continue;</span><span class="cl"><span class="ln">2243</span>			}</span><span class="cl"><span class="ln">2244</span>			</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-delete">删除</span></h2>
+<div class="panel"><p>不激活 UE4 生产宏表中为 0 的全局绕过。若同个迁移资产仍不可见，先分辨合法过期、低频积压和 Ribbon/SizeByLife 的问题，再在该资产/发射器侧调寿命与采样频率。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>将所有 SpawnTime/MaxLifetime&gt;=1 的粒子复活会让低帧率或限频时过期的样本重新堆进拖尾，遮掩真正间隔错误，也改变 CPU Cascade 所有受影响发射器的寿命。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>不带旧分支。对问题资产取样 SpawnTime、寿命、模块前后年龄，定位最早变成过期的位置；仅对效果需要的短命样本重新设计发射间隔或拖尾寿命。</p><p class="count">宏去留：不再声明（UE5 UBT 宏表中不再声明）　·　工作量：S (&lt;0.5d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Particles/ParticleModules.cpp:3954-3955</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Particles/ParticleModules.cpp:3954" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">保留由出生子帧偏移和寿命计算的归一化年龄，以及模块预设的死亡标记。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">3950</span>			// First module to modify lifetime.</span><span class="cl"><span class="ln">3951</span>			Particle.OneOverMaxLifetime = MaxLifetime &gt; 0.f ? 1.f / MaxLifetime : 0.f;</span><span class="cl"><span class="ln">3952</span>		}</span><span class="cl"><span class="ln">3953</span>		//If the relative time is already &gt; 1.0f then we don&#x27;t want to be setting it. Some modules use this to mark a particle as dead during spawn.</span><span class="cl hl"><span class="ln">3954</span>		Particle.RelativeTime = Particle.RelativeTime &gt; 1.0f ? Particle.RelativeTime : Context.SpawnTime * Particle.OneOverMaxLifetime;</span><span class="cl hl"><span class="ln">3955</span>	}</span><span class="cl"><span class="ln">3956</span>}</span><span class="cl"><span class="ln">3957</span> </span><span class="cl"><span class="ln">3958</span>void UParticleModuleLifetime::SetToSensibleDefaults(UParticleEmitter* Owner)</span><span class="cl"><span class="ln">3959</span>{</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Particles/ParticleEmitterInstances.cpp:2237-2241</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Particles/ParticleEmitterInstances.cpp:2237" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">已经超过寿命的新粒子允许在本次 spawn 丢弃，不能一律复活。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">2233</span>			}</span><span class="cl"><span class="ln">2234</span>			PostSpawn(Particle, Interp, SpawnTime);</span><span class="cl"><span class="ln">2235</span> </span><span class="cl"><span class="ln">2236</span>			// Spawn modules may set a relative time greater than 1.0f to indicate that a particle should not be spawned. We kill these particles.</span><span class="cl hl"><span class="ln">2237</span>			if (Particle-&gt;RelativeTime &gt; 1.0f)</span><span class="cl hl"><span class="ln">2238</span>			{</span><span class="cl hl"><span class="ln">2239</span>				KillParticle(CurrentParticleIndex);</span><span class="cl hl"><span class="ln">2240</span> </span><span class="cl hl"><span class="ln">2241</span>				// Process next particle</span><span class="cl"><span class="ln">2242</span>				continue;</span><span class="cl"><span class="ln">2243</span>			}</span><span class="cl"><span class="ln">2244</span>			</span><span class="cl"><span class="ln">2245</span>			if (EventPayload)</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">删除这些行</span>
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:310</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:310" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">UE5 的 UBT 宏表不登记原宏；不修改 UE4 工作区。</div>
+<div class="codehdr">需删除的行（高亮）</div><pre class="code"><span class="cl"><span class="ln">307</span> </span><span class="cl"><span class="ln">308</span>        // Re-calibrate relative time in particle emitter instances.</span><span class="cl"><span class="ln">309</span>        // When spawning too slow, the time calculated may cause the new-spawned to get killed instantly, with wrongly applied scale.</span><span class="cl hl"><span class="ln">310</span>        public static int XD_BUG_FIX_PARTICLE_MODULE_SPAWN_RELATIVE_TIME_EXTRA_CALIBRATION = 0;</span><span class="cl"><span class="ln">311</span> </span><span class="cl"><span class="ln">312</span>        // Fix the initial ribbon particle size as 1, which should not be a problem unless relative time goes out off the lifespan of spawned particles.</span><span class="cl"><span class="ln">313</span>        public static int XD_BUG_FIX_PARTICLE_RIBBON_EMITTER_INSTANCE_CURRENTSIZES_INIT = 0;</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>拖尾模块还可另写 RelativeTime，不能用这一处的断点推断所有粒子的最终年龄。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>记录短/长寿命的相同效果在正常帧率、低帧率与一次 hitch 的相对年龄、首条可见位置和死亡顺序；同时验证显式标记死亡的出生粒子不会复活。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-01</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 1 个 #if 块（1 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Particles/ParticleModules.cpp:3973"><code>Source/Runtime/Engine/Private/Particles/ParticleModules.cpp</code></a></td><td>3973-3978</td><td><code>#if XD_BUG_FIX_PARTICLE_MODULE_SPAWN_RELATIVE_TIME_EXTRA_CALIBRATION | #else </code></td><td class="count">CL2162614, CL284345</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

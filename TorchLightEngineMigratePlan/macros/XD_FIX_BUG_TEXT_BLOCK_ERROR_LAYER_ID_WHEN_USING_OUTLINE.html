@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_FIX_BUG_TEXT_BLOCK_ERROR_LAYER_ID_WHEN_USING_OUTLINE · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_FIX_BUG_TEXT_BLOCK_ERROR_LAYER_ID_WHEN_USING_OUTLINE</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">Slate 描边文字正确占用画层</p>
+<p><span class="chip d-carry">处置：携带补丁并反馈上游</span> <span class="chip u-absent">UE5：上游没有/问题仍在</span> <span class="chip f-keep">保留同名宏 = 1</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">UI / Slate / UMG / 字体</span> <span class="chip">根因：UE4.26 自身缺陷</span> <span class="chip rv-ok">R2 修订定稿</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:112</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:112" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDFixBugFeatures</code> = <b>1</b></div>
+<div>作者</div><div>Ran Qingsen</div>
+<div>定义提交</div><div class="mono">CL1554126 · 2023-05-08 · tl_fronted_03 / torch_auto_checker_run_14491_ML_MainLineWithUGS<br><span class="count">tl_rqs_mainline01 | [Engine][RQS]同步引擎分支的代码 1. XD_OPT_COOK_MAX_MEMORY_USAGE添加相关代码(优化Cook时，最大内存的开销)(先关闭，待得到测试数据之后，考虑开关) 2. XD_MISC_EDITOR_PREVIEW_SUPPORT_CUSTOM_DEPTH 在Material的EditorPreview窗口，ES3_1暴力支持RenderCustomDepth的效果（TA暂不需要，暂时关闭） 3. XD_BUG_FIX_SOME_IME_POP_UP_WITH_WRONG_POS修复当关闭UnityBuild时的编译报错。 4. XD_OPT_ANALYSIS_ANDROID_PLATFORM_UNTRACKED_MEMORY（Hook Android内存分配，统计Nativeheap内存分配情况，默认关闭 因为需要D</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">If TextBlock&amp;ShapedTextBlock widgets use outline effect, LayerId++</pre></div>
+<div>引用规模</div><div>引擎 4 个 #if 块 / 8 行 / 2 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">UE4.26 自身缺陷</span></h2>
+<div class="panel"><p><b>为什么存在：</b>CL1522833 修复商店界面的字体层级错误：旧 Slate batcher 为带描边文字产生描边层和高一层的填充，但普通 TextBlock 和 shaped text 生产者只记基础 LayerId；阴影或邻接控件可能撞到已被字面占用的层。CL1554126 是随后同步分支代码。</p><p><b>改动机制：</b>在 STextBlock 简单模式与 FSlateTextRun shaped 模式，分别在 shadow、主文 draw element 后按实际 outline 大小推进一层；旧 CVar s.UseTextBlockLayerIdNewMethod 默认开。无描边不额外加层，阴影可独立关闭 outline。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:112</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:112" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原始宏名、定义和值。</div>
+<pre class="code"><span class="cl"><span class="ln">109</span>        public static int XD_FIX_BUG_FReferencerFinder_GetAllReferencers_Crash = 1;</span><span class="cl"><span class="ln">110</span> </span><span class="cl"><span class="ln">111</span>        // If TextBlock&amp;ShapedTextBlock widgets use outline effect, LayerId++</span><span class="cl hl"><span class="ln">112</span>        public static int XD_FIX_BUG_TEXT_BLOCK_ERROR_LAYER_ID_WHEN_USING_OUTLINE = 1;</span><span class="cl"><span class="ln">113</span> </span><span class="cl"><span class="ln">114</span>        // https://xindong.atlassian.net/browse/UE4-4698</span><span class="cl"><span class="ln">115</span>        // when user press &#x27;ecs&#x27; keyboard with mobile-simulator, android will receive a controller connected event</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1554126</span>
+<div class="note">同步引擎分支相关宏。</div>
+<div class="mono count">CL1554126 · tl_fronted_03 · 2023-05-08 · torch_auto_checker_run_14491_ML_MainLineWithUGS<br>tl_rqs_mainline01 | [Engine][RQS]同步引擎分支的代码 1. XD_OPT_COOK_MAX_MEMORY_USAGE添加相关代码(优化Cook时，最大内存的开销)(先关闭，待得到测试数据之后，考虑开关) 2. XD_MISC_EDITOR_PREVIEW_SUPPORT_CUSTOM_DEPTH 在Material的EditorPreview窗口，ES3_1暴力支持RenderCustomDepth的效果（TA暂不需要，暂时关闭） 3. XD_BUG_FIX_SOME_IME_POP_UP_WITH_WRONG_POS修复当关闭UnityBuild时的编译报错。 4. XD_OPT_ANALYSIS_ANDROID_PLATFORM_UNTRACKED_MEMORY（Hook Android内存分配，统计Nativeheap内存分配情况，默认关闭 因为需要Debug版本的Android操作系统） 5. XD_OPT_ANALYSIS_IOS_PLATFORM_UNTRACKED_MEMORY（Hook Android内存分配，统计Unknown内存分配情况，默认打开宏，但是不开启此功能） 6. XD_OPT_ANALYSIS_PLATFORM_UNTRACKED_MEMORY（Hook Windows内存分配，打印内存分配堆栈，默认打开） 7. XD</div>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1522833</span>
+<div class="note">四处画层改动的提交：修复商店界面字体层级渲染错误。</div>
+<div class="mono count">CL1522833 · xd_ue4_engine · 2023-04-20 · tl_rqs_prereview4<br>[Engine][RQS]修复商店界面中字体层级渲染错误Bug</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Slate/Private/Widgets/Text/STextBlock.cpp:212-216</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Slate/Private/Widgets/Text/STextBlock.cpp:212" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">shadow 尚未恢复字体设置，用到实际阴影描边。</div>
+<pre class="code"><span class="cl"><span class="ln">209</span>			);</span><span class="cl"><span class="ln">210</span> </span><span class="cl"><span class="ln">211</span>#if XD_FIX_BUG_TEXT_BLOCK_ERROR_LAYER_ID_WHEN_USING_OUTLINE</span><span class="cl hl"><span class="ln">212</span>            if (GIsUseTextBlockLayerIdNewMethod &amp;&amp; LocalFont.OutlineSettings.OutlineSize &gt; 0)</span><span class="cl hl"><span class="ln">213</span>            {</span><span class="cl hl"><span class="ln">214</span>                ++LayerId;</span><span class="cl hl"><span class="ln">215</span>            }</span><span class="cl hl"><span class="ln">216</span>#endif</span><span class="cl"><span class="ln">217</span> </span><span class="cl"><span class="ln">218</span>			// Restore outline size for main text</span><span class="cl"><span class="ln">219</span>			LocalFont.OutlineSettings.OutlineSize = OutlineSize;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Slate/Private/Framework/Text/SlateTextRun.cpp:222-226</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Slate/Private/Framework/Text/SlateTextRun.cpp:222" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">shaped 的主文字推进。</div>
+<pre class="code"><span class="cl"><span class="ln">219</span>		);</span><span class="cl"><span class="ln">220</span> </span><span class="cl"><span class="ln">221</span>#if XD_FIX_BUG_TEXT_BLOCK_ERROR_LAYER_ID_WHEN_USING_OUTLINE</span><span class="cl hl"><span class="ln">222</span>    if (GIsUseTextBlockLayerIdNewMethod &amp;&amp; ShapedText-&gt;GetFontOutlineSettings().OutlineSize &gt; 0)</span><span class="cl hl"><span class="ln">223</span>    {</span><span class="cl hl"><span class="ln">224</span>        ++LayerId;</span><span class="cl hl"><span class="ln">225</span>    }</span><span class="cl hl"><span class="ln">226</span>#endif</span><span class="cl"><span class="ln">227</span> </span><span class="cl"><span class="ln">228</span>	return LayerId;</span><span class="cl"><span class="ln">229</span>}</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Slate/Private/Framework/Text/SlateTextRun.cpp:18</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Slate/Private/Framework/Text/SlateTextRun.cpp:18" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">旧 A/B CVar 只控制布局记账。</div>
+<pre class="code"><span class="cl"><span class="ln">15</span>// XD_FIX_BUG_TEXT_BLOCK_ERROR_LAYER_ID_WHEN_USING_OUTLINE - Begin</span><span class="cl"><span class="ln">16</span>int32 GIsUseTextBlockLayerIdNewMethod = 1;</span><span class="cl"><span class="ln">17</span>static FAutoConsoleVariableRef CVarAsyncLoadingUseFullTimeLimit(</span><span class="cl hl"><span class="ln">18</span>    TEXT(&quot;s.UseTextBlockLayerIdNewMethod&quot;),</span><span class="cl"><span class="ln">19</span>    GIsUseTextBlockLayerIdNewMethod,</span><span class="cl"><span class="ln">20</span>    TEXT(&quot;Whether use the new layer id to solve layer-id error bug for text-block widget.&quot;),</span><span class="cl"><span class="ln">21</span>    ECVF_Default</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-absent">上游没有/问题仍在</span></h2>
+<div class="panel"><p>目标 Slate 仍以传值 InLayer 建元素，两个 batcher 带描边时仍实际消费 L+1；STextBlock 和 FSlateTextRun 对主文默认没有单独记这层。本地两个主线的 shaped 也依然按原序返回；实际画面受字体/控件叠放影响，要复现后送上游。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/SlateCore/Private/Rendering/ElementBatcher.cpp:1516</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/SlateCore/Private/Rendering/ElementBatcher.cpp:1516" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原生简单文本字面比描边高一层。</div>
+<pre class="code"><span class="cl"><span class="ln">1513</span>		// Build geometry for the outline</span><span class="cl"><span class="ln">1514</span>		BuildFontGeometry(OutlineSettings, PackVertexColor(OutlineSettings.OutlineColor), OutlineFontMaterial, Layer, HorizontalOffset);</span><span class="cl"><span class="ln">1515</span>		// Build geometry for the base font which is always rendered on top of the outline</span><span class="cl hl"><span class="ln">1516</span>		BuildFontGeometry(FFontOutlineSettings::NoOutline, BaseTint, BaseFontMaterial, Layer + 1, HorizontalOffset);</span><span class="cl"><span class="ln">1517</span>	}</span><span class="cl"><span class="ln">1518</span>	else</span><span class="cl"><span class="ln">1519</span>	{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/SlateCore/Private/Rendering/ElementBatcher.cpp:1682</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/SlateCore/Private/Rendering/ElementBatcher.cpp:1682" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">shaped 路径相同。</div>
+<pre class="code"><span class="cl"><span class="ln">1679</span>		// Build geometry for the outline</span><span class="cl"><span class="ln">1680</span>		const int32 GlyphsRendered = BuildFontGeometry(OutlineSettings, PackVertexColor(DrawElement.GetOutlineTint()), OutlineFontMaterial, Layer, HorizontalOffset);</span><span class="cl"><span class="ln">1681</span>		// Build geometry for the base font which is always rendered on top of the outline </span><span class="cl hl"><span class="ln">1682</span>		BuildFontGeometry(FFontOutlineSettings::NoOutline, BaseTint, BaseFontMaterial, Layer+1, HorizontalOffset, GlyphsRendered);</span><span class="cl"><span class="ln">1683</span>	}</span><span class="cl"><span class="ln">1684</span>	else</span><span class="cl"><span class="ln">1685</span>	{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Slate/Private/Widgets/Text/STextBlock.cpp:329</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Slate/Private/Widgets/Text/STextBlock.cpp:329" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">简单/布局分支共用最终返回。</div>
+<pre class="code"><span class="cl"><span class="ln">326</span>		}</span><span class="cl"><span class="ln">327</span>	}</span><span class="cl"><span class="ln">328</span> </span><span class="cl hl"><span class="ln">329</span>	return LayerId;</span><span class="cl"><span class="ln">330</span>}</span><span class="cl"><span class="ln">331</span> </span><span class="cl"><span class="ln">332</span>FVector2D STextBlock::ComputeDesiredSize(float LayoutScaleMultiplier) const</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Slate/Private/Framework/Text/SlateTextRun.cpp:202</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Slate/Private/Framework/Text/SlateTextRun.cpp:202" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">shaped 输出按自身 LayerId。</div>
+<pre class="code"><span class="cl"><span class="ln">199</span>		OverflowArgs</span><span class="cl"><span class="ln">200</span>	);</span><span class="cl"><span class="ln">201</span> </span><span class="cl hl"><span class="ln">202</span>	return LayerId;</span><span class="cl"><span class="ln">203</span>}</span><span class="cl"><span class="ln">204</span> </span><span class="cl"><span class="ln">205</span>const TArray&lt; TSharedRef&lt;SWidget&gt; &gt;&amp; FSlateTextRun::GetChildren()</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/SlateCore/Private/Rendering/DrawElementTypes.cpp:473</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/SlateCore/Private/Rendering/DrawElementTypes.cpp:473" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">MakeShapedText 不会通过引用替调用方增加层。</div>
+<pre class="code"><span class="cl"><span class="ln">470</span>#endif</span><span class="cl"><span class="ln">471</span>}</span><span class="cl"><span class="ln">472</span> </span><span class="cl hl"><span class="ln">473</span>void FSlateDrawElement::MakeShapedText(FSlateWindowElementList&amp; ElementList, uint32 InLayer, const FPaintGeometry&amp; PaintGeometry, const FShapedGlyphSequenceRef&amp; InShapedGlyphSequence, ESlateDrawEffect InDrawEffects, const FLinearColor&amp; BaseTint, const FLinearColor&amp; OutlineTint, FTextOverflowArgs TextOverflowArgs)</span><span class="cl"><span class="ln">474</span>{</span><span class="cl"><span class="ln">475</span>	SCOPE_CYCLE_COUNTER(STAT_SlateDrawElementMakeTime)</span><span class="cl"><span class="ln">476</span>	PaintGeometry.CommitTransformsIfUsingLegacyConstructor();</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-carry">携带补丁并反馈上游</span></h2>
+<div class="panel"><p>保留 batcher 的画层规约，按真实消耗修复对应生产者并反馈 Epic；目标若验收无法复现则不用改整个 Slate。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>把字面改在描边同一层或交换固定绘制顺序，会影响其它字号、字体材质和已有重叠控件；只改 STextBlock 而不改 shaped text，富文本/正常布局仍会出错。</li><li>不看实际 shadow font 就给所有阴影加层，或者在 MakeText 里试图补调用者的 LayerId，会无端拉开无描边层级并漏过返回最大层的合同。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>先复现相邻控件、阴影和字面互相覆盖；实际复现时移植四个记账点，不引入旧全局 CVar，使用原名编译开关和 A/B 视频/截图送反馈。</p><p class="count">宏去留：保留同名宏（UE5 UBT 宏表中声明 <code>XD_FIX_BUG_TEXT_BLOCK_ERROR_LAYER_ID_WHEN_USING_OUTLINE = 1</code>，见 <a href="../ubt.html">UBT 方案</a>）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Slate/Private/Widgets/Text/STextBlock.cpp:293</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Slate/Private/Widgets/Text/STextBlock.cpp:293" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">插在恢复阴影修改前；后面的原生 ++LayerId 仍用于切到主文字。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">289</span>				InWidgetStyle.GetColorAndOpacityTint() * LocalShadowColorAndOpacity</span><span class="cl"><span class="ln">290</span>			);</span><span class="cl"><span class="ln">291</span> </span><span class="cl"><span class="ln">292</span>			// Restore outline size for main text</span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">293</span>			LocalFont.OutlineSettings.OutlineSize = OutlineSize;</span><span class="cl"><span class="ln">294</span> </span><span class="cl"><span class="ln">295</span>			// actual text should appear above the shadow</span><span class="cl"><span class="ln">296</span>			++LayerId;</span><span class="cl"><span class="ln">297</span>		}</span><span class="cl"><span class="ln">298</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c19">复制</button></div><pre class="paste" id="c19">#if XD_FIX_BUG_TEXT_BLOCK_ERROR_LAYER_ID_WHEN_USING_OUTLINE
+		if (LocalFont.OutlineSettings.OutlineSize &gt; 0)
+		{
+			++LayerId;
+		}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Slate/Private/Widgets/Text/STextBlock.cpp:307-308</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Slate/Private/Widgets/Text/STextBlock.cpp:307" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">限定 OnPaint 的 bSimpleTextMode 分支结束花括号，紧跟主文字 MakeText 后；不改 else 的 Cache 处理。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">304</span>			LocalText,</span><span class="cl"><span class="ln">305</span>			LocalFont,</span><span class="cl"><span class="ln">306</span>			bShouldBeEnabled ? ESlateDrawEffect::None : ESlateDrawEffect::DisabledEffect,</span><span class="cl hl"><span class="ln">307</span>			InWidgetStyle.GetColorAndOpacityTint() * GetColorAndOpacity().GetColor(InWidgetStyle)</span><span class="cl hl"><span class="ln">308</span>			);</span><span class="cl"><span class="ln">309</span>	}</span><span class="cl"><span class="ln">310</span>	else</span><span class="cl"><span class="ln">311</span>	{</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c20">复制</button></div><pre class="paste" id="c20">			InWidgetStyle.GetColorAndOpacityTint() * GetColorAndOpacity().GetColor(InWidgetStyle)
+			);
+#if XD_FIX_BUG_TEXT_BLOCK_ERROR_LAYER_ID_WHEN_USING_OUTLINE
+		if (LocalFont.OutlineSettings.OutlineSize &gt; 0)
+		{
+			++LayerId;
+		}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Slate/Private/Framework/Text/SlateTextRun.cpp:185-187</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Slate/Private/Framework/Text/SlateTextRun.cpp:185" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">限定 Shadow MakeShapedText 后的 ShouldDropShadow 结束花括号；主文原有 ++LayerId 保留。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">182</span>			ShadowShapedText,</span><span class="cl"><span class="ln">183</span>			DrawEffects,</span><span class="cl"><span class="ln">184</span>			InWidgetStyle.GetColorAndOpacityTint() * Style.ShadowColorAndOpacity,</span><span class="cl hl"><span class="ln">185</span>			InWidgetStyle.GetColorAndOpacityTint() * Style.Font.OutlineSettings.OutlineColor,</span><span class="cl hl"><span class="ln">186</span>			OverflowArgs</span><span class="cl hl"><span class="ln">187</span>		);</span><span class="cl"><span class="ln">188</span>	}</span><span class="cl"><span class="ln">189</span> </span><span class="cl"><span class="ln">190</span>	// Draw the text itself</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c21">复制</button></div><pre class="paste" id="c21">			InWidgetStyle.GetColorAndOpacityTint() * Style.Font.OutlineSettings.OutlineColor,
+			OverflowArgs
+		);
+#if XD_FIX_BUG_TEXT_BLOCK_ERROR_LAYER_ID_WHEN_USING_OUTLINE
+		if (ShadowShapedText-&gt;GetFontOutlineSettings().OutlineSize &gt; 0)
+		{
+			++LayerId;
+		}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 4</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Slate/Private/Framework/Text/SlateTextRun.cpp:202</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Slate/Private/Framework/Text/SlateTextRun.cpp:202" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">主文字之后，返回真正使用的最大层。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">198</span>		InWidgetStyle.GetColorAndOpacityTint() * Style.Font.OutlineSettings.OutlineColor,</span><span class="cl"><span class="ln">199</span>		OverflowArgs</span><span class="cl"><span class="ln">200</span>	);</span><span class="cl"><span class="ln">201</span> </span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">202</span>	return LayerId;</span><span class="cl"><span class="ln">203</span>}</span><span class="cl"><span class="ln">204</span> </span><span class="cl"><span class="ln">205</span>const TArray&lt; TSharedRef&lt;SWidget&gt; &gt;&amp; FSlateTextRun::GetChildren()</span><span class="cl"><span class="ln">206</span>{</span><span class="cl"><span class="ln">207</span>	static TArray&lt; TSharedRef&lt;SWidget&gt; &gt; NoChildren;</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c22">复制</button></div><pre class="paste" id="c22">#if XD_FIX_BUG_TEXT_BLOCK_ERROR_LAYER_ID_WHEN_USING_OUTLINE
+		if (ShapedText-&gt;GetFontOutlineSettings().OutlineSize &gt; 0)
+		{
+			++LayerId;
+		}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 5</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/SlateCore/Private/Rendering/ElementBatcher.cpp:1516</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/SlateCore/Private/Rendering/ElementBatcher.cpp:1516" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">原生简单文本字面比描边高一层。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">1512</span> </span><span class="cl"><span class="ln">1513</span>		// Build geometry for the outline</span><span class="cl"><span class="ln">1514</span>		BuildFontGeometry(OutlineSettings, PackVertexColor(OutlineSettings.OutlineColor), OutlineFontMaterial, Layer, HorizontalOffset);</span><span class="cl"><span class="ln">1515</span>		// Build geometry for the base font which is always rendered on top of the outline</span><span class="cl hl"><span class="ln">1516</span>		BuildFontGeometry(FFontOutlineSettings::NoOutline, BaseTint, BaseFontMaterial, Layer + 1, HorizontalOffset);</span><span class="cl"><span class="ln">1517</span>	}</span><span class="cl"><span class="ln">1518</span>	else</span><span class="cl"><span class="ln">1519</span>	{</span><span class="cl"><span class="ln">1520</span>		// No outline, draw normally</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 6</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/SlateCore/Private/Rendering/ElementBatcher.cpp:1682</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/SlateCore/Private/Rendering/ElementBatcher.cpp:1682" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">shaped 路径相同。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">1678</span> </span><span class="cl"><span class="ln">1679</span>		// Build geometry for the outline</span><span class="cl"><span class="ln">1680</span>		const int32 GlyphsRendered = BuildFontGeometry(OutlineSettings, PackVertexColor(DrawElement.GetOutlineTint()), OutlineFontMaterial, Layer, HorizontalOffset);</span><span class="cl"><span class="ln">1681</span>		// Build geometry for the base font which is always rendered on top of the outline </span><span class="cl hl"><span class="ln">1682</span>		BuildFontGeometry(FFontOutlineSettings::NoOutline, BaseTint, BaseFontMaterial, Layer+1, HorizontalOffset, GlyphsRendered);</span><span class="cl"><span class="ln">1683</span>	}</span><span class="cl"><span class="ln">1684</span>	else</span><span class="cl"><span class="ln">1685</span>	{</span><span class="cl"><span class="ln">1686</span>		// No outline</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>目标 shaped 路径在阴影色等于描边色时可能复用原 glyph sequence（SlateTextRun.cpp:156–165），必须按实际 ShadowShapedText 记账，而不是用 bApplyOutlineToDropShadows 猜绘制。两种字体分别验收；其它 producer 不自动扩大。</li><li>SlateTextLayout.cpp:249–264 给同一行各 run 同一个 TextLayer，只汇总最大返回值给 overlay。此补丁不承诺不同 run 各自独占层；不能用它改变整行 run 的叠放策略。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>搭一个真实重叠的 Slate/UMG 夹具，记录 outline、字面、阴影与紧邻控件的 draw layer；测试简单模式、布局模式、RichText，描边=0/非0，阴影描边开/关；宏=0/1 截图、层号与返回最大层对应。</li><li>覆盖阴影色等于或不同于描边色、多文本 run、highlight overlay、填充材质和不同 OutlineSize；用实际 glyph 选项审计返回层，各无描边对照不额外占层。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-fix">修订</span>　<span class="count">2026-12-01</span><div><b>发现的问题：</b><ul class="tight"><li>草稿没覆盖同色阴影复用、同一行 run 共用基准；不能据静态样式字段或多 run 截图推断层已改对。</li></ul></div><div><b>已做修订：</b><ul class="tight"><li>补这两条边界及同色、overlay 和多 run 的验收；不扩大四处拟改动。</li></ul></div></div>
+<div class="ev"><b>第 2 轮</b>　<span class="chip rv-fix">修订</span>　<span class="count">2026-12-02</span><div><b>发现的问题：</b><ul class="tight"><li>首审保留了同步 CL，需要补列修复商店字体层级问题的原始 CL1522833。</li></ul></div><div><b>已做修订：</b><ul class="tight"><li>补原始 CL 后确认四处落点和验收保持。</li></ul></div></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 4 个 #if 块（2 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Slate/Private/Framework/Text/SlateTextRun.cpp:202"><code>Source/Runtime/Slate/Private/Framework/Text/SlateTextRun.cpp</code></a></td><td>202-207</td><td><code>#if XD_FIX_BUG_TEXT_BLOCK_ERROR_LAYER_ID_WHEN_USING_OUTLINE</code></td><td class="count">CL1522833</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Slate/Private/Framework/Text/SlateTextRun.cpp:221"><code>Source/Runtime/Slate/Private/Framework/Text/SlateTextRun.cpp</code></a></td><td>221-226</td><td><code>#if XD_FIX_BUG_TEXT_BLOCK_ERROR_LAYER_ID_WHEN_USING_OUTLINE</code></td><td class="count">CL1522833</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Slate/Private/Widgets/Text/STextBlock.cpp:211"><code>Source/Runtime/Slate/Private/Widgets/Text/STextBlock.cpp</code></a></td><td>211-216</td><td><code>#if XD_FIX_BUG_TEXT_BLOCK_ERROR_LAYER_ID_WHEN_USING_OUTLINE</code></td><td class="count">CL1522833</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Slate/Private/Widgets/Text/STextBlock.cpp:236"><code>Source/Runtime/Slate/Private/Widgets/Text/STextBlock.cpp</code></a></td><td>236-241</td><td><code>#if XD_FIX_BUG_TEXT_BLOCK_ERROR_LAYER_ID_WHEN_USING_OUTLINE</code></td><td class="count">CL1522833</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

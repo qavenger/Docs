@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">保留动画 Notify 成功生成粒子的单次通知</p>
+<p><span class="chip d-carry">处置：携带补丁并反馈上游</span> <span class="chip u-absent">UE5：上游没有/问题仍在</span> <span class="chip f-keep">保留同名宏 = 1</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">粒子 (Cascade)</span> <span class="chip">根因：项目需求的能力缺口</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:250</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:250" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDNewInterfaces</code> = <b>1</b></div>
+<div>作者</div><div>Gong Bailiang</div>
+<div>定义提交</div><div class="mono">CL1456484 · 2023-03-21 · xd_ue4_engine / tl_gbl_engine<br><span class="count">[GBL] 特效策略3.1，支持AnimNotify中创建粒子的通知Broadcast，可供项目进行使用，添加宏：XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Provide a functionality/timing when particles are spawned by AnimNotify. Could be utilized on game side</pre></div>
+<div>引用规模</div><div>引擎 6 个 #if 块 / 6 行 / 3 个文件；游戏工程 3 行</div>
+</div>
+<h2>根因总结 <span class="chip">项目需求的能力缺口</span></h2>
+<div class="panel"><p><b>为什么存在：</b>CL1456484：GameplayStatics 完成粒子创建但引擎 Notify 没有把新组件交给项目 SceneEffectMgr/展示 Actor。项目需要在动画来源可知、实例可用的时刻登记和调整特效。</p><p><b>改动机制：</b>Play、Timed 及 Trail 新建/回收分支广播 PSC 与源 MeshComp。S15 有同一广播，游戏端 AddUObject / Remove 绑定；部分旧路径可传空，但 UIShowCaseActor 直接解引用。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:250</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:250" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">UE4 原构建值 1。</div>
+<pre class="code"><span class="cl"><span class="ln">247</span>        public static int XD_EXT_USE_PRIORITY_WHEN_PACKAGING = 1;</span><span class="cl"><span class="ln">248</span> </span><span class="cl"><span class="ln">249</span>        // Provide a functionality/timing when particles are spawned by AnimNotify. Could be utilized on game side</span><span class="cl hl"><span class="ln">250</span>        public static int XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY = 1;</span><span class="cl"><span class="ln">251</span> </span><span class="cl"><span class="ln">252</span>        // Provide a functionality/timing when copying objects (mostly actors or components) the class can have its own implementation. </span><span class="cl"><span class="ln">253</span>        // Editor only for now, we assume runtime duplication is to be handled by the user.</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1456484</span>
+<div class="note">添加 AnimNotify 创建粒子广播供项目消费。</div>
+<div class="mono count">CL1456484 · xd_ue4_engine · 2023-03-21 · tl_gbl_engine<br>[GBL] 特效策略3.1，支持AnimNotify中创建粒子的通知Broadcast，可供项目进行使用，添加宏：XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_TimedParticleEffect.cpp:43</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_TimedParticleEffect.cpp:43" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">正常 Timed 生成后、BP Received 前。</div>
+<pre class="code"><span class="cl"><span class="ln">40</span>		UParticleSystemComponent* NewComponent = UGameplayStatics::SpawnEmitterAttached(PSTemplate, MeshComp, SocketName, LocationOffset, RotationOffset, EAttachLocation::KeepRelativeOffset, !bDestroyAtEnd);</span><span class="cl"><span class="ln">41</span> </span><span class="cl"><span class="ln">42</span>#if XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY</span><span class="cl hl"><span class="ln">43</span>        XDRuntime::XDRuntimeDelegates::XD_OnSpawnParticleInAnimNotify.Broadcast(NewComponent, MeshComp);</span><span class="cl"><span class="ln">44</span>#endif</span><span class="cl"><span class="ln">45</span> </span><span class="cl"><span class="ln">46</span>#if XD_MISC_SUPPORT_SKIP_OWNER_VISIBILITY_CHECK_WHEN_SPAWN_PARTICLE_INSTANCE</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Private/Animation/AnimNotify_PlayParticleEffect.cpp:137</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Animation/AnimNotify_PlayParticleEffect.cpp:137" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">Play 重新返回前。</div>
+<pre class="code"><span class="cl"><span class="ln">134</span>#endif</span><span class="cl"><span class="ln">135</span> </span><span class="cl"><span class="ln">136</span>#if XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY</span><span class="cl hl"><span class="ln">137</span>        XDRuntime::XDRuntimeDelegates::XD_OnSpawnParticleInAnimNotify.Broadcast(ReturnComp, MeshComp);</span><span class="cl"><span class="ln">138</span>#endif</span><span class="cl"><span class="ln">139</span> </span><span class="cl"><span class="ln">140</span>	}</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_Trail.cpp:203</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_Trail.cpp:203" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">trail 完成初始设置后。</div>
+<pre class="code"><span class="cl"><span class="ln">200</span>		}</span><span class="cl"><span class="ln">201</span> </span><span class="cl"><span class="ln">202</span>#if XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY</span><span class="cl hl"><span class="ln">203</span>        XDRuntime::XDRuntimeDelegates::XD_OnSpawnParticleInAnimNotify.Broadcast(NewParticleComp, MeshComp);</span><span class="cl"><span class="ln">204</span>#endif</span><span class="cl"><span class="ln">205</span>	}</span><span class="cl"><span class="ln">206</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/View/UIShowCaseActor.cpp:1311</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/View/UIShowCaseActor.cpp:1311" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">监听可修改已生成实例、不接受 nullptr。</div>
+<pre class="code"><span class="cl"><span class="ln">1308</span> </span><span class="cl"><span class="ln">1309</span>void AUIShowCaseActor::OnAnimNotifySpawnParticle(UBaseParticleSystemComponent* NewPSC, USkeletalMeshComponent* Source)</span><span class="cl"><span class="ln">1310</span>{</span><span class="cl hl"><span class="ln">1311</span>    NewPSC-&gt;bForceMipStreaming = true;</span><span class="cl"><span class="ln">1312</span>}</span><span class="cl"><span class="ln">1313</span> </span><span class="cl"><span class="ln">1314</span>void AUIShowCaseActor::EndPlay(const EEndPlayReason::Type EndPlayReason)</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-absent">上游没有/问题仍在</span></h2>
+<div class="panel"><p>Cascade Play 仍返回具体 PSC，但普通 Timed 的局部 NewComponent 与 Trail 的生成分支没有共同的上游输出 delegate。完成事件不可代替成功生成；维持三处窄桥与一个 Engine 导出 accessor。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Animation/AnimNotify_PlayParticleEffect.cpp:125</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Animation/AnimNotify_PlayParticleEffect.cpp:125" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">共用成功 Play 点，:103 提前退出不广播。</div>
+<pre class="code"><span class="cl"><span class="ln">122</span>		UE_LOGF(LogParticles, Warning, &quot;Particle Notify: Particle system is null for particle notify &#x27;%ls&#x27; in anim: &#x27;%ls&#x27;&quot;, *GetNotifyName(), *GetPathNameSafe(Animation));</span><span class="cl"><span class="ln">123</span>	}</span><span class="cl"><span class="ln">124</span> </span><span class="cl hl"><span class="ln">125</span>	return ReturnComp;</span><span class="cl"><span class="ln">126</span>}</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_TimedParticleEffect.cpp:25</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_TimedParticleEffect.cpp:25" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">在验证通过后 Spawn，bDestroyAtEnd=true 时不交给 auto-destroy。</div>
+<pre class="code"><span class="cl"><span class="ln">22</span>	// Only spawn if we&#x27;ve got valid params</span><span class="cl"><span class="ln">23</span>	if(ValidateParameters(MeshComp))</span><span class="cl"><span class="ln">24</span>	{</span><span class="cl hl"><span class="ln">25</span>		UParticleSystemComponent* NewComponent = UGameplayStatics::SpawnEmitterAttached(PSTemplate, MeshComp, SocketName, LocationOffset, RotationOffset, EAttachLocation::KeepRelativeOffset, !bDestroyAtEnd);</span><span class="cl"><span class="ln">26</span>	}</span><span class="cl"><span class="ln">27</span>	Received_NotifyBegin(MeshComp, Animation, TotalDuration, EventReference);</span><span class="cl"><span class="ln">28</span>}</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_Trail.cpp:159-164</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_Trail.cpp:159" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">新建或回收分支独立于已经活跃的 trail。</div>
+<pre class="code"><span class="cl"><span class="ln">156</span>		}</span><span class="cl"><span class="ln">157</span>	}</span><span class="cl"><span class="ln">158</span> </span><span class="cl hl"><span class="ln">159</span>	if (!bFoundExistingTrail &amp;&amp; !bError)</span><span class="cl hl"><span class="ln">160</span>	{</span><span class="cl hl"><span class="ln">161</span>		// Spawn a new component from PSTemplate, or recycle an old one.</span><span class="cl hl"><span class="ln">162</span>		UParticleSystemComponent* RecycleComponent = (RecycleCandidates[0] ? RecycleCandidates[0] : (RecycleCandidates[1] ? RecycleCandidates[1] : RecycleCandidates[2]));</span><span class="cl hl"><span class="ln">163</span>		UParticleSystemComponent* NewParticleComp = (RecycleComponent ? RecycleComponent : NewObject&lt;UParticleSystemComponent&gt;(MeshComp));</span><span class="cl hl"><span class="ln">164</span>		NewParticleComp-&gt;bAutoDestroy = (RecycleComponent ? false : !bRecycleSpawnedSystems);</span><span class="cl"><span class="ln">165</span>		NewParticleComp-&gt;bAllowRecycling = true;</span><span class="cl"><span class="ln">166</span>		NewParticleComp-&gt;SecondsBeforeInactive = 0.0f;</span><span class="cl"><span class="ln">167</span>		NewParticleComp-&gt;bAutoActivate = false;</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-carry">携带补丁并反馈上游</span></h2>
+<div class="panel"><p>若依然交付这三个 Cascade 原生 Notify，保留原宏、同步广播，变化限于成功实例和移除对 XD Runtime 扩展的耦合；没有用户层订阅的场景可不登记和不开启。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>改为在 OnSystemFinished 才提供指针，登记/调材质已经晚了。扫描 MeshComp children 推断新建对象，在复用或并发 Notify 时会找错或重复通知。</li><li>把旧 null 从失败 spawn 同样广播出去，展示性能监听直接访问 PSC。只能把失败变成无成功事件，不把没有处理的 null 伪造成组件。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>同模块定义一个成功广播 accessor。三条原生生成路径各加一次，默认沿用目标 Engine 工作流；游戏端订阅与 republish 统一到此处。</p><p class="count">宏去留：保留同名宏（UE5 UBT 宏表中声明 <code>XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY = 1</code>，见 <a href="../ubt.html">UBT 方案</a>）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">新建文件</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Public/Animation/AnimNotifyParticleSpawnDelegates.h</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Public/Animation/AnimNotifyParticleSpawnDelegates.h" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">跨 Engine/game 使用同一个已导出的 accessor；不要在项目模块再定义一个相同名字的全局 delegate。</div>
+<div class="codehdr">新文件内容 <button class="copy btn" data-target="c279">复制</button></div><pre class="paste" id="c279">#pragma once
+
+#include &quot;CoreMinimal.h&quot;
+#include &quot;Delegates/Delegate.h&quot;
+
+#if XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY
+class UParticleSystemComponent;
+class USkeletalMeshComponent;
+
+DECLARE_MULTICAST_DELEGATE_TwoParams(FXDOnSpawnParticleInAnimNotify, UParticleSystemComponent*, USkeletalMeshComponent*);
+ENGINE_API FXDOnSpawnParticleInAnimNotify&amp; XDOnSpawnParticleInAnimNotify();
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_TimedParticleEffect.cpp:7</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_TimedParticleEffect.cpp:7" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">加入同模块公开头，Engine 不依赖项目模块。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">2</span> </span><span class="cl"><span class="ln">3</span>#include &quot;Animation/AnimNotifies/AnimNotifyState_TimedParticleEffect.h&quot;</span><span class="cl"><span class="ln">4</span>#include &quot;Components/SkeletalMeshComponent.h&quot;</span><span class="cl"><span class="ln">5</span>#include &quot;Particles/ParticleSystem.h&quot;</span><span class="cl"><span class="ln">6</span>#include &quot;Particles/ParticleSystemComponent.h&quot;</span><span class="cl hl"><span class="ln">7</span>#include &quot;Kismet/GameplayStatics.h&quot;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">8</span>#include &quot;UObject/UnrealType.h&quot;</span><span class="cl"><span class="ln">9</span> </span><span class="cl"><span class="ln">10</span>#include UE_INLINE_GENERATED_CPP_BY_NAME(AnimNotifyState_TimedParticleEffect)</span><span class="cl"><span class="ln">11</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c280">复制</button></div><pre class="paste" id="c280">#if XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY
+#include &quot;Animation/AnimNotifyParticleSpawnDelegates.h&quot;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Animation/AnimNotify_PlayParticleEffect.cpp:7</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Animation/AnimNotify_PlayParticleEffect.cpp:7" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">加入同模块公开头，Engine 不依赖项目模块。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">2</span> </span><span class="cl"><span class="ln">3</span>#include &quot;Animation/AnimNotifies/AnimNotify_PlayParticleEffect.h&quot;</span><span class="cl"><span class="ln">4</span>#include &quot;Particles/ParticleSystem.h&quot;</span><span class="cl"><span class="ln">5</span>#include &quot;Components/SkeletalMeshComponent.h&quot;</span><span class="cl"><span class="ln">6</span>#include &quot;ParticleHelper.h&quot;</span><span class="cl hl"><span class="ln">7</span>#include &quot;Kismet/GameplayStatics.h&quot;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">8</span>#include &quot;Animation/AnimSequenceBase.h&quot;</span><span class="cl"><span class="ln">9</span>#include &quot;UObject/UnrealType.h&quot;</span><span class="cl"><span class="ln">10</span> </span><span class="cl"><span class="ln">11</span>#include UE_INLINE_GENERATED_CPP_BY_NAME(AnimNotify_PlayParticleEffect)</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c281">复制</button></div><pre class="paste" id="c281">#if XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY
+#include &quot;Animation/AnimNotifyParticleSpawnDelegates.h&quot;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 4</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_Trail.cpp:9</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_Trail.cpp:9" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">加入同模块公开头，Engine 不依赖项目模块。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">4</span>#include &quot;Animation/AnimSequenceBase.h&quot;</span><span class="cl"><span class="ln">5</span>#include &quot;Components/SkeletalMeshComponent.h&quot;</span><span class="cl"><span class="ln">6</span>#include &quot;Engine/World.h&quot;</span><span class="cl"><span class="ln">7</span>#include &quot;ParticleEmitterInstances.h&quot;</span><span class="cl"><span class="ln">8</span>#include &quot;Particles/ParticleSystem.h&quot;</span><span class="cl hl"><span class="ln">9</span>#include &quot;Particles/ParticleSystemComponent.h&quot;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">10</span>#include &quot;Particles/TypeData/ParticleModuleTypeDataAnimTrail.h&quot;</span><span class="cl"><span class="ln">11</span>#include &quot;Animation/AnimInstance.h&quot;</span><span class="cl"><span class="ln">12</span> </span><span class="cl"><span class="ln">13</span>#include UE_INLINE_GENERATED_CPP_BY_NAME(AnimNotifyState_Trail)</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c282">复制</button></div><pre class="paste" id="c282">#if XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY
+#include &quot;Animation/AnimNotifyParticleSpawnDelegates.h&quot;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 5</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_TimedParticleEffect.cpp:20</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_TimedParticleEffect.cpp:20" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">在该实现之前注册单一 Engine 符号。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">16</span>	LocationOffset.Set(0.0f, 0.0f, 0.0f);</span><span class="cl"><span class="ln">17</span>	RotationOffset = FRotator(0.0f, 0.0f, 0.0f);</span><span class="cl"><span class="ln">18</span>}</span><span class="cl"><span class="ln">19</span> </span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">20</span>void UAnimNotifyState_TimedParticleEffect::NotifyBegin(USkeletalMeshComponent * MeshComp, class UAnimSequenceBase * Animation, float TotalDuration, const FAnimNotifyEventReference&amp; EventReference)</span><span class="cl"><span class="ln">21</span>{</span><span class="cl"><span class="ln">22</span>	// Only spawn if we&#x27;ve got valid params</span><span class="cl"><span class="ln">23</span>	if(ValidateParameters(MeshComp))</span><span class="cl"><span class="ln">24</span>	{</span><span class="cl"><span class="ln">25</span>		UParticleSystemComponent* NewComponent = UGameplayStatics::SpawnEmitterAttached(PSTemplate, MeshComp, SocketName, LocationOffset, RotationOffset, EAttachLocation::KeepRelativeOffset, !bDestroyAtEnd);</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c283">复制</button></div><pre class="paste" id="c283">#if XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY
+FXDOnSpawnParticleInAnimNotify&amp; XDOnSpawnParticleInAnimNotify()
+{
+	static FXDOnSpawnParticleInAnimNotify Delegate;
+	return Delegate;
+}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 6</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_TimedParticleEffect.cpp:25</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_TimedParticleEffect.cpp:25" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">插在已经激活的 NewComponent 后、Received_NotifyBegin 前。与跳过 owner 检查同时应用时，插在其主动 Activate 后、同一 if block 内。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">20</span>void UAnimNotifyState_TimedParticleEffect::NotifyBegin(USkeletalMeshComponent * MeshComp, class UAnimSequenceBase * Animation, float TotalDuration, const FAnimNotifyEventReference&amp; EventReference)</span><span class="cl"><span class="ln">21</span>{</span><span class="cl"><span class="ln">22</span>	// Only spawn if we&#x27;ve got valid params</span><span class="cl"><span class="ln">23</span>	if(ValidateParameters(MeshComp))</span><span class="cl"><span class="ln">24</span>	{</span><span class="cl hl"><span class="ln">25</span>		UParticleSystemComponent* NewComponent = UGameplayStatics::SpawnEmitterAttached(PSTemplate, MeshComp, SocketName, LocationOffset, RotationOffset, EAttachLocation::KeepRelativeOffset, !bDestroyAtEnd);</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">26</span>	}</span><span class="cl"><span class="ln">27</span>	Received_NotifyBegin(MeshComp, Animation, TotalDuration, EventReference);</span><span class="cl"><span class="ln">28</span>}</span><span class="cl"><span class="ln">29</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c284">复制</button></div><pre class="paste" id="c284">#if XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY
+		if (IsValid(NewComponent))
+		{
+			XDOnSpawnParticleInAnimNotify().Broadcast(NewComponent, MeshComp);
+		}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 7</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Animation/AnimNotify_PlayParticleEffect.cpp:125</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Animation/AnimNotify_PlayParticleEffect.cpp:125" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">函数结尾成功广播一次，不在 :103 的循环不支持/失败路径重复。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">121</span>	{</span><span class="cl"><span class="ln">122</span>		UE_LOGF(LogParticles, Warning, &quot;Particle Notify: Particle system is null for particle notify &#x27;%ls&#x27; in anim: &#x27;%ls&#x27;&quot;, *GetNotifyName(), *GetPathNameSafe(Animation));</span><span class="cl"><span class="ln">123</span>	}</span><span class="cl"><span class="ln">124</span> </span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">125</span>	return ReturnComp;</span><span class="cl"><span class="ln">126</span>}</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c285">复制</button></div><pre class="paste" id="c285">#if XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY
+		if (IsValid(ReturnComp))
+		{
+			XDOnSpawnParticleInAnimNotify().Broadcast(ReturnComp, MeshComp);
+		}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 8</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_Trail.cpp:197-200</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_Trail.cpp:197" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">用下面完整保留的调试设置、#endif 和循环结尾替换 :197-200，在新建/回收分支右括号前广播，不在每个 trail 的 setup 循环中广播。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">194</span>			Trail-&gt;SetTrailSourceData(FirstSocketName, SecondSocketName, WidthScaleMode, Width);</span><span class="cl"><span class="ln">195</span> </span><span class="cl"><span class="ln">196</span>#if WITH_EDITORONLY_DATA</span><span class="cl hl"><span class="ln">197</span>			Trail-&gt;SetTrailDebugData(bRenderGeometry, bRenderSpawnPoints, bRenderTessellation, bRenderTangents);</span><span class="cl hl"><span class="ln">198</span>#endif</span><span class="cl hl"><span class="ln">199</span>		}</span><span class="cl hl"><span class="ln">200</span>	}</span><span class="cl"><span class="ln">201</span> </span><span class="cl"><span class="ln">202</span>	Received_NotifyBegin(MeshComp, Animation, TotalDuration, EventReference);</span><span class="cl"><span class="ln">203</span>}</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c286">复制</button></div><pre class="paste" id="c286">			Trail-&gt;SetTrailDebugData(bRenderGeometry, bRenderSpawnPoints, bRenderTessellation, bRenderTangents);
+#endif
+		}
+#if XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY
+		if (IsValid(NewParticleComp))
+		{
+			XDOnSpawnParticleInAnimNotify().Broadcast(NewParticleComp, MeshComp);
+		}
+#endif
+	}</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 9</span> <span class="opn">游戏工程修改</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/Game/SceneEffectMgr.cpp:48</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/Game/SceneEffectMgr.cpp:48" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">迁游戏端绑定到 accessor；接收签名改为 UE5 UParticleSystemComponent*，同步修改 :56 Remove。UIShowCaseActor 和 S15 都切到同一 accessor，并在成功分支调用。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">44</span>    s_USceneEffectMgr-&gt;AddToRoot();</span><span class="cl"><span class="ln">45</span> </span><span class="cl"><span class="ln">46</span>    if (!s_USceneEffectMgr-&gt;OnAnimNotifySpawnParticleInHandle.IsValid())</span><span class="cl"><span class="ln">47</span>    {</span><span class="cl hl"><span class="ln">48</span>        s_USceneEffectMgr-&gt;OnAnimNotifySpawnParticleInHandle = XDRuntime::XDRuntimeDelegates::XD_OnSpawnParticleInAnimNotify.AddUObject(s_USceneEffectMgr, &amp;USceneEffectMgr::OnAnimNotifySpawnParticle);</span><span class="cl"><span class="ln">49</span>    }</span><span class="cl"><span class="ln">50</span>}</span><span class="cl"><span class="ln">51</span> </span><span class="cl"><span class="ln">52</span>void USceneEffectMgr::Destroy()</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>S15 自己 SpawnEmitterAttached，不经过原生 Notify::NotifyBegin 的广播，需只发一处；旧已经存在的 trail 分支不改成重复广播。UE5 Niagara 的组件类型另建桥，不误强转。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>监测 Play attached/unattached、Timed、Trail 首建/回收/已有、项目 S15。各次成功恰好一条带正确 MeshComp 的消息；无效 socket、Dedicated Server 或不生成时无成功消息。</li><li>观察展示 Actor force mip、SceneEffectMgr 注册和 PIE 重启解绑，启/关宏编译且无 Engine→游戏模块依赖。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-01</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 6 个 #if 块（3 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_TimedParticleEffect.cpp:8"><code>Source/Runtime/Engine/Private/Animation/AnimNotifyState_TimedParticleEffect.cpp</code></a></td><td>8-10</td><td><code>#if XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY</code></td><td class="count">CL1456484</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_TimedParticleEffect.cpp:42"><code>Source/Runtime/Engine/Private/Animation/AnimNotifyState_TimedParticleEffect.cpp</code></a></td><td>42-44</td><td><code>#if XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY</code></td><td class="count">CL1456484</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_Trail.cpp:11"><code>Source/Runtime/Engine/Private/Animation/AnimNotifyState_Trail.cpp</code></a></td><td>11-13</td><td><code>#if XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY</code></td><td class="count">CL1543746</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Animation/AnimNotifyState_Trail.cpp:202"><code>Source/Runtime/Engine/Private/Animation/AnimNotifyState_Trail.cpp</code></a></td><td>202-204</td><td><code>#if XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY</code></td><td class="count">CL1543746</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Animation/AnimNotify_PlayParticleEffect.cpp:11"><code>Source/Runtime/Engine/Private/Animation/AnimNotify_PlayParticleEffect.cpp</code></a></td><td>11-13</td><td><code>#if XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY</code></td><td class="count">CL1456484, CL953660</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Animation/AnimNotify_PlayParticleEffect.cpp:136"><code>Source/Runtime/Engine/Private/Animation/AnimNotify_PlayParticleEffect.cpp</code></a></td><td>136-138</td><td><code>#if XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY</code></td><td class="count">CL1456484</td></tr>
+</tbody></table></details>
+<details><summary>游戏工程引用文件（2）</summary><ul class="tight"><li><code>UE_game/Source/UE_game/Private/View/AnimNotifyState_S15Theme.cpp</code></li><li><code>UE_game/Source/UE_game/Private/View/AnimNotifyState_TimedParticleEffectCustom.cpp</code></li></ul></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

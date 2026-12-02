@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_EXT_ADD_ANDROID_GET_SCREEN_SIZE_INTERFACE · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_EXT_ADD_ANDROID_GET_SCREEN_SIZE_INTERFACE</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">平板与折叠屏分档所需的英寸输入</p>
+<p><span class="chip d-rework">处置：按新架构重做</span> <span class="chip u-changed">UE5：架构已变</span> <span class="chip f-drop">不再声明</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">Android 平台</span> <span class="chip">根因：项目需求的能力缺口</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:161</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:161" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDNewInterfaces</code> = <b>1</b></div>
+<div>作者</div><div>Ran Qingsen</div>
+<div>定义提交</div><div class="mono">CL1807085 · 2023-09-20 · tl_fronted_03 / torch_auto_checker_14445_mainline_MainLineWithUGS<br><span class="count">tl_rqs_ml_2 | 【UE4-5487】：[RQS]支持Android折叠屏和平板，更高分辨率，提供获取屏幕尺寸的方法| [ZJJ_NormalNode] | shelved_cl:1806976 | 个人服版本号：1806959 |[Label_Mark][ZJJ_Submit_Final][Code_Frontend_Engine][Label_Mark]</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Android add a new interface &#x27;GetScreenSize()&#x27;</pre></div>
+<div>引用规模</div><div>引擎 8 个 #if 块 / 10 行 / 6 个文件；游戏工程 0 行</div>
+<div>相关宏</div><div><a class="mono" href="XD_MISC_ANDROID_EMULATOR_USE_NATIVE_RESOLUTION.html">XD_MISC_ANDROID_EMULATOR_USE_NATIVE_RESOLUTION</a></div>
+</div>
+<h2>根因总结 <span class="chip">项目需求的能力缺口</span></h2>
+<div class="panel"><p><b>为什么存在：</b>UE4-5487／CL1807085 为 Android 平板／折叠屏挑选较高画质提供屏幕英寸。实际游戏用 IsAndroidPad 的 &gt;7 条件加 MuMu，消费的是数字尺寸，不是 r.MobileContentScaleFactor 的输出像素。</p><p><b>改动机制：</b>UE4 在 Generic 回退 0、Android 用 JNI ()F 找 Java 方法。Java 从默认 display metrics 按 widthPixels/xdpi、heightPixels/ydpi 算对角英寸。Java 只是注释围住、方法无条件存在；游戏调用也在 PLATFORM_ANDROID 下而非此宏下，按宏名扫描会漏。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:161</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:161" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">UE4 原定义。</div>
+<pre class="code"><span class="cl"><span class="ln">158</span>        public static int XD_MISC_IOS_REQUEST_EXIT_BY_FORCE = 1;</span><span class="cl"><span class="ln">159</span> </span><span class="cl"><span class="ln">160</span>        // Android add a new interface &#x27;GetScreenSize()&#x27;</span><span class="cl hl"><span class="ln">161</span>        public static int XD_EXT_ADD_ANDROID_GET_SCREEN_SIZE_INTERFACE = 1;</span><span class="cl"><span class="ln">162</span> </span><span class="cl"><span class="ln">163</span>        // REF https://xindong.atlassian.net/wiki/spaces/WYR/pages/847677683/PC</span><span class="cl"><span class="ln">164</span>        // Pop up oom message box (guid users to solve the issue)</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1807085</span>
+<div class="note">为折叠屏和平板提供尺寸查询。</div>
+<div class="mono count">CL1807085 · tl_fronted_03 · 2023-09-20 · torch_auto_checker_14445_mainline_MainLineWithUGS<br>tl_rqs_ml_2 | 【UE4-5487】：[RQS]支持Android折叠屏和平板，更高分辨率，提供获取屏幕尺寸的方法| [ZJJ_NormalNode] | shelved_cl:1806976 | 个人服版本号：1806959 |[Label_Mark][ZJJ_Submit_Final][Code_Frontend_Engine][Label_Mark]</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Core/Private/Android/AndroidPlatformMisc.cpp:3529-3537</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Android/AndroidPlatformMisc.cpp:3529" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">Android 转 Java，非 JNI 返回 0。</div>
+<pre class="code"><span class="cl"><span class="ln">3526</span>#define ANDROIDTHUNK_CONNECTION_TYPE_BLUETOOTH 6</span><span class="cl"><span class="ln">3527</span> </span><span class="cl"><span class="ln">3528</span>#if XD_EXT_ADD_ANDROID_GET_SCREEN_SIZE_INTERFACE</span><span class="cl hl"><span class="ln">3529</span>float FAndroidMisc::GetScreenSize()</span><span class="cl hl"><span class="ln">3530</span>{</span><span class="cl hl"><span class="ln">3531</span>#if USE_ANDROID_JNI</span><span class="cl hl"><span class="ln">3532</span>    extern float AndroidThunkCpp_GetScreenSize();</span><span class="cl hl"><span class="ln">3533</span>    return AndroidThunkCpp_GetScreenSize();</span><span class="cl hl"><span class="ln">3534</span>#else</span><span class="cl hl"><span class="ln">3535</span>    return 0;</span><span class="cl hl"><span class="ln">3536</span>#endif</span><span class="cl hl"><span class="ln">3537</span>}</span><span class="cl"><span class="ln">3538</span>#endif//XD_EXT_ADD_ANDROID_GET_SCREEN_SIZE_INTERFACE</span><span class="cl"><span class="ln">3539</span> </span><span class="cl"><span class="ln">3540</span>ENetworkConnectionType FAndroidMisc::GetNetworkConnectionType()</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:117</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:117" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">JNI ID 绑定；:1629–1640 取 float 返回。</div>
+<pre class="code"><span class="cl"><span class="ln">114</span>	AndroidThunkJava_LocalNotificationDestroyIfExists = FindMethod(Env, GameActivityClassID, &quot;AndroidThunkJava_LocalNotificationDestroyIfExists&quot;, &quot;(I)Z&quot;, bIsOptional);</span><span class="cl"><span class="ln">115</span>	AndroidThunkJava_GetNetworkConnectionType = FindMethod(Env, GameActivityClassID, &quot;AndroidThunkJava_GetNetworkConnectionType&quot;, &quot;()I&quot;, bIsOptional);</span><span class="cl"><span class="ln">116</span>#if XD_EXT_ADD_ANDROID_GET_SCREEN_SIZE_INTERFACE</span><span class="cl hl"><span class="ln">117</span>    AndroidThunkJava_GetScreenSize = FindMethod(Env, GameActivityClassID, &quot;AndroidThunkJava_GetScreenSize&quot;, &quot;()F&quot;, bIsOptional);</span><span class="cl"><span class="ln">118</span>#endif</span><span class="cl"><span class="ln">119</span>	AndroidThunkJava_GetAndroidId = FindMethod(Env, GameActivityClassID, &quot;AndroidThunkJava_GetAndroidId&quot;, &quot;()Ljava/lang/String;&quot;, bIsOptional);</span><span class="cl"><span class="ln">120</span>	AndroidThunkJava_ShareURL = FindMethod(Env, GameActivityClassID, &quot;AndroidThunkJava_ShareURL&quot;, &quot;(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;II)V&quot;, bIsOptional);</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Build/Android/Java/src/com/epicgames/ue4/GameActivity.java.template:1594-1622</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Build/Android/Java/src/com/epicgames/ue4/GameActivity.java.template:1594" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">Java 例程及两轴真实 DPI 计算。</div>
+<pre class="code"><span class="cl"><span class="ln">1591</span>	}</span><span class="cl"><span class="ln">1592</span> </span><span class="cl"><span class="ln">1593</span>    // XD_EXT_ADD_ANDROID_GET_SCREEN_SIZE_INTERFACE - Begin</span><span class="cl hl"><span class="ln">1594</span>    public float AndroidThunkJava_GetScreenSize()</span><span class="cl hl"><span class="ln">1595</span>    {</span><span class="cl hl"><span class="ln">1596</span>        try {</span><span class="cl hl"><span class="ln">1597</span>            Context context = getApplicationContext();</span><span class="cl hl"><span class="ln">1598</span>            if (context != null)</span><span class="cl hl"><span class="ln">1599</span>            {</span><span class="cl hl"><span class="ln">1600</span>                WindowManager wm = (WindowManager)(context.getSystemService(Context.WINDOW_SERVICE));</span><span class="cl hl"><span class="ln">1601</span>                Display display = wm.getDefaultDisplay();</span><span class="cl hl"><span class="ln">1602</span>                DisplayMetrics dm = new DisplayMetrics();</span><span class="cl hl"><span class="ln">1603</span>                display.getMetrics(dm);</span><span class="cl hl"><span class="ln">1604</span> </span><span class="cl hl"><span class="ln">1605</span>                double x = Math.pow(dm.widthPixels / dm.xdpi, 2);</span><span class="cl hl"><span class="ln">1606</span>                double y = Math.pow(dm.heightPixels / dm.ydpi, 2);</span><span class="cl hl"><span class="ln">1607</span>                double screenInches = Math.sqrt(x + y); //screen size</span><span class="cl hl"><span class="ln">1608</span> </span><span class="cl hl"><span class="ln">1609</span>                Log.debug(&quot;AndroidThunkJava_GetScreenSize, size is &quot; + screenInches);</span><span class="cl hl"><span class="ln">1610</span> </span><span class="cl hl"><span class="ln">1611</span>                Double ScreenSize = new Double(screenInches);</span><span class="cl hl"><span class="ln">1612</span>                return ScreenSize.floatValue();</span><span class="cl omit"><span class="ln">⋯</span>（省略 5 行，可在 VS Code 中打开查看完整内容）</span><span class="cl hl"><span class="ln">1618</span>            Log.debug(&quot;AndroidThunkJava_GetScreenSize found exception &quot; + e.toString());</span><span class="cl hl"><span class="ln">1619</span>            e.printStackTrace();</span><span class="cl hl"><span class="ln">1620</span>            return 0;</span><span class="cl hl"><span class="ln">1621</span>        }</span><span class="cl hl"><span class="ln">1622</span>    }</span><span class="cl"><span class="ln">1623</span>    // XD_EXT_ADD_ANDROID_GET_SCREEN_SIZE_INTERFACE - End</span><span class="cl"><span class="ln">1624</span> </span><span class="cl"><span class="ln">1625</span>	private boolean processSystemInfo(String ProjectName, String PackageName)</span></pre>
+</div>
+<div class="ev">
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/View/GameGraphicsSettingsLibrary.cpp:2928-2934</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/View/GameGraphicsSettingsLibrary.cpp:2928" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">真实消费者，保留 MuMu 分支和严格 &gt;7 的阈值。</div>
+<pre class="code"><span class="cl"><span class="ln">2925</span>bool UGameGraphicsSettingsLibrary::IsAndroidPad()</span><span class="cl"><span class="ln">2926</span>{</span><span class="cl"><span class="ln">2927</span>#if PLATFORM_ANDROID</span><span class="cl hl"><span class="ln">2928</span>    if (FPlatformMisc::IsMuMuEmulator() || FPlatformMisc::GetScreenSize() &gt; 7.f) // 大于7英寸的Android pad和折叠屏</span><span class="cl hl"><span class="ln">2929</span>    {</span><span class="cl hl"><span class="ln">2930</span>        return true;</span><span class="cl hl"><span class="ln">2931</span>    }</span><span class="cl hl"><span class="ln">2932</span>#endif</span><span class="cl hl"><span class="ln">2933</span> </span><span class="cl hl"><span class="ln">2934</span>    return false;</span><span class="cl"><span class="ln">2935</span>}</span><span class="cl"><span class="ln">2936</span> </span><span class="cl"><span class="ln">2937</span>bool UGameGraphicsSettingsLibrary::GetCurMonitorNativeResolution(FIntPoint&amp; OutResolution)</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-changed">架构已变</span></h2>
+<div class="panel"><p>5.8.4 的 FAndroidWindow::GetScreenRect 是应用窗口/渲染像素，不能替代对角英寸。Engine 有公共 Core JNI env/Activity，并且 Java GameActivity 是 UPL 注入的模板，可把项目分档 API 留在游戏，不在 Core/Launch 中恢复全局 ABI。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/ApplicationCore/Private/Android/AndroidWindow.cpp:538</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/ApplicationCore/Private/Android/AndroidWindow.cpp:538" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">提供的是矩形，不是英寸。</div>
+<pre class="code"><span class="cl"><span class="ln">535</span> </span><span class="cl"><span class="ln">536</span>static FAndroidDisplayInfo GetAndroidDisplayInfoFromDPITargets(int32 TargetDPI, int32 SceneMaxDesiredPixelCount, int32 LowerLimit3DDPI);</span><span class="cl"><span class="ln">537</span> </span><span class="cl hl"><span class="ln">538</span>FPlatformRect FAndroidWindow::GetScreenRect(bool bUseEventThreadWindow)</span><span class="cl"><span class="ln">539</span>{</span><span class="cl"><span class="ln">540</span>	int32 OverrideResX, OverrideResY;</span><span class="cl"><span class="ln">541</span>	// allow a subplatform to dictate resolution - we can&#x27;t easily subclass FAndroidWindow the way its used</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Public/Android/AndroidJavaEnv.h:24-27</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Public/Android/AndroidJavaEnv.h:24" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">公共 Core Android env 和 Activity API。</div>
+<pre class="code"><span class="cl"><span class="ln">21</span>	UE_DEPRECATED(5.7, &quot;Use InitializeJavaEnv() instead.&quot;)</span><span class="cl"><span class="ln">22</span>	CORE_API void InitializeJavaEnv(JavaVM* VM, jint Version, jobject GlobalThis);</span><span class="cl"><span class="ln">23</span>	CORE_API void InitializeJavaEnv();</span><span class="cl hl"><span class="ln">24</span>	CORE_API jobject GetGameActivityThis();</span><span class="cl hl"><span class="ln">25</span>	CORE_API jobject GetClassLoader();</span><span class="cl hl"><span class="ln">26</span>	//UE_DEPRECATED(5.7, &quot;Use UE::Jni::Env global instead.&quot;)</span><span class="cl hl"><span class="ln">27</span>	CORE_API JNIEnv* GetJavaEnv(bool bRequireGlobalThis = true);</span><span class="cl"><span class="ln">28</span>	CORE_API jclass FindJavaClass(const char* name);</span><span class="cl"><span class="ln">29</span>	CORE_API jclass FindJavaClassGlobalRef(const char* name);</span><span class="cl"><span class="ln">30</span>	UE_DEPRECATED(5.7, &quot;Don&#x27;t call this.&quot;)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Build/Android/Java/src/com/epicgames/unreal/GameActivity.java.template:746</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Build/Android/Java/src/com/epicgames/unreal/GameActivity.java.template:746" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">stock UPL 注入点。</div>
+<pre class="code"><span class="cl"><span class="ln">743</span> </span><span class="cl"><span class="ln">744</span>	public GameControllerManager gameControllerManager;</span><span class="cl"><span class="ln">745</span> </span><span class="cl hl"><span class="ln">746</span>//$${gameActivityClassAdditions}$$</span><span class="cl"><span class="ln">747</span> </span><span class="cl"><span class="ln">748</span>	// This method will be called from native and after the GEngineLoop::PreInit()</span><span class="cl"><span class="ln">749</span>	public boolean createGameControllerManager()</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Platform/Android/UEDeployAndroid.cs:6113</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/Platform/Android/UEDeployAndroid.cs:6113" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">各 ABI 处理插件追加内容。</div>
+<pre class="code"><span class="cl"><span class="ln">6110</span>				{ &quot;//$${gameActivityImportAdditions}$$&quot;, UPL.ProcessPluginNode(NDKArch, &quot;gameActivityImportAdditions&quot;, GameActivityImportAdditionsDefault)},</span><span class="cl"><span class="ln">6111</span>				{ &quot;//$${gameActivityPostImportAdditions}$$&quot;, UPL.ProcessPluginNode(NDKArch, &quot;gameActivityPostImportAdditions&quot;, &quot;&quot;)},</span><span class="cl"><span class="ln">6112</span>				{ &quot;//$${gameActivityImplementsAdditions}$$&quot;, UPL.ProcessPluginNode(NDKArch, &quot;gameActivityImplementsAdditions&quot;, &quot;&quot;)},</span><span class="cl hl"><span class="ln">6113</span>				{ &quot;//$${gameActivityClassAdditions}$$&quot;, UPL.ProcessPluginNode(NDKArch, &quot;gameActivityClassAdditions&quot;, GameActivityClassAdditionsDefault)},</span><span class="cl"><span class="ln">6114</span>				{ &quot;//$${gameActivityReadMetadataAdditions}$$&quot;, UPL.ProcessPluginNode(NDKArch, &quot;gameActivityReadMetadataAdditions&quot;, &quot;&quot;)},</span><span class="cl"><span class="ln">6115</span>				{ &quot;//$${gameActivityOnCreateBeforeProcessSystemInfoAdditions}$$&quot;, UPL.ProcessPluginNode(NDKArch, &quot;gameActivityOnCreateBeforeProcessSystemInfoAdditions&quot;, &quot;&quot;)},</span><span class="cl"><span class="ln">6116</span>				{ &quot;//$${gameActivityProcessSystemInfoThreadBeforeConfigRulesAdditions}$$&quot;, UPL.ProcessPluginNode(NDKArch, &quot;gameActivityProcessSystemInfoThreadBeforeConfigRulesAdditions&quot;, &quot;&quot;)},</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Classes/DeviceProfiles/DeviceProfileManager.h:246</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Classes/DeviceProfiles/DeviceProfileManager.h:246" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">选择 MuMu 项目档的名字可从独立接口取得。</div>
+<pre class="code"><span class="cl"><span class="ln">243</span>	* @return The selected profile.</span><span class="cl"><span class="ln">244</span>	*/</span><span class="cl"><span class="ln">245</span>	UE_DEPRECATED(4.25, &quot;Use either GetActiveDeviceProfileName to have the current active device profile or GetPlatformDeviceProfileName to have the default one. Note, GetActiveDeviceProfileName will fallback on GetPlatformDeviceProfileName, if there is no active device profile &quot;)</span><span class="cl hl"><span class="ln">246</span>	static ENGINE_API const FString GetActiveProfileName();</span><span class="cl"><span class="ln">247</span> </span><span class="cl"><span class="ln">248</span>	/**</span><span class="cl"><span class="ln">249</span>	* Get the selected device profile name, either the platform name, or the name</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-rework">按新架构重做</span></h2>
+<div class="panel"><p>把旧 C++/Java 屏幕英寸协议收至项目 UPL + 游戏调用者，避免六个引擎源文件恢复 API；同份设备档用于 MuMu 原生分辨率策略。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>拿渲染宽高或 Android densityDpi 换算英寸：动态内部分辨率、折叠窗口与逻辑 density 会使设备分档变化。</li><li>删宏即删 API 但不迁 `IsAndroidPad`：这个调用没有宏名保护，在 Android 打包时失败。</li><li>直接往生成的 Java 或全部 Engine GameActivity 打补丁，重生成会丢或跨项目生效。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>保留默认 display 的英寸合同作为兼容初版，先用真实折叠屏和厂商 DPI 验证再决定是否改用窗口级分类。分档通过项目现有 UPL 注入，C++ 查 JNI 并回退到 0，MuMu 特例复用 Android_TorchLightMuMu 命中规则。</p><p class="count">宏去留：不再声明（UE5 UBT 宏表中不再声明）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/UE_game.Build.cs:102-104</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/UE_game.Build.cs:102" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">已有 UPL receipt，不重复注册；现有脚本按目标 UBT 路径验证。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">98</span> </span><span class="cl"><span class="ln">99</span>        if (Target.Platform == UnrealTargetPlatform.Android)</span><span class="cl"><span class="ln">100</span>        {</span><span class="cl"><span class="ln">101</span>            string PluginPath = Utils.MakePathRelativeTo(ModuleDirectory, Target.RelativeEnginePath);</span><span class="cl hl"><span class="ln">102</span>            AdditionalPropertiesForReceipt.Add(&quot;AndroidPlugin&quot;, Path.Combine(PluginPath, &quot;AndroidDeploy_UPL.xml&quot;));</span><span class="cl hl"><span class="ln">103</span>            PrivateDependencyModuleNames.AddRange(new string[] { &quot;Launch&quot; });</span><span class="cl hl"><span class="ln">104</span>        }</span><span class="cl"><span class="ln">105</span> </span><span class="cl"><span class="ln">106</span>        //OptimizeCode = CodeOptimization.Never;</span><span class="cl"><span class="ln">107</span>        //bUseRTTI = true;</span><span class="cl"><span class="ln">108</span>        bEnableExceptions = true;</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">在此行之前插入</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/AndroidDeploy_UPL.xml:32</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/AndroidDeploy_UPL.xml:32" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">加到现有 gameActivityClassAdditions 中。使用应用 Context 的默认 display，与 UE4 一致。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">28</span>            return false;</span><span class="cl"><span class="ln">29</span>            }</span><span class="cl"><span class="ln">30</span>            }</span><span class="cl"><span class="ln">31</span>        &lt;/insert&gt;</span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">32</span>    &lt;/gameActivityClassAdditions&gt;</span><span class="cl"><span class="ln">33</span>&lt;/root&gt;</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c244">复制</button></div><pre class="paste" id="c244">    &lt;insert&gt;&lt;![CDATA[
+        public float AndroidThunkJava_TorchLightGetScreenInches() {
+            android.content.Context context = getApplicationContext();
+            if (context == null) return 0.0f;
+            android.view.WindowManager manager = (android.view.WindowManager)
+                context.getSystemService(android.content.Context.WINDOW_SERVICE);
+            if (manager == null) return 0.0f;
+            android.util.DisplayMetrics metrics = new android.util.DisplayMetrics();
+            manager.getDefaultDisplay().getMetrics(metrics);
+            if (metrics.xdpi &lt;= 0.0f || metrics.ydpi &lt;= 0.0f) return 0.0f;
+            double inches = Math.hypot(metrics.widthPixels / metrics.xdpi,
+                                       metrics.heightPixels / metrics.ydpi);
+            return Double.isInfinite(inches) || Double.isNaN(inches) ? 0.0f : (float)inches;
+        }
+    ]]&gt;&lt;/insert&gt;</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">在此行之后插入</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/View/GameGraphicsSettingsLibrary.cpp:5</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/View/GameGraphicsSettingsLibrary.cpp:5" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">已有 Engine/DP 头。另从 Core 引入公开 Android JNI env，仅 Android 编译。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">1</span>#include &quot;GameGraphicsSettingsLibrary.h&quot;</span><span class="cl"><span class="ln">2</span> </span><span class="cl"><span class="ln">3</span>#include &quot;Particles/Managers/ChiefParticleManager.h&quot;</span><span class="cl"><span class="ln">4</span>#include &quot;Particles/XDParticleOptimizationCommon.h&quot;</span><span class="cl hl"><span class="ln">5</span>#include &quot;DeviceProfiles/DeviceProfileManager.h&quot;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">6</span>#include &quot;Game/LuaMgr.h&quot;</span><span class="cl"><span class="ln">7</span>#include &quot;Game/SceneEffectMgr.h&quot;</span><span class="cl"><span class="ln">8</span>#include &quot;Game/SceneMgr.h&quot;</span><span class="cl"><span class="ln">9</span>#include &quot;Game/UmgMgr.h&quot;</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c245">复制</button></div><pre class="paste" id="c245">#if PLATFORM_ANDROID
+#include &quot;Android/AndroidJavaEnv.h&quot;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 4</span> <span class="opn">游戏工程修改</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/View/GameGraphicsSettingsLibrary.cpp:2925-2935</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/View/GameGraphicsSettingsLibrary.cpp:2925" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">替换旧函数，不增加 Generic FPlatformMisc API。JNI 失败清本次 JNI 异常后保守回退；如项目命中不同已验 MuMu 档，替换常量并保持两条计划一致。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">2921</span>{</span><span class="cl"><span class="ln">2922</span>    return CVarGGEffects.GetValueOnGameThread() == TEXT(&quot;High&quot;) ? true : false;</span><span class="cl"><span class="ln">2923</span>}</span><span class="cl"><span class="ln">2924</span> </span><span class="cl hl"><span class="ln">2925</span>bool UGameGraphicsSettingsLibrary::IsAndroidPad()</span><span class="cl hl"><span class="ln">2926</span>{</span><span class="cl hl"><span class="ln">2927</span>#if PLATFORM_ANDROID</span><span class="cl hl"><span class="ln">2928</span>    if (FPlatformMisc::IsMuMuEmulator() || FPlatformMisc::GetScreenSize() &gt; 7.f) // 大于7英寸的Android pad和折叠屏</span><span class="cl hl"><span class="ln">2929</span>    {</span><span class="cl hl"><span class="ln">2930</span>        return true;</span><span class="cl hl"><span class="ln">2931</span>    }</span><span class="cl hl"><span class="ln">2932</span>#endif</span><span class="cl hl"><span class="ln">2933</span> </span><span class="cl hl"><span class="ln">2934</span>    return false;</span><span class="cl hl"><span class="ln">2935</span>}</span><span class="cl"><span class="ln">2936</span> </span><span class="cl"><span class="ln">2937</span>bool UGameGraphicsSettingsLibrary::GetCurMonitorNativeResolution(FIntPoint&amp; OutResolution)</span><span class="cl"><span class="ln">2938</span>{</span><span class="cl"><span class="ln">2939</span>    FTLMonitorInfo CurMonitor;</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c246">复制</button></div><pre class="paste" id="c246">bool UGameGraphicsSettingsLibrary::IsAndroidPad()
+{
+#if PLATFORM_ANDROID
+    if (UDeviceProfileManager::GetActiveProfileName() == TEXT(&quot;Android_TorchLightMuMu&quot;))
+    {
+        return true;
+    }
+
+    JNIEnv* Env = AndroidJavaEnv::GetJavaEnv();
+    jobject Activity = AndroidJavaEnv::GetGameActivityThis();
+    if (!Env || !Activity || Env-&gt;ExceptionCheck())
+    {
+        return false;
+    }
+
+    jclass ActivityClass = Env-&gt;GetObjectClass(Activity);
+    jmethodID Method = ActivityClass
+        ? Env-&gt;GetMethodID(ActivityClass, &quot;AndroidThunkJava_TorchLightGetScreenInches&quot;, &quot;()F&quot;)
+        : nullptr;
+    if (ActivityClass)
+    {
+        Env-&gt;DeleteLocalRef(ActivityClass);
+    }
+    if (!Method || Env-&gt;ExceptionCheck())
+    {
+        if (Env-&gt;ExceptionCheck()) Env-&gt;ExceptionClear();
+        return false;
+    }
+
+    const float Inches = Env-&gt;CallFloatMethod(Activity, Method);
+    if (Env-&gt;ExceptionCheck())
+    {
+        Env-&gt;ExceptionClear();
+        return false;
+    }
+    return Inches &gt; 7.0f;
+#else
+    return false;
+#endif
+}</pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>不要把缺 JNI 方法（R8/UPL）误作设备一定是手机；CI 检查合成类包含方法并检查启动日志。厂商报告的 xdpi/ydpi 可能不可靠，用实机样本、显式设备档和 QA 覆盖兜底；高频消费者再考虑按 display 配置变更失效的缓存。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>对 7.0 英寸边缘、7+ 平板、折叠内外屏、分屏和 MuMu 分别比对旧版 Java 英寸、游戏布尔值与最终画质；对 root 初始化早期、非 Android、无效 DPI 都可返回保守值。</li><li>测试 Development/Shipping APK（含混淆设置）和 arm64/x64，检查 UPL 只有一份方法，JNI ()F 绑定成功且无未处理异常。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-02</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 8 个 #if 块（6 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Android/AndroidPlatformMisc.cpp:3528"><code>Source/Runtime/Core/Private/Android/AndroidPlatformMisc.cpp</code></a></td><td>3528-3538</td><td><code>#if XD_EXT_ADD_ANDROID_GET_SCREEN_SIZE_INTERFACE</code></td><td class="count">CL1807085, CL1800944</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/GenericPlatform/GenericPlatformMisc.cpp:413"><code>Source/Runtime/Core/Private/GenericPlatform/GenericPlatformMisc.cpp</code></a></td><td>413-418</td><td><code>#if XD_EXT_ADD_ANDROID_GET_SCREEN_SIZE_INTERFACE</code></td><td class="count">CL1807085, CL1800944</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Public/Android/AndroidPlatformMisc.h:201"><code>Source/Runtime/Core/Public/Android/AndroidPlatformMisc.h</code></a></td><td>201-203</td><td><code>#if XD_EXT_ADD_ANDROID_GET_SCREEN_SIZE_INTERFACE</code></td><td class="count">CL1807085, CL1800944</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Public/GenericPlatform/GenericPlatformMisc.h:557"><code>Source/Runtime/Core/Public/GenericPlatform/GenericPlatformMisc.h</code></a></td><td>557-564</td><td><code>#if XD_EXT_ADD_ANDROID_GET_SCREEN_SIZE_INTERFACE</code></td><td class="count">CL1807085, CL1800944</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:116"><code>Source/Runtime/Launch/Private/Android/AndroidJNI.cpp</code></a></td><td>116-118</td><td><code>#if XD_EXT_ADD_ANDROID_GET_SCREEN_SIZE_INTERFACE</code></td><td class="count">CL1807085, CL1800944</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:415"><code>Source/Runtime/Launch/Private/Android/AndroidJNI.cpp</code></a></td><td>415-417</td><td><code>#if XD_EXT_ADD_ANDROID_GET_SCREEN_SIZE_INTERFACE</code></td><td class="count">CL1807085, CL1800944</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:1628"><code>Source/Runtime/Launch/Private/Android/AndroidJNI.cpp</code></a></td><td>1628-1641</td><td><code>#if XD_EXT_ADD_ANDROID_GET_SCREEN_SIZE_INTERFACE</code></td><td class="count">CL1807085, CL1800944</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Launch/Public/Android/AndroidJNI.h:63"><code>Source/Runtime/Launch/Public/Android/AndroidJNI.h</code></a></td><td>63-65</td><td><code>#if XD_EXT_ADD_ANDROID_GET_SCREEN_SIZE_INTERFACE</code></td><td class="count">CL1807085, CL1800944</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

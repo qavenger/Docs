@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_BUG_FIX_GENERATE_DETERMINED_MATSM_DDC · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_BUG_FIX_GENERATE_DETERMINED_MATSM_DDC</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">诊断材质空表达式引发的重复派生</p>
+<p><span class="chip d-port">处置：原样移植</span> <span class="chip u-absent">UE5：上游没有/问题仍在</span> <span class="chip f-keep">保留同名宏 = 1</span> <span class="chip">工作量 S (&lt;0.5d)</span> <span class="chip">着色器 / ShaderLib / PSO</span> <span class="chip">根因：调试诊断/日志</span> <span class="chip rv-ok">R2 修订定稿</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:416</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:416" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDFixBugFeatures</code> = <b>1</b></div>
+<div>作者</div><div>Lu Xun</div>
+<div>定义提交</div><div class="mono">CL1160108 · 2022-09-29 · xd_ue4_engine / tl_LuXun_MainLine<br><span class="count">TORCHLIGHT-62584 [XDE][LX] Cook时Warning输出会重复生成DDC的材质</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Generate determined DerivedDataCache of Material Shader Map(MATSM)</pre></div>
+<div>引用规模</div><div>引擎 1 个 #if 块 / 1 行 / 1 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">调试诊断/日志</span></h2>
+<div class="panel"><p><b>为什么存在：</b>TORCHLIGHT-62584/CL1160108 追踪 Cook 中因材质含已删除 class 对应的空表达式而重复生成 DDC、引发非必要热更。旧源码明确不保存修复结果就有反复重编风险，需求是列出可 resave 的材质。</p><p><b>改动机制：</b>宏只在 Expressions.Remove(NULL) 非空时用 LogMaterial Warning 打印包名和 resave 提示，不参与清理、重编或 key 计算；不能把名字里的 DETERMINED 当成确定性修复。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:416</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:416" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原始宏名、定义和值。</div>
+<pre class="code"><span class="cl"><span class="ln">413</span>        public static int XD_BUG_FIX_GENERATE_LANDSCAPE_MOBILE_DATA_WHEN_SAVING = 1;</span><span class="cl"><span class="ln">414</span> </span><span class="cl"><span class="ln">415</span>        // Generate determined DerivedDataCache of Material Shader Map(MATSM)</span><span class="cl hl"><span class="ln">416</span>        public static int XD_BUG_FIX_GENERATE_DETERMINED_MATSM_DDC = 1;</span><span class="cl"><span class="ln">417</span> </span><span class="cl"><span class="ln">418</span>        // Fix uninitialized bIsUObjectWrapper when construct FEdGraphPinType</span><span class="cl"><span class="ln">419</span>        // Jira: https://xindong.atlassian.net/browse/UE4-3862</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1160108</span>
+<div class="note">工单要求 Cook 输出会重复生成 DDC 的材质。</div>
+<div class="mono count">CL1160108 · xd_ue4_engine · 2022-09-29 · tl_LuXun_MainLine<br>TORCHLIGHT-62584 [XDE][LX] Cook时Warning输出会重复生成DDC的材质</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Private/Materials/Material.cpp:5027-5031</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Materials/Material.cpp:5027" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原宏只打印 warning，真正的空表达式清理与重编原本就有。</div>
+<pre class="code"><span class="cl"><span class="ln">5024</span>		if (Expressions.Remove(NULL) != 0)</span><span class="cl"><span class="ln">5025</span>		{</span><span class="cl"><span class="ln">5026</span>#if XD_BUG_FIX_GENERATE_DETERMINED_MATSM_DDC</span><span class="cl hl"><span class="ln">5027</span>            UE_LOG(LogMaterial, Warning, TEXT(&quot;XD DET Cooking: Material [%s] contains empty MaterialExpression(s), which will cause unecessary hot updates. Open this asset and resave it to fix up.&quot;), *GetPackage()-&gt;FileName.ToString());</span><span class="cl hl"><span class="ln">5028</span>#endif</span><span class="cl hl"><span class="ln">5029</span>			// Force this material to recompile because its expressions have changed</span><span class="cl hl"><span class="ln">5030</span>			// Warning: any content taking this path will recompile every load until saved!</span><span class="cl hl"><span class="ln">5031</span>			// Which means removing an expression class will cause the need for a resave of all materials</span><span class="cl"><span class="ln">5032</span>			FlushResourceShaderMaps();</span><span class="cl"><span class="ln">5033</span>		}</span><span class="cl"><span class="ln">5034</span>	}</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-absent">上游没有/问题仍在</span></h2>
+<div class="panel"><p>5.8.4 的 UMaterial::PostLoad 清理空表达式后会在 GIsEditor 路径变更 DDC key，不传确定性 transformation GUID，也不输出丢表达式诊断。后续 ue5-main 提供 LogDroppedMaterialExpressions，清理仍不传 GUID；本地 ue6-main 另外为此转换传入特定 GUID。这是两个独立变化，都不是旧 XD 宏的 DDC 修复。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Materials/Material.cpp:4531-4537</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Materials/Material.cpp:4531" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">目标仍清掉空表达式，在编辑器触发 DDC key 变更。</div>
+<pre class="code"><span class="cl"><span class="ln">4528</span> </span><span class="cl"><span class="ln">4529</span>#if WITH_EDITOR</span><span class="cl"><span class="ln">4530</span>	// Clean up any removed material expression classes. If running in editor, also release resources and mutate DDC key.</span><span class="cl hl"><span class="ln">4531</span>	if (EditorOnly-&gt;ExpressionCollection.Expressions.Remove(nullptr) != 0 &amp;&amp; GIsEditor)</span><span class="cl hl"><span class="ln">4532</span>	{</span><span class="cl hl"><span class="ln">4533</span>		// Force this material to recompile because its expressions have changed</span><span class="cl hl"><span class="ln">4534</span>		// We&#x27;re not providing a deterministic transformation guid because there could be many different ways expression</span><span class="cl hl"><span class="ln">4535</span>		// could change. Each conversion code removing such expression would need its own guid.</span><span class="cl hl"><span class="ln">4536</span>		ReleaseResourcesAndMutateDDCKey();</span><span class="cl hl"><span class="ln">4537</span>	}</span><span class="cl"><span class="ln">4538</span>#endif // WITH_EDITOR</span><span class="cl"><span class="ln">4539</span> </span><span class="cl"><span class="ln">4540</span>	if (!StateId.IsValid())</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Materials/Material.cpp:4536</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Materials/Material.cpp:4536" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">此处无 transformation id；警告不能与 key 构造合并。</div>
+<pre class="code"><span class="cl"><span class="ln">4533</span>		// Force this material to recompile because its expressions have changed</span><span class="cl"><span class="ln">4534</span>		// We&#x27;re not providing a deterministic transformation guid because there could be many different ways expression</span><span class="cl"><span class="ln">4535</span>		// could change. Each conversion code removing such expression would need its own guid.</span><span class="cl hl"><span class="ln">4536</span>		ReleaseResourcesAndMutateDDCKey();</span><span class="cl"><span class="ln">4537</span>	}</span><span class="cl"><span class="ln">4538</span>#endif // WITH_EDITOR</span><span class="cl"><span class="ln">4539</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Materials/Material.cpp:2907</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Materials/Material.cpp:2907" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">Runtime/Editor 资源释放与 key 变更有既有集中接口。</div>
+<pre class="code"><span class="cl"><span class="ln">2904</span>	return GraphEvents;</span><span class="cl"><span class="ln">2905</span>}</span><span class="cl"><span class="ln">2906</span> </span><span class="cl hl"><span class="ln">2907</span>void UMaterial::ReleaseResourcesAndMutateDDCKey(const FGuid&amp; TransformationId)</span><span class="cl"><span class="ln">2908</span>{</span><span class="cl"><span class="ln">2909</span>	if (TransformationId.IsValid())</span><span class="cl"><span class="ln">2910</span>	{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Materials/Material.cpp:2920</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Materials/Material.cpp:2920" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">没有有效 TransformationId 时新建 StateId：未修复老资产的两次独立加载可自然产生不同键或包字节。</div>
+<pre class="code"><span class="cl"><span class="ln">2917</span>	}</span><span class="cl"><span class="ln">2918</span>	else</span><span class="cl"><span class="ln">2919</span>	{</span><span class="cl hl"><span class="ln">2920</span>		FPlatformMisc::CreateGuid(StateId);</span><span class="cl"><span class="ln">2921</span>	}</span><span class="cl"><span class="ln">2922</span> </span><span class="cl"><span class="ln">2923</span>	if(FApp::CanEverRender())</span></pre>
+</div>
+<div class="ev">
+<span class="loc git">UE5 git <a href="https://github.com/EpicGames/UnrealEngine/commit/c644e6e2a0a8455afcfbfc535550686d3c932983" target="_blank" rel="noopener">c644e6e2a0a8</a></span>
+<div class="note">后续 ue5-main：空表达式清理调用原生 LogDroppedMaterialExpressions，该提交不在 5.8.4 基线上。</div>
+</div>
+<div class="ev">
+<span class="loc git">UE5 git <a href="https://github.com/EpicGames/UnrealEngine/commit/31e21823879e3b8e9f35f4cd2134693b2d8cfc0d" target="_blank" rel="noopener">31e21823879e</a></span>
+<div class="note">后续 ue6-main：该清理另用 RemovedNullExpressionsTransformationGuid。</div>
+</div>
+<h2>迁移处置 <span class="chip d-port">原样移植</span></h2>
+<div class="panel"><p>在首次迁老材质的开发 Cook 中保留可定位的诊断，随后对真实名单定向清理；不伪造 key，不宣称修复了所有 DDC 不确定性。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>为求两次 Cook 相同，跳过 Remove/ReleaseResourcesAndMutateDDCKey 或固定 StateId：可能把旧表达式生成的 shader map 与已经变化的资源配对。</li><li>只把资产 Validate 时的表达式列表数 null；PostLoad 之前已清理很多条，扫描到空列表不能证明磁盘旧资产没触发。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>在现有 Editor 空表达式清理命中分支保留原名的项目迁移诊断，CI 归集包路径；只人工检查、resave 命中包，然后对照暖缓存的同配置 Cook。</p><p class="count">宏去留：保留同名宏（UE5 UBT 宏表中声明 <code>XD_BUG_FIX_GENERATE_DETERMINED_MATSM_DDC = 1</code>，见 <a href="../ubt.html">UBT 方案</a>）　·　工作量：S (&lt;0.5d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Materials/Material.cpp:4536</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Materials/Material.cpp:4536" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">在 PostLoad 的实际清理分支插入，不修改调用，用已加载对象路径定位内容。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">4532</span>	{</span><span class="cl"><span class="ln">4533</span>		// Force this material to recompile because its expressions have changed</span><span class="cl"><span class="ln">4534</span>		// We&#x27;re not providing a deterministic transformation guid because there could be many different ways expression</span><span class="cl"><span class="ln">4535</span>		// could change. Each conversion code removing such expression would need its own guid.</span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">4536</span>		ReleaseResourcesAndMutateDDCKey();</span><span class="cl"><span class="ln">4537</span>	}</span><span class="cl"><span class="ln">4538</span>#endif // WITH_EDITOR</span><span class="cl"><span class="ln">4539</span> </span><span class="cl"><span class="ln">4540</span>	if (!StateId.IsValid())</span><span class="cl"><span class="ln">4541</span>	{</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c72">复制</button></div><pre class="paste" id="c72">#if XD_BUG_FIX_GENERATE_DETERMINED_MATSM_DDC
+		UE_LOGF(LogMaterial, Warning, &quot;XD DET Cooking: Material [%ls] contained null expressions. Inspect and resave the source asset.&quot;, *GetPathName());
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Materials/Material.cpp:4531-4537</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Materials/Material.cpp:4531" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">保留 GIsEditor 条件及清理顺序。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">4527</span>#endif</span><span class="cl"><span class="ln">4528</span> </span><span class="cl"><span class="ln">4529</span>#if WITH_EDITOR</span><span class="cl"><span class="ln">4530</span>	// Clean up any removed material expression classes. If running in editor, also release resources and mutate DDC key.</span><span class="cl hl"><span class="ln">4531</span>	if (EditorOnly-&gt;ExpressionCollection.Expressions.Remove(nullptr) != 0 &amp;&amp; GIsEditor)</span><span class="cl hl"><span class="ln">4532</span>	{</span><span class="cl hl"><span class="ln">4533</span>		// Force this material to recompile because its expressions have changed</span><span class="cl hl"><span class="ln">4534</span>		// We&#x27;re not providing a deterministic transformation guid because there could be many different ways expression</span><span class="cl hl"><span class="ln">4535</span>		// could change. Each conversion code removing such expression would need its own guid.</span><span class="cl hl"><span class="ln">4536</span>		ReleaseResourcesAndMutateDDCKey();</span><span class="cl hl"><span class="ln">4537</span>	}</span><span class="cl"><span class="ln">4538</span>#endif // WITH_EDITOR</span><span class="cl"><span class="ln">4539</span> </span><span class="cl"><span class="ln">4540</span>	if (!StateId.IsValid())</span><span class="cl"><span class="ln">4541</span>	{</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>原生还为无效 StateId 等独立情形做修复；此条不能用来解释每个 shader/DDC miss。警告只影响首次迁移诊断，扫描前不要全项目预 resave。</li><li>升级到已带 LogDroppedMaterialExpressions 的基线时，用原生消息替换 CI 规则并移除 XD 告警；若另做 DDC 确定性回移，独立评估 transformation GUID 与缓存影响，不整包合入上游提交。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>用含遗失表达式的旧材质与正常对照验证仅旧资产、宏开时命中日志；宏 0/1 对照材质编译状态和呈现。不要要求两次独立加载这个未修复资产的 key 或包字节相等，原生清理本就调用 CreateGuid(StateId)。</li><li>定向修复、保存后再重新打开并跑相同平台两次 Cook；应不再触发此清理，比较这个资源的 DDC 命中与输出差异，另行解释其余 Cook 不确定性。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-fix">修订</span>　<span class="count">2026-12-01</span><div><b>发现的问题：</b><ul class="tight"><li>未修复资产的两次加载本就可产生不同 StateId，不该要求宏 0/1 的包字节可直接归因。</li></ul></div><div><b>已做修订：</b><ul class="tight"><li>补 CreateGuid(StateId) 锚点；旧资产对照只检查告警和编译/呈现，量化 key/包效果用保存后同条件 Cook。</li></ul></div></div>
+<div class="ev"><b>第 2 轮</b>　<span class="chip rv-fix">修订</span>　<span class="count">2026-12-02</span><div><b>发现的问题：</b><ul class="tight"><li>草稿未标注主线已有同类告警及 UE6 的独立 key 行为。</li></ul></div><div><b>已做修订：</b><ul class="tight"><li>补两个上游提交及后续删除条件；不改 5.8.4 的告警方案。</li></ul></div></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 1 个 #if 块（1 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Materials/Material.cpp:5026"><code>Source/Runtime/Engine/Private/Materials/Material.cpp</code></a></td><td>5026-5028</td><td><code>#if XD_BUG_FIX_GENERATE_DETERMINED_MATSM_DDC</code></td><td class="count">CL1160108, CL1847550</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

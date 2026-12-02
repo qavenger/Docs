@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_TL_SlateVectorArtData_AddNewCreateMethod · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_TL_SlateVectorArtData_AddNewCreateMethod</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">USlateVectorArtData 运行时直接生成矩形网格（冒字优化）</p>
+<p><span class="chip d-port">处置：原样移植</span> <span class="chip u-partial">UE5：部分覆盖</span> <span class="chip f-keep">保留同名宏 = 1</span> <span class="chip">工作量 S (&lt;0.5d)</span> <span class="chip">UI / Slate / UMG / 字体</span> <span class="chip">根因：项目需求的能力缺口</span> <span class="chip rv-ok">R2 修订定稿</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFrontEndConfiguration.cs:32</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFrontEndConfiguration.cs:32" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDFrontEndTools</code> = <b>1</b></div>
+<div>作者</div><div>Yuan Bing<div class="count">定义 CL1498582 由 xd_ue4_engine 账号（Ran Qingsen 工作区 tl_rqs_qa3）代提交，描述标注 [RQS][YuanBing]；UBT 宏所在分段与游戏侧 AtelierMeshWidget 插件（CL1500774，tl_yuanbing_qa）均属 Yuan Bing，故归属 Yuan Bing。</div></div>
+<div>定义提交</div><div class="mono">CL1498582 · 2023-04-11 · xd_ue4_engine / tl_rqs_qa3<br><span class="count">[Engine][RQS][YuanBing]伤害数字优化-引擎相关的代码提交 1. 为USlateVectorArtData添加基于Rectangle的直接数据填充方式</span></div>
+<div>引用规模</div><div>引擎 4 个 #if 块 / 8 行 / 2 个文件；游戏工程 1 行</div>
+</div>
+<h2>根因总结 <span class="chip">项目需求的能力缺口</span></h2>
+<div class="panel"><p><b>为什么存在：</b>TORCHLIGHT-90071「使用MeshWidget优化冒字」：伤害数字改由 SMeshWidget 硬件实例化绘制（游戏插件 AtelierMeshWidget / UNumberMeshSprite），每个数字是一个按贴图图集格子大小（BaseTexture2D 尺寸 / MatNumberOnX、MatNumberOnY）生成的四边形。UE4.26 的 USlateVectorArtData 只能在编辑器里通过 InitFromStaticMesh 从 UStaticMesh 资产转换数据，没有任何运行时填充顶点/索引/材质的接口；而且原版 EnsureValidData 无条件执行 InitFromStaticMesh(*MeshAsset)，运行时 NewObject 出来、没有 MeshAsset 的对象在编辑器构建里一进 SMeshWidget::AddMesh 就空指针崩溃。CL1498582（2023-04-11「伤害数字优化-引擎相关的代码提交：为USlateVectorArtData添加基于Rectangle的直接数据填充方式」）为此加了本宏，同日游戏侧以 CL1500774 上传 AtelierMeshWidget 插件。</p><p><b>改动机制：</b>① SlateVectorArtData.cpp:150-157 EnsureValidData：宏开时仅在 MeshAsset != nullptr 时才 InitFromStaticMesh，#else 原版无判空直接解引用。② cpp:198-246 新增 CreateRectangleData(HalfSizeX, HalfSizeY, InMaterial)：填 4 个以原点为中心的 FSlateMeshVertex（白色，UV0/UV1 为角点 UV，UV2-5 填 (1,1)）、6 个索引 {0,1,2,0,2,3}，Material = UMaterialInstanceDynamic::Create(InMaterial, this)，设置 ExtentMin/ExtentMax 并缓存 CachedRectangleHalfSize；ChangeRectangleSize 在尺寸变化且恰有 4 个顶点时只改顶点位置（不更新 Extent）。③ SlateVectorArtData.h:110-116 声明两个接口，h:154-156 增加非 UPROPERTY 成员 CachedRectangleHalfSize。游戏侧 AtelierMeshWidget::InitMesh（运行时，无宏保护）与 UNumberMeshSprite::CreateArtData（WITH_EDITORONLY_DATA，宏保护）调用 CreateRectangleData 后把对象交给 SMeshWidget::AddMesh + EnableInstancing。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp:150-157</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp:150" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">EnsureValidData 判空；#else（156 行）为 4.26 原版无条件 InitFromStaticMesh(*MeshAsset)</div>
+<pre class="code"><span class="cl"><span class="ln">147</span>{</span><span class="cl"><span class="ln">148</span>#if WITH_EDITORONLY_DATA</span><span class="cl"><span class="ln">149</span> </span><span class="cl hl"><span class="ln">150</span>#if XD_TL_SlateVectorArtData_AddNewCreateMethod</span><span class="cl hl"><span class="ln">151</span>    if (MeshAsset != nullptr)</span><span class="cl hl"><span class="ln">152</span>    {</span><span class="cl hl"><span class="ln">153</span>        InitFromStaticMesh(*MeshAsset);</span><span class="cl hl"><span class="ln">154</span>    }</span><span class="cl hl"><span class="ln">155</span>#else</span><span class="cl hl"><span class="ln">156</span>    InitFromStaticMesh(*MeshAsset);</span><span class="cl hl"><span class="ln">157</span>#endif//XD_TL_SlateVectorArtData_AddNewCreateMethod    </span><span class="cl"><span class="ln">158</span> </span><span class="cl"><span class="ln">159</span>#endif</span><span class="cl"><span class="ln">160</span>}</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp:199-245</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp:199" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">新增的运行时矩形数据填充与改尺寸接口</div>
+<pre class="code"><span class="cl"><span class="ln">196</span>}</span><span class="cl"><span class="ln">197</span> </span><span class="cl"><span class="ln">198</span>#if XD_TL_SlateVectorArtData_AddNewCreateMethod</span><span class="cl hl"><span class="ln">199</span>void USlateVectorArtData::CreateRectangleData(float HalfSizeX, float HalfSizeY, UMaterialInterface* InMaterial)</span><span class="cl hl"><span class="ln">200</span>{</span><span class="cl hl"><span class="ln">201</span>    // fill vertex data    </span><span class="cl hl"><span class="ln">202</span>    static const FColor Color = FColor::White;</span><span class="cl hl"><span class="ln">203</span>    static const FVector2D UV00(0, 0);</span><span class="cl hl"><span class="ln">204</span>    static const FVector2D UV10(1, 0);</span><span class="cl hl"><span class="ln">205</span>    static const FVector2D UV01(0, 1);</span><span class="cl hl"><span class="ln">206</span>    static const FVector2D UV11(1, 1);</span><span class="cl hl"><span class="ln">207</span> </span><span class="cl hl"><span class="ln">208</span>    VertexData.Empty(4);</span><span class="cl hl"><span class="ln">209</span>    VertexData.Add(FSlateMeshVertex(FVector2D(-HalfSizeX,  HalfSizeY),	Color, UV01, UV01, UV11, UV11, UV11, UV11));</span><span class="cl hl"><span class="ln">210</span>    VertexData.Add(FSlateMeshVertex(FVector2D( HalfSizeX,  HalfSizeY),	Color, UV11, UV11, UV11, UV11, UV11, UV11));</span><span class="cl hl"><span class="ln">211</span>    VertexData.Add(FSlateMeshVertex(FVector2D( HalfSizeX, -HalfSizeY),	Color, UV10, UV10, UV11, UV11, UV11, UV11));</span><span class="cl hl"><span class="ln">212</span>    VertexData.Add(FSlateMeshVertex(FVector2D(-HalfSizeX, -HalfSizeY),	Color, UV00, UV00, UV11, UV11, UV11, UV11));</span><span class="cl hl"><span class="ln">213</span> </span><span class="cl hl"><span class="ln">214</span>    // fill index datas</span><span class="cl hl"><span class="ln">215</span>    IndexData.Empty(6);</span><span class="cl hl"><span class="ln">216</span>    IndexData.Add(0);</span><span class="cl hl"><span class="ln">217</span>    IndexData.Add(1);</span><span class="cl omit"><span class="ln">⋯</span>（省略 21 行，可在 VS Code 中打开查看完整内容）</span><span class="cl hl"><span class="ln">239</span>        VertexData[1].Position = FVector2D( InHalfSize.X,  InHalfSize.Y);</span><span class="cl hl"><span class="ln">240</span>        VertexData[2].Position = FVector2D( InHalfSize.X, -InHalfSize.Y);</span><span class="cl hl"><span class="ln">241</span>        VertexData[3].Position = FVector2D(-InHalfSize.X, -InHalfSize.Y);</span><span class="cl hl"><span class="ln">242</span> </span><span class="cl hl"><span class="ln">243</span>        CachedRectangleHalfSize = InHalfSize;</span><span class="cl hl"><span class="ln">244</span>    }</span><span class="cl hl"><span class="ln">245</span>}</span><span class="cl"><span class="ln">246</span>#endif // XD_TL_SlateVectorArtData_AddNewCreateMethod</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/UMG/Private/Slate/SMeshWidget.cpp:86</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/UMG/Private/Slate/SMeshWidget.cpp:86" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">AddMesh 每次都会先调 EnsureValidData，这是运行时对象在编辑器构建中崩溃/被覆盖的入口</div>
+<pre class="code"><span class="cl"><span class="ln">83</span>static const FVector2D DontCare(FVector2D(64, 64));</span><span class="cl"><span class="ln">84</span>uint32 SMeshWidget::AddMesh(USlateVectorArtData&amp; InMeshData)</span><span class="cl"><span class="ln">85</span>{	</span><span class="cl hl"><span class="ln">86</span>	InMeshData.EnsureValidData();</span><span class="cl"><span class="ln">87</span> </span><span class="cl"><span class="ln">88</span>	FRenderData&amp; NewRenderData = RenderData[RenderData.Add(FRenderData())];</span><span class="cl"><span class="ln">89</span>	UMaterialInterface* MaterialFromMesh = InMeshData.GetMaterial();</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/UMG/Public/Slate/SlateVectorArtData.h:110-116</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/UMG/Public/Slate/SlateVectorArtData.h:110" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">接口声明（UE4 中类整体 UMG_API 导出）</div>
+<pre class="code"><span class="cl"><span class="ln">107</span> </span><span class="cl"><span class="ln">108</span>	FVector2D GetExtentMax() const;</span><span class="cl"><span class="ln">109</span> </span><span class="cl hl"><span class="ln">110</span>#if XD_TL_SlateVectorArtData_AddNewCreateMethod</span><span class="cl hl"><span class="ln">111</span>    /** Dynamically set mesh rectangle data at runtime,  MeshAsset is not set. */</span><span class="cl hl"><span class="ln">112</span>    void CreateRectangleData(float RectangleSizeX, float RectangleSizeY, UMaterialInterface* InMaterial);</span><span class="cl hl"><span class="ln">113</span> </span><span class="cl hl"><span class="ln">114</span>    /** Dynamically change mesh rectangle size at runtime. */</span><span class="cl hl"><span class="ln">115</span>    void ChangeRectangleSize(const FVector2D&amp; InRectangleSize);</span><span class="cl hl"><span class="ln">116</span>#endif // XD_TL_SlateVectorArtData_AddNewCreateMethod</span><span class="cl"><span class="ln">117</span> </span><span class="cl"><span class="ln">118</span>private:</span><span class="cl"><span class="ln">119</span>	// ~ UObject Interface</span></pre>
+</div>
+<div class="ev">
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Plugins/AtelierMeshWidget/Source/AtelierMeshWidget/Private/MeshWidget/AtelierMeshWidget.cpp:72</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Plugins/AtelierMeshWidget/Source/AtelierMeshWidget/Private/MeshWidget/AtelierMeshWidget.cpp:72" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">游戏插件运行时无宏保护直接调用（dossier 未列出插件目录命中），宏关掉即编译失败</div>
+<pre class="code"><span class="cl"><span class="ln">69</span>	// create vector data by texture</span><span class="cl"><span class="ln">70</span>	USlateVectorArtData* SlateVectorArtData = NewObject&lt;USlateVectorArtData&gt;(this, TEXT(&quot;Widget&quot;), RF_Public | RF_Standalone);</span><span class="cl"><span class="ln">71</span>	MaterialSize = { (float)BaseTexture2D-&gt;GetSizeX() / MatNumberOnX, (float)BaseTexture2D-&gt;GetSizeY() / MatNumberOnY };</span><span class="cl hl"><span class="ln">72</span>	SlateVectorArtData-&gt;CreateRectangleData(MaterialSize.X * 0.5f, MaterialSize.Y * 0.5f, BaseMaterial);</span><span class="cl"><span class="ln">73</span>	if (UMaterialInstanceDynamic* Ins = Cast&lt;UMaterialInstanceDynamic&gt;(SlateVectorArtData-&gt;GetMaterial()))</span><span class="cl"><span class="ln">74</span>	{</span><span class="cl"><span class="ln">75</span>		Ins-&gt;SetTextureParameterValue(&quot;SpriteTexture&quot;, BaseTexture2D);</span></pre>
+</div>
+<div class="ev">
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/View/MeshWidget/NumberMeshSprite.cpp:450</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/View/MeshWidget/NumberMeshSprite.cpp:450" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">编辑器预览路径（WITH_EDITORONLY_DATA 内）用宏保护调用 CreateRectangleData</div>
+<pre class="code"><span class="cl"><span class="ln">447</span>	{</span><span class="cl"><span class="ln">448</span>		USlateVectorArtData* SlateVectorArtData = NewObject&lt;USlateVectorArtData&gt;(this, TEXT(&quot;Widget&quot;), RF_Public | RF_Standalone);</span><span class="cl"><span class="ln">449</span>		MaterialSize = { (float)BaseTexture2D-&gt;GetSizeX() / MatNumberOnX, (float)BaseTexture2D-&gt;GetSizeY() / MatNumberOnY };</span><span class="cl hl"><span class="ln">450</span>#if XD_TL_SlateVectorArtData_AddNewCreateMethod</span><span class="cl"><span class="ln">451</span>		SlateVectorArtData-&gt;CreateRectangleData(MaterialSize.X * 0.5f, MaterialSize.Y * 0.5f, BaseMaterial);</span><span class="cl"><span class="ln">452</span>#endif</span><span class="cl"><span class="ln">453</span>		if (UMaterialInstanceDynamic* Ins = Cast&lt;UMaterialInstanceDynamic&gt;(SlateVectorArtData-&gt;GetMaterial()))</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1498582</span>
+<div class="note">[Engine][RQS][YuanBing] 伤害数字优化-引擎相关的代码提交：为 USlateVectorArtData 添加基于 Rectangle 的直接数据填充方式（2023-04-11）</div>
+<div class="mono count">CL1498582 · xd_ue4_engine · 2023-04-11 · tl_rqs_qa3<br>[Engine][RQS][YuanBing]伤害数字优化-引擎相关的代码提交 1. 为USlateVectorArtData添加基于Rectangle的直接数据填充方式</div>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1500774</span>
+<div class="note">TORCHLIGHT-90071 使用MeshWidget优化冒字 plugins上传（tl_yuanbing_qa，AtelierMeshWidget 插件首版，2023-04-11）</div>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-partial">部分覆盖</span></h2>
+<div class="panel"><p>UE5.8.4 仍没有运行时填充 USlateVectorArtData 的接口（SlateVectorArtData.h 只有 Get*/EnsureValidData/ConvertToMaterialInstanceDynamic）。空指针问题上游已修：UE-146328（7ec3c0b78424，5.0）先注释掉 InitFromStaticMesh，CL 20554910（1c29a3d379d3，5.1 起）改为判空，但同时新增 else 分支：MeshAsset 为空时把 VertexData/IndexData/Material/Extent 全部清空（SlateVectorArtData.cpp:157-165）。SMeshWidget::AddMesh 仍先调 EnsureValidData（SMeshWidget.cpp:87），所以在编辑器/PIE（WITH_EDITORONLY_DATA）下运行时生成的矩形数据会在 AddMesh 时被清空，Cook 后的游戏包不受影响。此外 UE5 的 FSlateMeshVertex 改为 FVector2f（LWC），类改为 UCLASS(MinimalAPI) 需逐个方法 UMG_API 导出。ue6-main 之后对该文件只有 UE_LOG→UE_LOGF 迁移，无功能变化。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp:153</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp:153" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">上游已判空（对应宏块 [1]）</div>
+<pre class="code"><span class="cl"><span class="ln">150</span>void USlateVectorArtData::EnsureValidData()</span><span class="cl"><span class="ln">151</span>{</span><span class="cl"><span class="ln">152</span>#if WITH_EDITORONLY_DATA</span><span class="cl hl"><span class="ln">153</span>	if (MeshAsset)</span><span class="cl"><span class="ln">154</span>	{</span><span class="cl"><span class="ln">155</span>		InitFromStaticMesh(*MeshAsset);</span><span class="cl"><span class="ln">156</span>	}</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp:159</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp:159" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">else 分支 157-165 清空全部数据：会抹掉 CreateRectangleData 生成的矩形</div>
+<pre class="code"><span class="cl"><span class="ln">156</span>	}</span><span class="cl"><span class="ln">157</span>	else</span><span class="cl"><span class="ln">158</span>	{</span><span class="cl hl"><span class="ln">159</span>		SourceMaterial = nullptr;</span><span class="cl"><span class="ln">160</span>		VertexData.Reset();</span><span class="cl"><span class="ln">161</span>		IndexData.Reset();</span><span class="cl"><span class="ln">162</span>		Material = nullptr;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/UMG/Private/Slate/SMeshWidget.cpp:87</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/UMG/Private/Slate/SMeshWidget.cpp:87" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">AddMesh 仍无条件调用 EnsureValidData</div>
+<pre class="code"><span class="cl"><span class="ln">84</span>static const FVector2D DontCare(FVector2D(64, 64));</span><span class="cl"><span class="ln">85</span>uint32 SMeshWidget::AddMesh(USlateVectorArtData&amp; InMeshData)</span><span class="cl"><span class="ln">86</span>{	</span><span class="cl hl"><span class="ln">87</span>	InMeshData.EnsureValidData();</span><span class="cl"><span class="ln">88</span> </span><span class="cl"><span class="ln">89</span>	FRenderData&amp; NewRenderData = RenderData[RenderData.Add(FRenderData())];</span><span class="cl"><span class="ln">90</span>	UMaterialInterface* MaterialFromMesh = InMeshData.GetMaterial();</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/UMG/Public/Slate/SlateVectorArtData.h:83</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/UMG/Public/Slate/SlateVectorArtData.h:83" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">类不再整体导出，新方法必须单独加 UMG_API</div>
+<pre class="code"><span class="cl"><span class="ln">80</span>/**</span><span class="cl"><span class="ln">81</span> * Turn static mesh data into Slate&#x27;s simple vector art format.</span><span class="cl"><span class="ln">82</span> */</span><span class="cl hl"><span class="ln">83</span>UCLASS(MinimalAPI)</span><span class="cl"><span class="ln">84</span>class USlateVectorArtData : public UObject</span><span class="cl"><span class="ln">85</span>{</span><span class="cl"><span class="ln">86</span>	GENERATED_UCLASS_BODY()</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/UMG/Public/Slate/SlateVectorArtData.h:35</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/UMG/Public/Slate/SlateVectorArtData.h:35" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">FSlateMeshVertex 构造参数与成员均为 FVector2f</div>
+<pre class="code"><span class="cl"><span class="ln">32</span>	}</span><span class="cl"><span class="ln">33</span> </span><span class="cl"><span class="ln">34</span>	FSlateMeshVertex(</span><span class="cl hl"><span class="ln">35</span>		  FVector2f InPos</span><span class="cl"><span class="ln">36</span>		, FColor InColor</span><span class="cl"><span class="ln">37</span>		, FVector2f InUV0</span><span class="cl"><span class="ln">38</span>		, FVector2f InUV1</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Public/Math/Vector2D.h:724</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Public/Math/Vector2D.h:724" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">FVector2D→FVector2f 只有 explicit 转换，UE4 代码原样粘贴无法编译</div>
+<pre class="code"><span class="cl"><span class="ln">721</span>	</span><span class="cl"><span class="ln">722</span>	// Conversion from other type.</span><span class="cl"><span class="ln">723</span>	template&lt;typename FArg UE_REQUIRES(!std::is_same_v&lt;T, FArg&gt;)&gt;</span><span class="cl hl"><span class="ln">724</span>	explicit TVector2(const TVector2&lt;FArg&gt;&amp; From)</span><span class="cl"><span class="ln">725</span>		: TVector2&lt;T&gt;((T)From.X, (T)From.Y)</span><span class="cl"><span class="ln">726</span>	{</span><span class="cl"><span class="ln">727</span>	}</span></pre>
+</div>
+<div class="ev">
+<span class="loc git">UE5 git <a href="https://github.com/EpicGames/UnrealEngine/commit/7ec3c0b78424" target="_blank" rel="noopener">7ec3c0b78424</a></span>
+<div class="note">Prevent crash with uninitialized asset #jira UE-146328（CL 19465577，Release-5.0），注释掉无判空的 InitFromStaticMesh</div>
+</div>
+<div class="ev">
+<span class="loc git">UE5 git <a href="https://github.com/EpicGames/UnrealEngine/commit/1c29a3d379d3" target="_blank" rel="noopener">1c29a3d379d3</a></span>
+<div class="note">Initilaize the VectorArt built from a Mesh correctly（CL 20554910，ue5-main 2022-06，5.3+ 各分支均包含）：判空 + else 清空数据</div>
+</div>
+<h2>迁移处置 <span class="chip d-port">原样移植</span></h2>
+<div class="panel"><p>游戏插件 AtelierMeshWidget 运行时无条件依赖 CreateRectangleData，UE5 没有等价接口，需移植；判空部分上游已有，但必须给上游新增的 else 清空分支加豁免，否则编辑器/PIE 下冒字不显示。代码量小，按 UE5 的 FVector2f/MinimalAPI 做小幅适配即可。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>只移植 CreateRectangleData/ChangeRectangleSize，不动 UE5 EnsureValidData 的 else 分支：SMeshWidget::AddMesh 会立刻把 VertexData/IndexData/Material 清空，编辑器和 PIE 中伤害数字完全不显示（Material 为空连 Brush 都不建），而 Cook 包（无 WITH_EDITORONLY_DATA）正常，容易被误判为材质或贴图问题。</li><li>直接删掉上游 else 分支、恢复 UE4 只判空的写法：会撤销 CL 20554910 的修复——编辑器里把 MeshAsset 清空后资产仍保留旧网格数据并被 PreSave 存盘，属于对上游行为的无关回退。</li><li>把 UE4 代码原样粘贴，编译报 FVector2D→FVector2f 转换错误后，把 FSlateMeshVertex 的成员改回 FVector2D：这是 USTRUCT UPROPERTY 类型变更，会破坏所有已存 USlateVectorArtData 资产的序列化和 SMeshWidget 中 FVector2f 的转换代码；正确做法是在新函数内用 FVector2f。</li><li>新方法声明不加 UMG_API：UE5 中 USlateVectorArtData 是 UCLASS(MinimalAPI)，单体打包（monolithic）能链接通过，但编辑器模块化构建下 AtelierMeshWidget/UE_game 模块报 LNK2019 未解析外部符号。</li><li>因为 dossier 只列出 UE_game/Source 一处命中就把宏设为 0 或删除：AtelierMeshWidget 插件的调用没有宏保护，会直接编译失败；NumberMeshSprite 则会静默跳过 CreateRectangleData 导致编辑器预览为空。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>保留同名宏（值 1）。在 UE5 SlateVectorArtData.h 增加带 UMG_API 的 CreateRectangleData/ChangeRectangleSize 声明与两个非 UPROPERTY 成员（缓存半尺寸 + 运行时矩形标记）；在 SlateVectorArtData.cpp 的 EnsureValidData else 分支前加豁免（运行时矩形数据不清空）；把两个函数移植到 cpp，顶点改用 FVector2f。游戏工程两处调用保持不变。</p><p class="count">宏去留：保留同名宏（UE5 UBT 宏表中声明 <code>XD_TL_SlateVectorArtData_AddNewCreateMethod = 1</code>，见 <a href="../ubt.html">UBT 方案</a>）　·　工作量：S (&lt;0.5d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/UMG/Public/Slate/SlateVectorArtData.h:108</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/UMG/Public/Slate/SlateVectorArtData.h:108" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">UE5 类为 UCLASS(MinimalAPI)，必须逐个方法加 UMG_API，游戏插件跨模块调用才能链接。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">103</span> </span><span class="cl"><span class="ln">104</span>	UMG_API FVector2D GetDesiredSize() const;</span><span class="cl"><span class="ln">105</span> </span><span class="cl"><span class="ln">106</span>	UMG_API FVector2D GetExtentMin() const;</span><span class="cl"><span class="ln">107</span> </span><span class="cl hl"><span class="ln">108</span>	UMG_API FVector2D GetExtentMax() const;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">109</span> </span><span class="cl"><span class="ln">110</span>private:</span><span class="cl"><span class="ln">111</span>	// ~ UObject Interface</span><span class="cl"><span class="ln">112</span>	virtual void PreSave(FObjectPreSaveContext ObjectSaveContext) override;</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c193">复制</button></div><pre class="paste" id="c193">
+#if XD_TL_SlateVectorArtData_AddNewCreateMethod
+	/** Dynamically set mesh rectangle data at runtime,  MeshAsset is not set. */
+	UMG_API void CreateRectangleData(float RectangleSizeX, float RectangleSizeY, UMaterialInterface* InMaterial);
+
+	/** Dynamically change mesh rectangle size at runtime. */
+	UMG_API void ChangeRectangleSize(const FVector2D&amp; InRectangleSize);
+#endif // XD_TL_SlateVectorArtData_AddNewCreateMethod</pre>
+<details open><summary>需移植的 UE4 源代码：Engine/Source/Runtime/UMG/Public/Slate/SlateVectorArtData.h:110-116（7 行）</summary><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/UMG/Public/Slate/SlateVectorArtData.h:110-116</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/UMG/Public/Slate/SlateVectorArtData.h:110" title="在 VS Code 中打开">VS Code ↗</a></span><pre class="code"><span class="cl"><span class="ln">110</span>#if XD_TL_SlateVectorArtData_AddNewCreateMethod</span><span class="cl"><span class="ln">111</span>    /** Dynamically set mesh rectangle data at runtime,  MeshAsset is not set. */</span><span class="cl"><span class="ln">112</span>    void CreateRectangleData(float RectangleSizeX, float RectangleSizeY, UMaterialInterface* InMaterial);</span><span class="cl"><span class="ln">113</span> </span><span class="cl"><span class="ln">114</span>    /** Dynamically change mesh rectangle size at runtime. */</span><span class="cl"><span class="ln">115</span>    void ChangeRectangleSize(const FVector2D&amp; InRectangleSize);</span><span class="cl"><span class="ln">116</span>#endif // XD_TL_SlateVectorArtData_AddNewCreateMethod</span></pre></details>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/UMG/Public/Slate/SlateVectorArtData.h:144</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/UMG/Public/Slate/SlateVectorArtData.h:144" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">两个成员都不是 UPROPERTY，不进序列化，不改资产格式；bXDRuntimeRectangleData 供 EnsureValidData 豁免使用。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">139</span> </span><span class="cl"><span class="ln">140</span>	UPROPERTY()</span><span class="cl"><span class="ln">141</span>	FVector2D ExtentMin;</span><span class="cl"><span class="ln">142</span> </span><span class="cl"><span class="ln">143</span>	UPROPERTY()</span><span class="cl hl"><span class="ln">144</span>	FVector2D ExtentMax;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">145</span>};</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c194">复制</button></div><pre class="paste" id="c194">
+#if XD_TL_SlateVectorArtData_AddNewCreateMethod
+	FVector2D CachedRectangleHalfSize = FVector2D::ZeroVector;
+
+	/** XD: true when VertexData/IndexData/Material were filled by CreateRectangleData() instead of MeshAsset. */
+	bool bXDRuntimeRectangleData = false;
+#endif // XD_TL_SlateVectorArtData_AddNewCreateMethod</pre>
+<details open><summary>需移植的 UE4 源代码：Engine/Source/Runtime/UMG/Public/Slate/SlateVectorArtData.h:154-156（3 行）</summary><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/UMG/Public/Slate/SlateVectorArtData.h:154-156</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/UMG/Public/Slate/SlateVectorArtData.h:154" title="在 VS Code 中打开">VS Code ↗</a></span><pre class="code"><span class="cl"><span class="ln">154</span>#if XD_TL_SlateVectorArtData_AddNewCreateMethod</span><span class="cl"><span class="ln">155</span>    FVector2D CachedRectangleHalfSize = FVector2D::ZeroVector;</span><span class="cl"><span class="ln">156</span>#endif // XD_TL_SlateVectorArtData_AddNewCreateMethod</span></pre></details>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp:159</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp:159" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">插在 else { 之后、清空语句之前（157-165 为上游 else 分支）。UE4 宏块 [1] 的判空上游已有（153 行），这里只补豁免；从 MeshAsset 生成的资产仍走上游清空逻辑。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">155</span>		InitFromStaticMesh(*MeshAsset);</span><span class="cl"><span class="ln">156</span>	}</span><span class="cl"><span class="ln">157</span>	else</span><span class="cl"><span class="ln">158</span>	{</span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">159</span>		SourceMaterial = nullptr;</span><span class="cl"><span class="ln">160</span>		VertexData.Reset();</span><span class="cl"><span class="ln">161</span>		IndexData.Reset();</span><span class="cl"><span class="ln">162</span>		Material = nullptr;</span><span class="cl"><span class="ln">163</span>		ExtentMin = FVector2D(FLT_MAX, FLT_MAX);</span><span class="cl"><span class="ln">164</span>		ExtentMax = FVector2D(-FLT_MAX, -FLT_MAX);</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c195">复制</button></div><pre class="paste" id="c195">#if XD_TL_SlateVectorArtData_AddNewCreateMethod
+		// XD: data created at runtime by CreateRectangleData() has no MeshAsset; SMeshWidget::AddMesh() calls
+		// EnsureValidData() and must not wipe it (UE4 block only null-checked MeshAsset, UE5 also resets here).
+		if (bXDRuntimeRectangleData)
+		{
+			return;
+		}
+#endif // XD_TL_SlateVectorArtData_AddNewCreateMethod</pre>
+<details open><summary>需移植的 UE4 源代码：Engine/Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp:150-157（8 行）</summary><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp:150-157</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp:150" title="在 VS Code 中打开">VS Code ↗</a></span><pre class="code"><span class="cl"><span class="ln">150</span>#if XD_TL_SlateVectorArtData_AddNewCreateMethod</span><span class="cl"><span class="ln">151</span>    if (MeshAsset != nullptr)</span><span class="cl"><span class="ln">152</span>    {</span><span class="cl"><span class="ln">153</span>        InitFromStaticMesh(*MeshAsset);</span><span class="cl"><span class="ln">154</span>    }</span><span class="cl"><span class="ln">155</span>#else</span><span class="cl"><span class="ln">156</span>    InitFromStaticMesh(*MeshAsset);</span><span class="cl"><span class="ln">157</span>#endif//XD_TL_SlateVectorArtData_AddNewCreateMethod    </span></pre></details>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 4</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp:200</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp:200" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">放在 GetExtentMax 之前（文件末行只有 &#x27;}&#x27;，无法作锚点）。与 UE4 的差异仅为 FVector2D→FVector2f 与设置 bXDRuntimeRectangleData；Material 现为 TObjectPtr，赋值写法不变。cpp 已 include Materials/MaterialInstanceDynamic.h。 ChangeRectangleSize 只改运行时矩形，更新 extent；应在 SMeshWidget::AddMesh(:85–97) 复制前调用。若 Slate 端已有副本，销毁并重建/更新网格，不只改原 USlateVectorArtData。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">196</span>{</span><span class="cl"><span class="ln">197</span>	return ExtentMin;</span><span class="cl"><span class="ln">198</span>}</span><span class="cl"><span class="ln">199</span> </span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">200</span>FVector2D USlateVectorArtData::GetExtentMax() const</span><span class="cl"><span class="ln">201</span>{</span><span class="cl"><span class="ln">202</span>	return ExtentMax;</span><span class="cl"><span class="ln">203</span>}</span><span class="cl"><span class="ln">204</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c196">复制</button></div><pre class="paste" id="c196">#if XD_TL_SlateVectorArtData_AddNewCreateMethod
+void USlateVectorArtData::CreateRectangleData(float HalfSizeX, float HalfSizeY, UMaterialInterface* InMaterial)
+{
+	// fill vertex data (UE5: FSlateMeshVertex uses FVector2f)
+	static const FColor Color = FColor::White;
+	static const FVector2f UV00(0.f, 0.f);
+	static const FVector2f UV10(1.f, 0.f);
+	static const FVector2f UV01(0.f, 1.f);
+	static const FVector2f UV11(1.f, 1.f);
+
+	VertexData.Empty(4);
+	VertexData.Add(FSlateMeshVertex(FVector2f(-HalfSizeX,  HalfSizeY), Color, UV01, UV01, UV11, UV11, UV11, UV11));
+	VertexData.Add(FSlateMeshVertex(FVector2f( HalfSizeX,  HalfSizeY), Color, UV11, UV11, UV11, UV11, UV11, UV11));
+	VertexData.Add(FSlateMeshVertex(FVector2f( HalfSizeX, -HalfSizeY), Color, UV10, UV10, UV11, UV11, UV11, UV11));
+	VertexData.Add(FSlateMeshVertex(FVector2f(-HalfSizeX, -HalfSizeY), Color, UV00, UV00, UV11, UV11, UV11, UV11));
+
+	// fill index datas
+	IndexData.Empty(6);
+	IndexData.Add(0);
+	IndexData.Add(1);
+	IndexData.Add(2);
+	IndexData.Add(0);
+	IndexData.Add(2);
+	IndexData.Add(3);
+
+	// create dynamic material instance
+	Material = UMaterialInstanceDynamic::Create(InMaterial, this);
+
+	// cache datas
+	ExtentMin = FVector2D(-HalfSizeX, -HalfSizeY);
+	ExtentMax = FVector2D(HalfSizeX, HalfSizeY);
+
+	CachedRectangleHalfSize = FVector2D(HalfSizeX, HalfSizeY);
+	bXDRuntimeRectangleData = true;
+}
+
+void USlateVectorArtData::ChangeRectangleSize(const FVector2D&amp; InHalfSize)
+{
+	// pair with CreateRectangleData function
+	if (bXDRuntimeRectangleData &amp;&amp; !CachedRectangleHalfSize.Equals(InHalfSize) &amp;&amp; VertexData.Num() == 4)
+	{
+		const FVector2f HalfSize(InHalfSize); // explicit LWC narrowing
+		VertexData[0].Position = FVector2f(-HalfSize.X,  HalfSize.Y);
+		VertexData[1].Position = FVector2f( HalfSize.X,  HalfSize.Y);
+		VertexData[2].Position = FVector2f( HalfSize.X, -HalfSize.Y);
+		VertexData[3].Position = FVector2f(-HalfSize.X, -HalfSize.Y);
+
+		ExtentMin = -InHalfSize;
+		ExtentMax = InHalfSize;
+		CachedRectangleHalfSize = InHalfSize;
+	}
+}
+#endif // XD_TL_SlateVectorArtData_AddNewCreateMethod
+</pre>
+<details><summary>需移植的 UE4 源代码：Engine/Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp:198-246（49 行）</summary><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp:198-246</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp:198" title="在 VS Code 中打开">VS Code ↗</a></span><pre class="code"><span class="cl"><span class="ln">198</span>#if XD_TL_SlateVectorArtData_AddNewCreateMethod</span><span class="cl"><span class="ln">199</span>void USlateVectorArtData::CreateRectangleData(float HalfSizeX, float HalfSizeY, UMaterialInterface* InMaterial)</span><span class="cl"><span class="ln">200</span>{</span><span class="cl"><span class="ln">201</span>    // fill vertex data    </span><span class="cl"><span class="ln">202</span>    static const FColor Color = FColor::White;</span><span class="cl"><span class="ln">203</span>    static const FVector2D UV00(0, 0);</span><span class="cl"><span class="ln">204</span>    static const FVector2D UV10(1, 0);</span><span class="cl"><span class="ln">205</span>    static const FVector2D UV01(0, 1);</span><span class="cl"><span class="ln">206</span>    static const FVector2D UV11(1, 1);</span><span class="cl"><span class="ln">207</span> </span><span class="cl"><span class="ln">208</span>    VertexData.Empty(4);</span><span class="cl"><span class="ln">209</span>    VertexData.Add(FSlateMeshVertex(FVector2D(-HalfSizeX,  HalfSizeY),	Color, UV01, UV01, UV11, UV11, UV11, UV11));</span><span class="cl"><span class="ln">210</span>    VertexData.Add(FSlateMeshVertex(FVector2D( HalfSizeX,  HalfSizeY),	Color, UV11, UV11, UV11, UV11, UV11, UV11));</span><span class="cl"><span class="ln">211</span>    VertexData.Add(FSlateMeshVertex(FVector2D( HalfSizeX, -HalfSizeY),	Color, UV10, UV10, UV11, UV11, UV11, UV11));</span><span class="cl"><span class="ln">212</span>    VertexData.Add(FSlateMeshVertex(FVector2D(-HalfSizeX, -HalfSizeY),	Color, UV00, UV00, UV11, UV11, UV11, UV11));</span><span class="cl"><span class="ln">213</span> </span><span class="cl"><span class="ln">214</span>    // fill index datas</span><span class="cl"><span class="ln">215</span>    IndexData.Empty(6);</span><span class="cl"><span class="ln">216</span>    IndexData.Add(0);</span><span class="cl"><span class="ln">217</span>    IndexData.Add(1);</span><span class="cl"><span class="ln">218</span>    IndexData.Add(2);</span><span class="cl"><span class="ln">219</span>    IndexData.Add(0);</span><span class="cl omit"><span class="ln">⋯</span>（省略 19 行，可在 VS Code 中打开查看完整内容）</span><span class="cl"><span class="ln">239</span>        VertexData[1].Position = FVector2D( InHalfSize.X,  InHalfSize.Y);</span><span class="cl"><span class="ln">240</span>        VertexData[2].Position = FVector2D( InHalfSize.X, -InHalfSize.Y);</span><span class="cl"><span class="ln">241</span>        VertexData[3].Position = FVector2D(-InHalfSize.X, -InHalfSize.Y);</span><span class="cl"><span class="ln">242</span> </span><span class="cl"><span class="ln">243</span>        CachedRectangleHalfSize = InHalfSize;</span><span class="cl"><span class="ln">244</span>    }</span><span class="cl"><span class="ln">245</span>}</span><span class="cl"><span class="ln">246</span>#endif // XD_TL_SlateVectorArtData_AddNewCreateMethod</span></pre></details>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 5</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Plugins/AtelierMeshWidget/Source/AtelierMeshWidget/Private/MeshWidget/AtelierMeshWidget.cpp:72</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Plugins/AtelierMeshWidget/Source/AtelierMeshWidget/Private/MeshWidget/AtelierMeshWidget.cpp:72" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">游戏插件运行时调用，签名不变，无需修改；宏保持 1 即可编译。MaterialSize 在 UE5 为 double 的 FVector2D，传 float 形参属隐式收窄，若模块开启 UnsafeTypeCastWarningLevel 需加 static_cast&lt;float&gt;。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">68</span>	</span><span class="cl"><span class="ln">69</span>	// create vector data by texture</span><span class="cl"><span class="ln">70</span>	USlateVectorArtData* SlateVectorArtData = NewObject&lt;USlateVectorArtData&gt;(this, TEXT(&quot;Widget&quot;), RF_Public | RF_Standalone);</span><span class="cl"><span class="ln">71</span>	MaterialSize = { (float)BaseTexture2D-&gt;GetSizeX() / MatNumberOnX, (float)BaseTexture2D-&gt;GetSizeY() / MatNumberOnY };</span><span class="cl hl"><span class="ln">72</span>	SlateVectorArtData-&gt;CreateRectangleData(MaterialSize.X * 0.5f, MaterialSize.Y * 0.5f, BaseMaterial);</span><span class="cl"><span class="ln">73</span>	if (UMaterialInstanceDynamic* Ins = Cast&lt;UMaterialInstanceDynamic&gt;(SlateVectorArtData-&gt;GetMaterial()))</span><span class="cl"><span class="ln">74</span>	{</span><span class="cl"><span class="ln">75</span>		Ins-&gt;SetTextureParameterValue(&quot;SpriteTexture&quot;, BaseTexture2D);</span><span class="cl"><span class="ln">76</span>	}</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 6</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/View/MeshWidget/NumberMeshSprite.cpp:450</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/View/MeshWidget/NumberMeshSprite.cpp:450" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">编辑器预览路径的宏引用保留（宏仍声明为 1），无需修改。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">446</span>	if (BaseTexture2D != nullptr &amp;&amp; BaseMaterial != nullptr)</span><span class="cl"><span class="ln">447</span>	{</span><span class="cl"><span class="ln">448</span>		USlateVectorArtData* SlateVectorArtData = NewObject&lt;USlateVectorArtData&gt;(this, TEXT(&quot;Widget&quot;), RF_Public | RF_Standalone);</span><span class="cl"><span class="ln">449</span>		MaterialSize = { (float)BaseTexture2D-&gt;GetSizeX() / MatNumberOnX, (float)BaseTexture2D-&gt;GetSizeY() / MatNumberOnY };</span><span class="cl hl"><span class="ln">450</span>#if XD_TL_SlateVectorArtData_AddNewCreateMethod</span><span class="cl"><span class="ln">451</span>		SlateVectorArtData-&gt;CreateRectangleData(MaterialSize.X * 0.5f, MaterialSize.Y * 0.5f, BaseMaterial);</span><span class="cl"><span class="ln">452</span>#endif</span><span class="cl"><span class="ln">453</span>		if (UMaterialInstanceDynamic* Ins = Cast&lt;UMaterialInstanceDynamic&gt;(SlateVectorArtData-&gt;GetMaterial()))</span><span class="cl"><span class="ln">454</span>		{</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>UE5 的 FSlateMeshVertex 与 SMeshWidget 内部均用 FVector2f，ExtentMin/ExtentMax 仍是 FVector2D（double）；新代码里顶点一律用 FVector2f，Extent 保持 FVector2D。</li><li>EnsureValidData 也会被 PreSave 和 ConvertToMaterialInstanceDynamic 调用；豁免只看 bXDRuntimeRectangleData，不影响从 MeshAsset 生成的正常资产。</li><li>SMeshWidget::AddMesh 会复制到自身 RenderData；改原数据不会更新已有 Mesh（需重建/更新其 RenderData）。UE4 的 ChangeRectangleSize 不更新 ExtentMin/Max；这里的迁移片段则只对运行时矩形同步更新 extent。</li><li>游戏侧 NewObject&lt;USlateVectorArtData&gt;(..., RF_Public | RF_Standalone) 的对象不会被 GC，属游戏侧既有问题，迁移时不要顺手改 flag 以免改变生命周期。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>编辑器 PIE 打开带伤害数字的战斗地图：AtelierMeshWidget/NumberMeshSprite 冒字正常显示；在 SMeshWidget::AddMesh 下断点确认 InMeshData.GetVertexData().Num()==4、GetMaterial()!=nullptr。</li><li>UMG 设计器中放置 UNumberMeshSprite 并修改属性触发 SynchronizeProperties，预览可见数字四边形。</li><li>Android/iOS Cook 包（Shipping）战斗中冒字显示与 UE4 版本截图一致（尺寸 = 贴图尺寸 / MatNumberOnX、MatNumberOnY）。</li><li>UE_game Editor（模块化）与 Game（monolithic）两种目标均编译链接通过，无 LNK2019 CreateRectangleData。</li><li>构造运行时四边形并调用 ChangeRectangleSize，再构建 SMeshWidget；核对四点/UV 与 GetExtentMin/Max 同步。对静态网格来源测试同调用不改顶点；已 AddMesh 的控件重建后才见到变更。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-fix">修订</span>　<span class="count">2026-12-01</span><div><b>发现的问题：</b><ul class="tight"><li>旧 resize 只按 VertexData.Num()==4 判定，可能改正常 4 顶点网格，也没有更新 extent；改 UObject 的数据不会更新已复制的句柄。</li></ul></div><div><b>已做修订：</b><ul class="tight"><li>使用 runtime flag 守卫 resize、更新 extent，写清重建时间点并加两条验收。</li></ul></div></div>
+<div class="ev"><b>第 2 轮</b>　<span class="chip rv-fix">修订</span>　<span class="count">2026-12-01</span><div><b>发现的问题：</b><ul class="tight"><li>旧陷阱还写着‘也不更新 Extent’，未区分 UE4 行为和已修订的迁移片段。</li></ul></div><div><b>已做修订：</b><ul class="tight"><li>拆开 UE4 旧行为和新 extent 更新；Slate render 副本仍需重建/更新。</li></ul></div></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 4 个 #if 块（2 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp:150"><code>Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp</code></a></td><td>150-157</td><td><code>#if XD_TL_SlateVectorArtData_AddNewCreateMethod | #else </code></td><td class="count">CL1498582</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp:198"><code>Source/Runtime/UMG/Private/Slate/SlateVectorArtData.cpp</code></a></td><td>198-246</td><td><code>#if XD_TL_SlateVectorArtData_AddNewCreateMethod</code></td><td class="count">CL1498582</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/UMG/Public/Slate/SlateVectorArtData.h:110"><code>Source/Runtime/UMG/Public/Slate/SlateVectorArtData.h</code></a></td><td>110-116</td><td><code>#if XD_TL_SlateVectorArtData_AddNewCreateMethod</code></td><td class="count">CL1498582</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/UMG/Public/Slate/SlateVectorArtData.h:154"><code>Source/Runtime/UMG/Public/Slate/SlateVectorArtData.h</code></a></td><td>154-156</td><td><code>#if XD_TL_SlateVectorArtData_AddNewCreateMethod</code></td><td class="count">CL1498582</td></tr>
+</tbody></table></details>
+<details><summary>游戏工程引用文件（1）</summary><ul class="tight"><li><code>UE_game/Source/UE_game/Private/View/MeshWidget/NumberMeshSprite.cpp</code></li></ul></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_PC_D3D12_ISSUE_REPORT · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_PC_D3D12_ISSUE_REPORT</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">分别上报 DX12 不支持与上次崩溃恢复</p>
+<p><span class="chip d-rework">处置：按新架构重做</span> <span class="chip u-partial">UE5：部分覆盖</span> <span class="chip f-drop">不再声明</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">PC 图形 API (D3D/HDR/DLSS)</span> <span class="chip">根因：调试诊断/日志</span> <span class="chip rv-ok">R2 修订定稿</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:225</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:225" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDRenderingFeatures</code> = <b>1</b></div>
+<div>作者</div><div>Wang Xiaobo</div>
+<div>定义提交</div><div class="mono">CL1258835 · 2022-11-29 · xd_ue4_engine / tl_wangxiaobo_dev<br><span class="count">[XDE][WXB]dx12 修改依赖漏合项提交</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">support dx12 issue report</pre></div>
+<div>引用规模</div><div>引擎 2 个 #if 块 / 6 行 / 3 个文件；游戏工程 0 行</div>
+<div>相关宏</div><div><a class="mono" href="XD_PC_SWITCH_DX_VERSION_AFTER_CRASH.html">XD_PC_SWITCH_DX_VERSION_AFTER_CRASH</a> <a class="mono" href="XD_PC_STARTING_PROTECTION_WITH_FORCE_DX12.html">XD_PC_STARTING_PROTECTION_WITH_FORCE_DX12</a></div>
+</div>
+<h2>根因总结 <span class="chip">调试诊断/日志</span></h2>
+<div class="panel"><p><b>为什么存在：</b>CL1258835 的定义注释指 DX12 问题采集；实际有首次 IsSupported 失败和读到上次崩溃标记两个发射点。前者硬件/环境能力，后者逆向故障恢复，不能合成一个失败原因。</p><p><b>改动机制：</b>WindowsDynamicRHI.cpp 在模块判失败和原 crash flag 存在时广播 PC_D3D12_ISSUE，不是切后端的行为开关；静态 FRHID3D12IssueEvent 通过 RHI 导出 getter 提供消费者。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:225</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:225" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原 UBT 定义。</div>
+<pre class="code"><span class="cl"><span class="ln">222</span>        public static int XD_PC_FALLBACK_TO_DX11_WHEN_DX12_CRASH = 1;</span><span class="cl"><span class="ln">223</span> </span><span class="cl"><span class="ln">224</span>        // support dx12 issue report</span><span class="cl hl"><span class="ln">225</span>        public static int XD_PC_D3D12_ISSUE_REPORT = 1;</span><span class="cl"><span class="ln">226</span> </span><span class="cl"><span class="ln">227</span>        // support fallback to dx11 when dx12 crash</span><span class="cl"><span class="ln">228</span>        public static int XD_PC_FALLBACK_TO_DX11_WHEN_DX12_CRASH_MINIMAL = 1;</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1258835</span>
+<div class="note">定义进入 DX12 依赖补交；具体事件由两处代码确定。</div>
+<div class="mono count">CL1258835 · xd_ue4_engine · 2022-11-29 · tl_wangxiaobo_dev<br>[XDE][WXB]dx12 修改依赖漏合项提交</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/RHI/Private/Windows/WindowsDynamicRHI.cpp:25</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/RHI/Private/Windows/WindowsDynamicRHI.cpp:25" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">读旧标志时发射。</div>
+<pre class="code"><span class="cl"><span class="ln">22</span> </span><span class="cl"><span class="ln">23</span>#if XD_PC_D3D12_ISSUE_REPORT</span><span class="cl"><span class="ln">24</span>	if (bCrashedOnD3D12Once)</span><span class="cl hl"><span class="ln">25</span>		RHIGetD3D12IssueEventDelegate().Broadcast(TEXT(&quot;PC_D3D12_ISSUE&quot;), TEXT(&quot;D3D12RHI crashed last time, now starting D3D11&quot;));</span><span class="cl"><span class="ln">26</span>#endif</span><span class="cl"><span class="ln">27</span> </span><span class="cl"><span class="ln">28</span>	return bCrashedOnD3D12Once;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/RHI/Private/Windows/WindowsDynamicRHI.cpp:304</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/RHI/Private/Windows/WindowsDynamicRHI.cpp:304" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">选择循环的支持性失败。</div>
+<pre class="code"><span class="cl"><span class="ln">301</span>		if (!DynamicRHIModule || !DynamicRHIModule-&gt;IsSupported())</span><span class="cl"><span class="ln">302</span>		{</span><span class="cl"><span class="ln">303</span>#if XD_PC_D3D12_ISSUE_REPORT</span><span class="cl hl"><span class="ln">304</span>			RHIGetD3D12IssueEventDelegate().Broadcast(TEXT(&quot;PC_D3D12_ISSUE&quot;), TEXT(&quot;D3D12RHI not supported&quot;));</span><span class="cl"><span class="ln">305</span>#endif</span><span class="cl"><span class="ln">306</span> </span><span class="cl"><span class="ln">307</span>			if (bForceD3D12)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/RHI/Private/RHI.cpp:1465</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/RHI/Private/RHI.cpp:1465" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">旧静态事件入口。</div>
+<pre class="code"><span class="cl"><span class="ln">1462</span> </span><span class="cl"><span class="ln">1463</span>// XD_PC_D3D12_ISSUE_REPORT - Begin</span><span class="cl"><span class="ln">1464</span>static FRHID3D12IssueEvent RHID3D12IssueEvent;</span><span class="cl hl"><span class="ln">1465</span>FRHID3D12IssueEvent&amp; RHIGetD3D12IssueEventDelegate()</span><span class="cl"><span class="ln">1466</span>{</span><span class="cl"><span class="ln">1467</span>	return RHID3D12IssueEvent;</span><span class="cl"><span class="ln">1468</span>}</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-partial">部分覆盖</span></h2>
+<div class="panel"><p>目标输出 forced/unsupported 和实际 fallback 选择日志，也有 typed GPU HRESULT；这些事实足够构建新事件，不证明旧事件已注册在项目 SDK。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/RHI/Private/Windows/WindowsDynamicRHI.cpp:1384-1391</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/RHI/Private/Windows/WindowsDynamicRHI.cpp:1384" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">该候选没有通过载入与支持检测，先记录再执行 feature/RHI 降级。</div>
+<pre class="code"><span class="cl"><span class="ln">1381</span>			return DynamicRHIModule;</span><span class="cl"><span class="ln">1382</span>		}</span><span class="cl"><span class="ln">1383</span> </span><span class="cl hl"><span class="ln">1384</span>		const EWindowsRHI PreviousRHI = ChosenRHI;</span><span class="cl hl"><span class="ln">1385</span>		const ERHIFeatureLevel::Type PreviousFeatureLevel = DesiredFeatureLevel;</span><span class="cl hl"><span class="ln">1386</span> </span><span class="cl hl"><span class="ln">1387</span>		bTryWithNewConfig = HandleUnsupportedFeatureLevel(ChosenRHI, DesiredFeatureLevel, ForcedFeatureLevel, Config);</span><span class="cl hl"><span class="ln">1388</span> </span><span class="cl hl"><span class="ln">1389</span>		if (!bTryWithNewConfig)</span><span class="cl hl"><span class="ln">1390</span>		{</span><span class="cl hl"><span class="ln">1391</span>			bTryWithNewConfig = HandleUnsupportedRHI(ChosenRHI, DesiredFeatureLevel, ForcedRHI, Config);</span><span class="cl"><span class="ln">1392</span>		}</span><span class="cl"><span class="ln">1393</span> </span><span class="cl"><span class="ln">1394</span>		if (bTryWithNewConfig)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/RHI/Private/Windows/WindowsDynamicRHI.cpp:1396</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/RHI/Private/Windows/WindowsDynamicRHI.cpp:1396" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">这是尝试 fallback，不保证启动成功。</div>
+<pre class="code"><span class="cl"><span class="ln">1393</span> </span><span class="cl"><span class="ln">1394</span>		if (bTryWithNewConfig)</span><span class="cl"><span class="ln">1395</span>		{</span><span class="cl hl"><span class="ln">1396</span>			UE_LOGF(LogRHI, Log, &quot;RHI %ls with Feature Level %ls is not supported on your system, attempting to fall back to RHI %ls with Feature Level %ls&quot;,</span><span class="cl"><span class="ln">1397</span>				GetLogName(PreviousRHI), GetLogName(PreviousFeatureLevel),</span><span class="cl"><span class="ln">1398</span>				GetLogName(ChosenRHI), GetLogName(DesiredFeatureLevel));</span><span class="cl"><span class="ln">1399</span>		}</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/D3D12RHI/Private/D3D12Util.cpp:995</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/D3D12RHI/Private/D3D12Util.cpp:995" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">真实崩溃分类。</div>
+<pre class="code"><span class="cl"><span class="ln">992</span>	// but there might be a device removal reason.</span><span class="cl"><span class="ln">993</span>	if (D3DResult.IsSet())</span><span class="cl"><span class="ln">994</span>	{</span><span class="cl hl"><span class="ln">995</span>		FGenericCrashContext::SetEngineData(TEXT(&quot;GPUCrash.D3DResult&quot;), FString::FromInt(*D3DResult));</span><span class="cl"><span class="ln">996</span>	}</span><span class="cl"><span class="ln">997</span> </span><span class="cl"><span class="ln">998</span>	TConstArrayView&lt;FD3D12Device*&gt; Devices = GetAdapter().GetDevices();</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-rework">按新架构重做</span></h2>
+<div class="panel"><p>实际恢复/启动结果由项目信号采集，旧对外事件名仅作有合约的别名；目标不加全局编译开关。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>照搬旧文本「now starting D3D11」在读标记时立即发：可能依旧走 DX12，或后续的 DX11 初始化还会失败。</li><li>抓任意 LogRHI 错误或只按当前在 D3D12 判定崩溃：被否决的候选、普通故障和历史恢复会混到一起。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>早期只记录判据，项目或 Launcher 在知道下一步结果后发事件；每启动/崩溃 ID 去重。</p><p class="count">宏去留：不再声明（UE5 UBT 宏表中不再声明）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/RHI/Private/Windows/WindowsDynamicRHI.cpp:1384</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/RHI/Private/Windows/WindowsDynamicRHI.cpp:1384" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">在本文件 LoadDynamicRHIModule 失败点记录候选、模块是否载入、feature 和 forced。此处早于不同 feature / RHI 处理，可区分同一后端 SM6→SM5 与更换后端。恢复历史另起 typed 事件，不在早期 SDK 上报。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">1380</span>			LoadedRHIModuleName = ModuleName;</span><span class="cl"><span class="ln">1381</span>			return DynamicRHIModule;</span><span class="cl"><span class="ln">1382</span>		}</span><span class="cl"><span class="ln">1383</span> </span><span class="cl hl"><span class="ln">1384</span>		const EWindowsRHI PreviousRHI = ChosenRHI;</span><span class="cl"><span class="ln">1385</span>		const ERHIFeatureLevel::Type PreviousFeatureLevel = DesiredFeatureLevel;</span><span class="cl"><span class="ln">1386</span> </span><span class="cl"><span class="ln">1387</span>		bTryWithNewConfig = HandleUnsupportedFeatureLevel(ChosenRHI, DesiredFeatureLevel, ForcedFeatureLevel, Config);</span><span class="cl"><span class="ln">1388</span> </span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/RHI/Private/DynamicRHI.cpp:339</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/RHI/Private/DynamicRHI.cpp:339" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">在主 RHI Init、context 获取与 GIsRHIInitialized 验证均成功后汇总 Requested、Reason、Attempted、Result、ActiveRHI；FApp 在 WindowsDynamicRHI.cpp:1365–1366 只代表当前候选，:1396 只打印计划回退。没有抵达成功点的发射由 Launcher 终态分类。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">335</span>				GDynamicRHI-&gt;Init();</span><span class="cl"><span class="ln">336</span> </span><span class="cl"><span class="ln">337</span>				// Validation of contexts.</span><span class="cl"><span class="ln">338</span>				FRHICommandListImmediate::Get().GetContext();</span><span class="cl hl"><span class="ln">339</span>				check(GIsRHIInitialized);</span><span class="cl"><span class="ln">340</span> </span><span class="cl"><span class="ln">341</span>				// Set default GPU mask to all GPUs. This is necessary to ensure that any commands</span><span class="cl"><span class="ln">342</span>				// that create and initialize resources are executed on all GPUs. Scene rendering</span><span class="cl"><span class="ln">343</span>				// will restrict itself to a subset of GPUs as needed.</span></pre>
+<details open><summary>需移植的 UE4 源代码：Engine/Source/Runtime/RHI/Private/Windows/WindowsDynamicRHI.cpp:23-26（4 行）</summary><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/RHI/Private/Windows/WindowsDynamicRHI.cpp:23-26</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/RHI/Private/Windows/WindowsDynamicRHI.cpp:23" title="在 VS Code 中打开">VS Code ↗</a></span><pre class="code"><span class="cl"><span class="ln">23</span>#if XD_PC_D3D12_ISSUE_REPORT</span><span class="cl"><span class="ln">24</span>	if (bCrashedOnD3D12Once)</span><span class="cl"><span class="ln">25</span>		RHIGetD3D12IssueEventDelegate().Broadcast(TEXT(&quot;PC_D3D12_ISSUE&quot;), TEXT(&quot;D3D12RHI crashed last time, now starting D3D11&quot;));</span><span class="cl"><span class="ln">26</span>#endif</span></pre></details>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>若旧分析依赖 PC_D3D12_ISSUE，迁移用同名事件建稳定 reason 字段，不强行更名；早期模块尚未初始化时在内存/外层缓冲边界记录，不阻断 RHI。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>独立测支持性失败、真实 DeviceRemoved 后重开、DX11 无法启动、显式 CLI 保持 DX12。统计应同日志实际 RHI 一致，非图形异常不计。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-fix">修订</span>　<span class="count">2026-12-02</span><div><b>发现的问题：</b><ul class="tight"><li>原采集落点只覆盖后端不支持，漏同一后端 feature level 尝试；日志落点不代表成功。</li></ul></div><div><b>已做修订：</b><ul class="tight"><li>迁移到候选失败与实际初始化后两个落点，Launcher 记录最终失败。</li></ul></div></div>
+<div class="ev"><b>第 2 轮</b>　<span class="chip rv-fix">修订</span>　<span class="count">2026-12-02</span><div><b>发现的问题：</b><ul class="tight"><li>成功信息应在 context 和 GIsRHIInitialized 都核过以后，不能只沿 Init 方法调用点。</li></ul></div><div><b>已做修订：</b><ul class="tight"><li>落点改到 check(GIsRHIInitialized) 成功后；尚未完成的启动由外部报告终态。</li></ul></div></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 2 个 #if 块（3 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/RHI/Private/Windows/WindowsDynamicRHI.cpp:23"><code>Source/Runtime/RHI/Private/Windows/WindowsDynamicRHI.cpp</code></a></td><td>23-26</td><td><code>#if XD_PC_D3D12_ISSUE_REPORT</code></td><td class="count">CL2093487</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/RHI/Private/Windows/WindowsDynamicRHI.cpp:303"><code>Source/Runtime/RHI/Private/Windows/WindowsDynamicRHI.cpp</code></a></td><td>303-305</td><td><code>#if XD_PC_D3D12_ISSUE_REPORT</code></td><td class="count">CL1262917</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

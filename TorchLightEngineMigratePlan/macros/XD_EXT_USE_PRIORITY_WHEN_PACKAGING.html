@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_EXT_USE_PRIORITY_WHEN_PACKAGING · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_EXT_USE_PRIORITY_WHEN_PACKAGING</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">重叠资源标签按最高优先级分包</p>
+<p><span class="chip d-upstream">处置：改用上游接口</span> <span class="chip u-partial">UE5：部分覆盖</span> <span class="chip f-drop">不再声明</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">Cook / Pak / DDC / 热更</span> <span class="chip">根因：生产管线 (Cook/Pak/热更)</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:247</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:247" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDNewInterfaces</code> = <b>1</b></div>
+<div>作者</div><div>Gong Bailiang</div>
+<div>定义提交</div><div class="mono">CL806874 · 2022-03-09 · xd_ue4_engine / tl_gbl_engine<br><span class="count">[GBL] 提交.cs文件（宏：XD_EXT_USE_PRIORITY_WHEN_PACKAGING）</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Use &quot;PrimaryAssetLabel.Priority&quot; when packaging project
+Must add &quot;-labelpriority&quot; to pack command line parameters, otherwise this feature won&#x27;t be in use
+TORCHLIGHT-56001 disables the &quot;-labelpriority&quot; command line, as requested</pre></div>
+<div>引用规模</div><div>引擎 1 个 #if 块 / 2 行 / 1 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">生产管线 (Cook/Pak/热更)</span></h2>
+<div class="panel"><p><b>为什么存在：</b>CL806519 让打包时最高 Priority 的 PrimaryAssetLabel 胜出：同一包被多个管理者引用时，原实现保留全部，可能归入多个互不依赖的 chunk。CL1047026 按 TORCHLIGHT-56001 去掉实际命令行门控；定义注释里的 -labelpriority 并非当前用法。</p><p><b>改动机制：</b>UE4 GetPackageManagers 遍历 Manage 引用，遇到更高 Priority 删除已保留的低者，遇到比当前候选高者拒收候选，等优先级并存。比的是 GetPrimaryAssetRules 的生效值，并未先排除未指定 ChunkId 的管理者；剪枝在整个旧查询上，非仅修改单个 label 属性。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:247</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:247" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">UE4 生效值。</div>
+<pre class="code"><span class="cl"><span class="ln">244</span>        // Use &quot;PrimaryAssetLabel.Priority&quot; when packaging project</span><span class="cl"><span class="ln">245</span>        // Must add &quot;-labelpriority&quot; to pack command line parameters, otherwise this feature won&#x27;t be in use </span><span class="cl"><span class="ln">246</span>        // TORCHLIGHT-56001 disables the &quot;-labelpriority&quot; command line, as requested</span><span class="cl hl"><span class="ln">247</span>        public static int XD_EXT_USE_PRIORITY_WHEN_PACKAGING = 1;</span><span class="cl"><span class="ln">248</span> </span><span class="cl"><span class="ln">249</span>        // Provide a functionality/timing when particles are spawned by AnimNotify. Could be utilized on game side</span><span class="cl"><span class="ln">250</span>        public static int XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY = 1;</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL806519</span>
+<div class="note">首次为分包采用 PrimaryAssetLabel.Priority。</div>
+<div class="mono count">CL806519 · xd_ue4_engine · 2022-03-08 · tl_gbl_engine<br>[GBL] 在打包时允许使用PrimaryAssetLabel.Priority控制（宏：XD_EXT_USE_PRIORITY_WHEN_PACKAGING）</div>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1047026</span>
+<div class="note">移除 -labelpriority 参数检查。</div>
+<div class="mono count">CL1047026 · xd_ue4_engine · 2022-08-11 · tl_gbl_engine<br>[GBL] 关闭打包时优先级标签的命令行参数检查</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Private/AssetManager.cpp:2912-2926</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/AssetManager.cpp:2912" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">搜索的是 Manage 依赖。</div>
+<pre class="code"><span class="cl"><span class="ln">2909</span>	TArray&lt;FAssetIdentifier&gt; ReferencingPrimaryAssets;</span><span class="cl"><span class="ln">2910</span>	ReferencingPrimaryAssets.Reserve(128);</span><span class="cl"><span class="ln">2911</span> </span><span class="cl hl"><span class="ln">2912</span>	AssetRegistry.GetReferencers(PackageName, ReferencingPrimaryAssets, UE::AssetRegistry::EDependencyCategory::Manage);</span><span class="cl hl"><span class="ln">2913</span> </span><span class="cl hl"><span class="ln">2914</span>	for (int32 IdentifierIndex = 0; IdentifierIndex &lt; ReferencingPrimaryAssets.Num(); IdentifierIndex++)</span><span class="cl hl"><span class="ln">2915</span>	{</span><span class="cl hl"><span class="ln">2916</span>		FPrimaryAssetId PrimaryAssetId = ReferencingPrimaryAssets[IdentifierIndex].GetPrimaryAssetId();</span><span class="cl hl"><span class="ln">2917</span>		if (PrimaryAssetId.IsValid())</span><span class="cl hl"><span class="ln">2918</span>		{</span><span class="cl hl"><span class="ln">2919</span>			bFoundAny = true;</span><span class="cl hl"><span class="ln">2920</span> </span><span class="cl hl"><span class="ln">2921</span>#if !XD_EXT_USE_PRIORITY_WHEN_PACKAGING</span><span class="cl hl"><span class="ln">2922</span>			ManagerSet.Add(PrimaryAssetId);</span><span class="cl hl"><span class="ln">2923</span>#else</span><span class="cl hl"><span class="ln">2924</span>            FPrimaryAssetId AddPrimaryAssetId = PrimaryAssetId;</span><span class="cl hl"><span class="ln">2925</span>            // Turn off CommandLine parameter control as requested. Jira - TORCHLIGHT-56001</span><span class="cl hl"><span class="ln">2926</span>            //if (FParse::Param(FCommandLine::Get(), TEXT(&quot;labelpriority&quot;)))</span><span class="cl"><span class="ln">2927</span>            {</span><span class="cl"><span class="ln">2928</span>                TArray&lt;FPrimaryAssetId&gt; ManagerArray = ManagerSet.Array();</span><span class="cl"><span class="ln">2929</span>                FPrimaryAssetRules Rules = GetPrimaryAssetRules(PrimaryAssetId);</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Private/AssetManager.cpp:2933-2947</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/AssetManager.cpp:2933" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">只留下最高档；同档并存。</div>
+<pre class="code"><span class="cl"><span class="ln">2930</span>                for (const auto&amp; Manager : ManagerArray)</span><span class="cl"><span class="ln">2931</span>                {</span><span class="cl"><span class="ln">2932</span>                    FPrimaryAssetRules ExistRules = GetPrimaryAssetRules(Manager);</span><span class="cl hl"><span class="ln">2933</span>                    if (Rules.Priority &gt; ExistRules.Priority)</span><span class="cl hl"><span class="ln">2934</span>                    {</span><span class="cl hl"><span class="ln">2935</span>                        ManagerSet.Remove(Manager);</span><span class="cl hl"><span class="ln">2936</span>                    }</span><span class="cl hl"><span class="ln">2937</span>                    if (Rules.Priority &lt; ExistRules.Priority)</span><span class="cl hl"><span class="ln">2938</span>                    {</span><span class="cl hl"><span class="ln">2939</span>                        AddPrimaryAssetId = FPrimaryAssetId();</span><span class="cl hl"><span class="ln">2940</span>                    }</span><span class="cl hl"><span class="ln">2941</span>                }</span><span class="cl hl"><span class="ln">2942</span>            }</span><span class="cl hl"><span class="ln">2943</span>            if (AddPrimaryAssetId.IsValid())</span><span class="cl hl"><span class="ln">2944</span>            {</span><span class="cl hl"><span class="ln">2945</span>                ManagerSet.Add(PrimaryAssetId);</span><span class="cl hl"><span class="ln">2946</span>            }</span><span class="cl hl"><span class="ln">2947</span>#endif // XD_EXT_USE_PRIORITY_WHEN_PACKAGING</span><span class="cl"><span class="ln">2948</span> </span><span class="cl"><span class="ln">2949</span>			if (bRecurseToParents)</span><span class="cl"><span class="ln">2950</span>			{</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-partial">部分覆盖</span></h2>
+<div class="panel"><p>固定版已在管理边构建和 Cook rules 使用 Priority，但 GetPackageChunkIds 明确从所有保留下来的 Managers 合并 ChunkId；同包直接多标签并不会自动只落最高档。基础实现同时保留预置列表、/Engine/ 的 chunk 0 及 chunk 依赖消重。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/AssetManager.cpp:5159-5177</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/AssetManager.cpp:5159" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">保留引擎/预置 chunk。</div>
+<pre class="code"><span class="cl"><span class="ln">5156</span>	return bRetVal;</span><span class="cl"><span class="ln">5157</span>}</span><span class="cl"><span class="ln">5158</span> </span><span class="cl hl"><span class="ln">5159</span>bool UAssetManager::GetPackageChunkIds(FName PackageName, const ITargetPlatform* TargetPlatform, TArrayView&lt;const int32&gt; ExistingChunkList, TArray&lt;int32&gt;&amp; OutChunkList, TArray&lt;int32&gt;* OutOverrideChunkList) const</span><span class="cl hl"><span class="ln">5160</span>{</span><span class="cl hl"><span class="ln">5161</span>	// Include preset chunks</span><span class="cl hl"><span class="ln">5162</span>	OutChunkList.Append(ExistingChunkList.GetData(), ExistingChunkList.Num());</span><span class="cl hl"><span class="ln">5163</span>	if (OutOverrideChunkList)</span><span class="cl hl"><span class="ln">5164</span>	{</span><span class="cl hl"><span class="ln">5165</span>		OutOverrideChunkList-&gt;Append(ExistingChunkList.GetData(), ExistingChunkList.Num());</span><span class="cl hl"><span class="ln">5166</span>	}</span><span class="cl hl"><span class="ln">5167</span> </span><span class="cl hl"><span class="ln">5168</span>	if (PackageName.ToString().StartsWith(TEXT(&quot;/Engine/&quot;), ESearchCase::CaseSensitive))</span><span class="cl hl"><span class="ln">5169</span>	{</span><span class="cl hl"><span class="ln">5170</span>		// Some engine content is only referenced by string, make sure it&#x27;s all in chunk 0 to avoid issues</span><span class="cl hl"><span class="ln">5171</span>		OutChunkList.AddUnique(0);</span><span class="cl hl"><span class="ln">5172</span> </span><span class="cl hl"><span class="ln">5173</span>		if (OutOverrideChunkList)</span><span class="cl hl"><span class="ln">5174</span>		{</span><span class="cl hl"><span class="ln">5175</span>			OutOverrideChunkList-&gt;AddUnique(0);</span><span class="cl hl"><span class="ln">5176</span>		}</span><span class="cl hl"><span class="ln">5177</span>	}</span><span class="cl"><span class="ln">5178</span> </span><span class="cl"><span class="ln">5179</span>	// Add all chunk ids from the asset rules of managers. By default priority will not override other chunks</span><span class="cl"><span class="ln">5180</span>	TMap&lt;FPrimaryAssetId, UE::AssetRegistry::EDependencyProperty&gt; Managers;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/AssetManager.cpp:5179-5186</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/AssetManager.cpp:5179" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">目标明确未做分包互斥。</div>
+<pre class="code"><span class="cl"><span class="ln">5176</span>		}</span><span class="cl"><span class="ln">5177</span>	}</span><span class="cl"><span class="ln">5178</span> </span><span class="cl hl"><span class="ln">5179</span>	// Add all chunk ids from the asset rules of managers. By default priority will not override other chunks</span><span class="cl hl"><span class="ln">5180</span>	TMap&lt;FPrimaryAssetId, UE::AssetRegistry::EDependencyProperty&gt; Managers;</span><span class="cl hl"><span class="ln">5181</span>	Managers.Reserve(128);</span><span class="cl hl"><span class="ln">5182</span> </span><span class="cl hl"><span class="ln">5183</span>	GetPackageManagers(PackageName, true, Managers);</span><span class="cl hl"><span class="ln">5184</span>	TSet&lt;FPrimaryAssetId&gt; ManagersSet;</span><span class="cl hl"><span class="ln">5185</span>	Managers.GetKeys(ManagersSet);</span><span class="cl hl"><span class="ln">5186</span>	return GetPrimaryAssetSetChunkIds(ManagersSet, TargetPlatform, ExistingChunkList, OutChunkList);</span><span class="cl"><span class="ln">5187</span>}</span><span class="cl"><span class="ln">5188</span> </span><span class="cl"><span class="ln">5189</span>void UAssetManager::UpdateCachedChunkMapAfterCook(const TSet&lt;FName&gt;&amp; AllCookedPackages, const TSet&lt;FName&gt;&amp; StartupPackages)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/AssetManager.cpp:5207-5224</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/AssetManager.cpp:5207" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">对当前处理的 set 收集所有有效 ChunkId。</div>
+<pre class="code"><span class="cl"><span class="ln">5204</span>	int32 HighestChunk = 0;</span><span class="cl"><span class="ln">5205</span>	for (const FPrimaryAssetId&amp; PrimaryAssetId : PrimaryAssets)</span><span class="cl"><span class="ln">5206</span>	{</span><span class="cl hl"><span class="ln">5207</span>		FPrimaryAssetRules Rules = GetPrimaryAssetRules(PrimaryAssetId);</span><span class="cl hl"><span class="ln">5208</span> </span><span class="cl hl"><span class="ln">5209</span>		if (Rules.ChunkId != INDEX_NONE)</span><span class="cl hl"><span class="ln">5210</span>		{</span><span class="cl hl"><span class="ln">5211</span>			bFoundAny = true;</span><span class="cl hl"><span class="ln">5212</span>			OutChunkList.AddUnique(Rules.ChunkId);</span><span class="cl hl"><span class="ln">5213</span> </span><span class="cl hl"><span class="ln">5214</span>			if (Rules.ChunkId &gt; HighestChunk)</span><span class="cl hl"><span class="ln">5215</span>			{</span><span class="cl hl"><span class="ln">5216</span>				HighestChunk = Rules.ChunkId;</span><span class="cl hl"><span class="ln">5217</span>			}</span><span class="cl hl"><span class="ln">5218</span>		}</span><span class="cl hl"><span class="ln">5219</span>	}</span><span class="cl hl"><span class="ln">5220</span> </span><span class="cl hl"><span class="ln">5221</span>	// Use chunk dependency info to remove redundant chunks</span><span class="cl hl"><span class="ln">5222</span>	UChunkDependencyInfo* DependencyInfo = GetMutableDefault&lt;UChunkDependencyInfo&gt;();</span><span class="cl hl"><span class="ln">5223</span>	DependencyInfo-&gt;GetOrBuildChunkDependencyGraph(HighestChunk);</span><span class="cl hl"><span class="ln">5224</span>	DependencyInfo-&gt;RemoveRedundantChunks(OutChunkList);</span><span class="cl"><span class="ln">5225</span> </span><span class="cl"><span class="ln">5226</span>	return bFoundAny;</span><span class="cl"><span class="ln">5227</span>}</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/AssetManager.cpp:4681</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/AssetManager.cpp:4681" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">构建 chunk 诊断/管理视图同样调用覆盖入口。</div>
+<pre class="code"><span class="cl"><span class="ln">4678</span>			ChunkList.Reset();</span><span class="cl"><span class="ln">4679</span>			TSet&lt;FPrimaryAssetId&gt; ManagersSet;</span><span class="cl"><span class="ln">4680</span>			Managers.GetKeys(ManagersSet);</span><span class="cl hl"><span class="ln">4681</span>			GetPrimaryAssetSetChunkIds(ManagersSet, nullptr, ExistingChunkList, ChunkList);</span><span class="cl"><span class="ln">4682</span> </span><span class="cl"><span class="ln">4683</span>			for (int32 ChunkId : ChunkList)</span><span class="cl"><span class="ln">4684</span>			{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Classes/Engine/AssetManager.h:917-918</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Classes/Engine/AssetManager.h:917" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">明确提供可覆写的按管理集合归包 API。</div>
+<pre class="code"><span class="cl"><span class="ln">914</span>	/** Returns the list of chunks assigned to the list of primary assets, which is usually a manager list. This is called by GetPackageChunkIds */</span><span class="cl"><span class="ln">915</span>	ENGINE_API virtual bool GetPrimaryAssetSetChunkIds(const TSet&lt;FPrimaryAssetId&gt;&amp; PrimaryAssetSet, const ITargetPlatform* TargetPlatform,</span><span class="cl"><span class="ln">916</span>		TArrayView&lt;const int32&gt; ExistingChunkList, TArray&lt;int32&gt;&amp; OutChunkList) const;</span><span class="cl hl"><span class="ln">917</span>	ENGINE_API virtual bool GetPrimaryAssetSetChunkIds(TConstArrayView&lt;FPrimaryAssetId&gt; PrimaryAssets, const ITargetPlatform* TargetPlatform,</span><span class="cl hl"><span class="ln">918</span>		TArrayView&lt;const int32&gt; ExistingChunkList, TArray&lt;int32&gt;&amp; OutChunkList) const;</span><span class="cl"><span class="ln">919</span> </span><span class="cl"><span class="ln">920</span>	/** Resets all asset manager data, called in the editor to reinitialize the config */</span><span class="cl"><span class="ln">921</span>	ENGINE_API virtual void ReinitializeFromConfig();</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-upstream">改用上游接口</span></h2>
+<div class="panel"><p>用工程 UAssetManager 子类重建项目分包规则；变更 chunk set 而非共享 AssetRegistry 管理图，避免同时扰动 Cook rule 和查找。若对比证明某关卡依赖旧管理图裁剪另立迁移项。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>只写更高 Label Priority 或恢复 -labelpriority：目标的同包标签集合逻辑并不因此从所有适用 ChunkId 中删掉低档。</li><li>在 SetManageReferences 或 GetPackageManagers 全局删除低档边：会影响 CookRule、依赖链与诊断消费者，而不只打包归属。</li><li>按最高 ChunkId、先剔除 INDEX_NONE、或打破等优先级平局：都会改变 XD 规则。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>在项目实现可配置的标准 UAssetManager 子类；只覆盖 TConstArrayView 重载并对最高档集合调用 Super，不动 UE5 引擎和 UBT 宏表。</p><p class="count">宏去留：不再声明（UE5 UBT 宏表中不再声明）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/AssetManager.cpp:5197</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/AssetManager.cpp:5197" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">TSet 重载转向可虚派发的数组版；由下面项目重载收窄候选。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">5193</span> </span><span class="cl"><span class="ln">5194</span>bool UAssetManager::GetPrimaryAssetSetChunkIds(const TSet&lt;FPrimaryAssetId&gt;&amp; PrimaryAssetSet, const class ITargetPlatform* TargetPlatform,</span><span class="cl"><span class="ln">5195</span>	TArrayView&lt;const int32&gt; ExistingChunkList, TArray&lt;int32&gt;&amp; OutChunkList) const</span><span class="cl"><span class="ln">5196</span>{</span><span class="cl hl"><span class="ln">5197</span>	return GetPrimaryAssetSetChunkIds(PrimaryAssetSet.Array(), TargetPlatform, ExistingChunkList, OutChunkList);</span><span class="cl"><span class="ln">5198</span>}</span><span class="cl"><span class="ln">5199</span> </span><span class="cl"><span class="ln">5200</span>bool UAssetManager::GetPrimaryAssetSetChunkIds(TConstArrayView&lt;FPrimaryAssetId&gt; PrimaryAssets, const class ITargetPlatform* TargetPlatform,</span><span class="cl"><span class="ln">5201</span>	TArrayView&lt;const int32&gt; ExistingChunkList, TArray&lt;int32&gt;&amp; OutChunkList) const</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">新建文件</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/Game/TLChunkPriorityAssetManager.h</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/Game/TLChunkPriorityAssetManager.h" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">文件放在已有 UE_game 模块；若迁移分支已有自定义 AssetManager，把 override 合入同类而不是切走现有行为。</div>
+<div class="codehdr">新文件内容 <button class="copy btn" data-target="c276">复制</button></div><pre class="paste" id="c276">#pragma once
+#include &quot;Engine/AssetManager.h&quot;
+#include &quot;TLChunkPriorityAssetManager.generated.h&quot;
+
+UCLASS()
+class UTLChunkPriorityAssetManager : public UAssetManager
+{
+	GENERATED_BODY()
+public:
+	using UAssetManager::GetPrimaryAssetSetChunkIds;
+	bool GetPrimaryAssetSetChunkIds(TConstArrayView&lt;FPrimaryAssetId&gt; PrimaryAssets,
+		const ITargetPlatform* TargetPlatform, TArrayView&lt;const int32&gt; ExistingChunkList,
+		TArray&lt;int32&gt;&amp; OutChunkList) const override;
+};</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">新建文件</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/Game/TLChunkPriorityAssetManager.cpp</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/Game/TLChunkPriorityAssetManager.cpp" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">按有效规则优先级过滤，不剔除 ChunkId 无效者；保留等档全部，再复用上游的依赖去重；无候选照常调用 Super。</div>
+<div class="codehdr">新文件内容 <button class="copy btn" data-target="c277">复制</button></div><pre class="paste" id="c277">#include &quot;TLChunkPriorityAssetManager.h&quot;
+
+bool UTLChunkPriorityAssetManager::GetPrimaryAssetSetChunkIds(
+	TConstArrayView&lt;FPrimaryAssetId&gt; PrimaryAssets, const ITargetPlatform* TargetPlatform,
+	TArrayView&lt;const int32&gt; ExistingChunkList, TArray&lt;int32&gt;&amp; OutChunkList) const
+{
+	int32 HighestPriority = MIN_int32;
+	TArray&lt;FPrimaryAssetId, TInlineAllocator&lt;16&gt;&gt; WinningManagers;
+	for (const FPrimaryAssetId&amp; AssetId : PrimaryAssets)
+	{
+		const int32 Priority = GetPrimaryAssetRules(AssetId).Priority;
+		if (Priority &gt; HighestPriority)
+		{
+			HighestPriority = Priority;
+			WinningManagers.Reset();
+		}
+		if (Priority == HighestPriority)
+		{
+			WinningManagers.Add(AssetId);
+		}
+	}
+	return Super::GetPrimaryAssetSetChunkIds(
+		MakeArrayView(WinningManagers), TargetPlatform, ExistingChunkList, OutChunkList);
+}</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 4</span> <span class="opn">配置 / ini</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Config/DefaultEngine.ini:579</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Config/DefaultEngine.ini:579" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">合并到已有 Engine section，所有负责 Cook、资产扫描的工具使用同一类。只在目标项目无既有自定义 AssetManager 时直接新增配置。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">575</span>+CollisionChannelRedirects=(OldName=&quot;VehicleMovement&quot;,NewName=&quot;Vehicle&quot;)</span><span class="cl"><span class="ln">576</span>+CollisionChannelRedirects=(OldName=&quot;PawnMovement&quot;,NewName=&quot;Pawn&quot;)</span><span class="cl"><span class="ln">577</span>+CollisionChannelRedirects=(OldName=&quot;ClickTrace&quot;,NewName=&quot;MoveTrace&quot;)</span><span class="cl"><span class="ln">578</span> </span><span class="cl hl"><span class="ln">579</span>[/Script/Engine.Engine]</span><span class="cl"><span class="ln">580</span>WorldSettingsClassName=/Script/UE_game.CoreWorldSettings</span><span class="cl"><span class="ln">581</span>MaxES3PixelShaderAdditiveComplexityCount=1400</span><span class="cl"><span class="ln">582</span>;add by edward for performance test</span><span class="cl"><span class="ln">583</span>bSmoothFrameRate=False</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c278">复制</button></div><pre class="paste" id="c278">[/Script/Engine.Engine]
+AssetManagerClassName=/Script/UE_game.TLChunkPriorityAssetManager</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 5</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/AssetManager.cpp:5189</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/AssetManager.cpp:5189" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">验证 Cook 后缓存、工程真实 IoStore 归属和预置 chunk，不用旧 AssetAudit 假定新的物理容器结果。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">5185</span>	Managers.GetKeys(ManagersSet);</span><span class="cl"><span class="ln">5186</span>	return GetPrimaryAssetSetChunkIds(ManagersSet, TargetPlatform, ExistingChunkList, OutChunkList);</span><span class="cl"><span class="ln">5187</span>}</span><span class="cl"><span class="ln">5188</span> </span><span class="cl hl"><span class="ln">5189</span>void UAssetManager::UpdateCachedChunkMapAfterCook(const TSet&lt;FName&gt;&amp; AllCookedPackages, const TSet&lt;FName&gt;&amp; StartupPackages)</span><span class="cl"><span class="ln">5190</span>{</span><span class="cl"><span class="ln">5191</span>	CachedChunkMap = BuildChunkMap(AllCookedPackages, StartupPackages, AllCookedPackages);</span><span class="cl"><span class="ln">5192</span>}</span><span class="cl"><span class="ln">5193</span> </span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>在目标包产线核对 OverrideChunkList 与平台合并规则；必须保留 Engine 的 chunk 0、同档合并、已有 chunk 及依赖消重。旧 GetPackageManagers 对 chunk 以外的副作用未盲目扩到 UE5。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>做三组共享包：两个不同优先级/两个同优先级/最高档未给 ChunkId。对照旧包清单、UE5 资产审计与实际 Pak/IoStore chunk 文件；确认低档消失、同档可合并及无预置丢失。</li><li>另验证 /Engine/ 包、带预置/合并依赖的 chunk、AlwaysCook/NeverCook、拆包安装加载和命令行不带 -labelpriority 的 CI；比较管理图与 CookRule 未被此 hook 改写。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-02</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 1 个 #if 块（1 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/AssetManager.cpp:2921"><code>Source/Runtime/Engine/Private/AssetManager.cpp</code></a></td><td>2921-2947</td><td><code>#if !XD_EXT_USE_PRIORITY_WHEN_PACKAGING | #else </code></td><td class="count">CL806519, CL1047026</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

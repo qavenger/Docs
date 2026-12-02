@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_OPT_LLMTAG_EXTENSIONS · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_OPT_LLMTAG_EXTENSIONS</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">用动态 LLM 标签重建热点分配归因</p>
+<p><span class="chip d-upstream">处置：改用上游接口</span> <span class="chip u-partial">UE5：部分覆盖</span> <span class="chip f-drop">不再声明</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">内存 / LLM / 性能分析</span> <span class="chip">根因：调试诊断/日志</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:188</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:188" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDOptimizationFeatures</code> = <b>1</b></div>
+<div>作者</div><div>Wang Xiaobo</div>
+<div>定义提交</div><div class="mono">CL1414728 · 2023-03-02 · xd_ue4_engine / XDMainLineUGS<br><span class="count">[Engine][RQS] 1. 移除不需要的 XD_PC_RENDERING_MULTI_FRESH_RATE 2. 添加 XD_TOOL_GET_RESOLUTIONS_FROM_SPECIFIED_MONITOR_ID 获取所有显示器的分辨率列表 3. 添加 XD_BUG_FIX_MOUSE_LEAVE_WINDOW_WHEN_CLICK_FASTLY 修复快速点击Button不响应的Bug 4. 特效降频功能完善和重构代码（不可见粒子 每5帧更新一次） 5. 材质实例上支持通过UseOutline选项开关Outline效果 6. XD_TOOL_MOBILE_HARDWARD_OCCLUSION_CULLING 重命名为 XD_OPT_MOBILE_CONTROLL_HARDWARD_OCCLUSION_CULLING 7. 当特效的透明度很小的时候，将整个特效关联的Opaque和</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Engine LLM Tag Extensions.</pre></div>
+<div>引用规模</div><div>引擎 6 个 #if 块 / 8 行 / 7 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">调试诊断/日志</span></h2>
+<div class="panel"><p><b>为什么存在：</b>原 LLM 只知道分配落在引擎大类或未归因，项目需要分出 ticker、Windows runnable、反射捕获、场景捕获及 viewport 绘制各段的 CPU 分配。CL1414728 在这些同步入口插标签以便排查。</p><p><b>改动机制：</b>Core 固定 ELLMTag 列表加 Ext* 名称，函数进入时用 LLM_SCOPE 做线程局部归因；WorldTick 宏内调用是注释，不能算启用。不是降低实际分配量。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:188</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:188" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原 UBT 定义。</div>
+<pre class="code"><span class="cl"><span class="ln">185</span>        public static int XD_OPT_LLM_TRACK_GLBOAL_PEAK_MEMORY = 1;</span><span class="cl"><span class="ln">186</span> </span><span class="cl"><span class="ln">187</span>        // Engine LLM Tag Extensions.</span><span class="cl hl"><span class="ln">188</span>        public static int XD_OPT_LLMTAG_EXTENSIONS = 1;</span><span class="cl"><span class="ln">189</span> </span><span class="cl"><span class="ln">190</span>        // Provide LLM Analysis Platform Untracked Memory(Android)</span><span class="cl"><span class="ln">191</span>        public static int XD_OPT_ANALYSIS_ANDROID_PLATFORM_UNTRACKED_MEMORY = 0;</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1414728</span>
+<div class="note">旧标签相关作用域在该合并提交出现。</div>
+<div class="mono count">CL1414728 · xd_ue4_engine · 2023-03-02 · XDMainLineUGS<br>[Engine][RQS] 1. 移除不需要的 XD_PC_RENDERING_MULTI_FRESH_RATE 2. 添加 XD_TOOL_GET_RESOLUTIONS_FROM_SPECIFIED_MONITOR_ID 获取所有显示器的分辨率列表 3. 添加 XD_BUG_FIX_MOUSE_LEAVE_WINDOW_WHEN_CLICK_FASTLY 修复快速点击Button不响应的Bug 4. 特效降频功能完善和重构代码（不可见粒子 每5帧更新一次） 5. 材质实例上支持通过UseOutline选项开关Outline效果 6. XD_TOOL_MOBILE_HARDWARD_OCCLUSION_CULLING 重命名为 XD_OPT_MOBILE_CONTROLL_HARDWARD_OCCLUSION_CULLING 7. 当特效的透明度很小的时候，将整个特效关联的Opaque和Translucency材质全部不显示 8. XD_TOOL_PRE_TICK_ON_SLATE_LOADING_TIME 重命名为 XD_TOOL_ADD_DELEGATES_PRE_TICK_ON_SLATE_LOADING_TIME 9. 添加XD_BUG_FIX_CHAOSSOLVERACTOR_ICON_ERROR_WHEN_COOKING 修复打包时Chaos导致的Cook失败问题 1</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Core/Public/HAL/LowLevelMemTracker.h:234-236</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Public/HAL/LowLevelMemTracker.h:234" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">全局标签列举。</div>
+<pre class="code"><span class="cl"><span class="ln">231</span>	macro(ExtRunnableThreadRun,					&quot;ExtRunnableThreadRun&quot;,					NAME_None,											NAME_None,										-1)\</span><span class="cl"><span class="ln">232</span>	macro(ExtUpdateReflectionCaptureContent,	&quot;ExtUpdateReflectionCaptureContent&quot;,	NAME_None,											NAME_None,										-1)\</span><span class="cl"><span class="ln">233</span>	macro(ExtUpdateDeferredCaptures,			&quot;ExtUpdateDeferredCaptures&quot;,			NAME_None,											NAME_None,										-1)\</span><span class="cl hl"><span class="ln">234</span>	macro(ExtTikerTick,							&quot;ExtTikerTick&quot;,							NAME_None,											NAME_None,										-1)\</span><span class="cl hl"><span class="ln">235</span>	macro(ExtWorldTick,							&quot;ExtWorldTick&quot;,							NAME_None,											NAME_None,										-1)\</span><span class="cl hl"><span class="ln">236</span>	macro(ExtViewportDraw,						&quot;ExtViewportDraw&quot;,						NAME_None,											NAME_None,										-1)\</span><span class="cl"><span class="ln">237</span>    /* XD_OPT_LLMTAG_EXTENSIONS end */\</span><span class="cl"><span class="ln">238</span>	/* XD_MISC_LLM_GET_SMAPS_MEM begin */\</span><span class="cl"><span class="ln">239</span>	macro(SmapsPss,								&quot;SmapsPss&quot;,						GET_STATFNAME(STAT_SmapsPss),								NAME_None,										-1)\</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Core/Private/Containers/Ticker.cpp:59</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Containers/Ticker.cpp:59" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">Ticker 调度 scope。</div>
+<pre class="code"><span class="cl"><span class="ln">56</span>void FTicker::Tick(float DeltaTime)</span><span class="cl"><span class="ln">57</span>{</span><span class="cl"><span class="ln">58</span>#if XD_OPT_LLMTAG_EXTENSIONS</span><span class="cl hl"><span class="ln">59</span>    LLM_SCOPE(ELLMTag::ExtTikerTick);</span><span class="cl"><span class="ln">60</span>#endif</span><span class="cl"><span class="ln">61</span>	SCOPE_TIME_GUARD(TEXT(&quot;FTicker::Tick&quot;));</span><span class="cl"><span class="ln">62</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Core/Private/Windows/WindowsRunnableThread.cpp:71</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Windows/WindowsRunnableThread.cpp:71" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">只在 Windows Run。</div>
+<pre class="code"><span class="cl"><span class="ln">68</span>uint32 FRunnableThreadWin::Run()</span><span class="cl"><span class="ln">69</span>{</span><span class="cl"><span class="ln">70</span>#if XD_OPT_LLMTAG_EXTENSIONS</span><span class="cl hl"><span class="ln">71</span>    LLM_SCOPE(ELLMTag::ExtRunnableThreadRun);</span><span class="cl"><span class="ln">72</span>#endif</span><span class="cl"><span class="ln">73</span> </span><span class="cl"><span class="ln">74</span>	// Assume we&#x27;ll fail init</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Private/LevelTick.cpp:1390</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/LevelTick.cpp:1390" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">并未启用 WorldTick。</div>
+<pre class="code"><span class="cl"><span class="ln">1387</span>void UWorld::Tick( ELevelTick TickType, float DeltaSeconds )</span><span class="cl"><span class="ln">1388</span>{</span><span class="cl"><span class="ln">1389</span>#if XD_OPT_LLMTAG_EXTENSIONS</span><span class="cl hl"><span class="ln">1390</span>    // LLM_SCOPE(ELLMTag::ExtWorldTick);</span><span class="cl"><span class="ln">1391</span>#endif</span><span class="cl"><span class="ln">1392</span> </span><span class="cl"><span class="ln">1393</span>#if XD_OIT_SORTKEY</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-partial">部分覆盖</span></h2>
+<div class="panel"><p>UE5 的 LLM_DEFINE_TAG／LLM_SCOPE_BYTAG 支持有名字的项目标签，不必扩公共 enum。目标 TSTicker、Windows Runnable、反射和场景捕获入口仍在，但后端任务异步，父 scope 不能代表整个任务开销。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Public/HAL/LowLevelMemTracker.h:437</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Public/HAL/LowLevelMemTracker.h:437" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">用文件内唯一声明。</div>
+<pre class="code"><span class="cl"><span class="ln">434</span> * @param TagSet - (Optional) - ELLMTagSet</span><span class="cl"><span class="ln">435</span> *        The TagSet the FName is assigned to. Default is ELLMTagSet::None.</span><span class="cl"><span class="ln">436</span> */</span><span class="cl hl"><span class="ln">437</span>#define LLM_DEFINE_TAG(UniqueNameWithUnderscores, ...) FLLMTagDeclaration UE_JOIN(LLMTagDeclaration_, UniqueNameWithUnderscores)(TEXT(#UniqueNameWithUnderscores), ##__VA_ARGS__)</span><span class="cl"><span class="ln">438</span> </span><span class="cl"><span class="ln">439</span>/**</span><span class="cl"><span class="ln">440</span> * Statically define a tag which can be used in LLM_SCOPE_BYTAG or referenced by name in other LLM_SCOPEs.</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Public/HAL/LowLevelMemTracker.h:384</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Public/HAL/LowLevelMemTracker.h:384" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">在目标线程放命名 scope。</div>
+<pre class="code"><span class="cl"><span class="ln">381</span>#define LLM_SCOPE_BYNAME(Tag) 										static FName UE_JOIN(LLMScope_Name,__LINE__)(Tag);\</span><span class="cl"><span class="ln">382</span>																	FLLMScope SCOPE_NAME(UE_JOIN(LLMScope_Name,__LINE__), false /* bIsStatTag */, ELLMTagSet::None, ELLMTracker::Default);\</span><span class="cl"><span class="ln">383</span>																	UE_MEMSCOPE(UE_JOIN(LLMScope_Name,__LINE__));</span><span class="cl hl"><span class="ln">384</span>#define LLM_SCOPE_BYTAG(TagDeclName)								FLLMScope SCOPE_NAME(UE_JOIN(LLMTagDeclaration_, TagDeclName).GetUniqueName(), false /* bIsStatTag */, ELLMTagSet::None, ELLMTracker::Default);\</span><span class="cl"><span class="ln">385</span>																	UE_MEMSCOPE(UE_JOIN(LLMTagDeclaration_,TagDeclName).GetUniqueName());</span><span class="cl"><span class="ln">386</span>#define LLM_SCOPE_RENDER_RESOURCE(Tag)								static const FString UE_JOIN(LLMScope_NamePrefix,__LINE__)(TEXT(&quot;RenderResources.&quot;)); \</span><span class="cl"><span class="ln">387</span>																	FName UE_JOIN(LLMScope_Name,__LINE__)(UE_JOIN(LLMScope_NamePrefix, __LINE__) + (Tag ? Tag : TEXT(&quot;Unknown&quot;))); \</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Containers/Ticker.cpp:60</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Containers/Ticker.cpp:60" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">线程安全迭代器入口。</div>
+<pre class="code"><span class="cl"><span class="ln">57</span>	});</span><span class="cl"><span class="ln">58</span>}</span><span class="cl"><span class="ln">59</span> </span><span class="cl hl"><span class="ln">60</span>void FTSTicker::Tick(float DeltaTime)</span><span class="cl"><span class="ln">61</span>{</span><span class="cl"><span class="ln">62</span>	SCOPE_TIME_GUARD(TEXT(&quot;FTSTicker::Tick&quot;));</span><span class="cl"><span class="ln">63</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Components/SceneCaptureComponent.cpp:520</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Components/SceneCaptureComponent.cpp:520" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">具体创建场景渲染工作的内部入口。</div>
+<pre class="code"><span class="cl"><span class="ln">517</span>	SceneRenderBuilder-&gt;Execute();</span><span class="cl"><span class="ln">518</span>}</span><span class="cl"><span class="ln">519</span> </span><span class="cl hl"><span class="ln">520</span>void SceneCaptureUpdateDeferredCapturesInternal(FSceneInterface* Scene, TConstArrayView&lt;const FSceneViewFamily*&gt; ViewFamilies, ISceneRenderBuilder&amp; SceneRenderBuilder)</span><span class="cl"><span class="ln">521</span>{</span><span class="cl"><span class="ln">522</span>	TRACE_CPUPROFILER_EVENT_SCOPE(SceneCaptureUpdateDeferredCapturesInternal);</span><span class="cl"><span class="ln">523</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/UnrealEngine.cpp:12380</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/UnrealEngine.cpp:12380" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">Viewport 循环中的实际绘制入口。</div>
+<pre class="code"><span class="cl"><span class="ln">12377</span> </span><span class="cl"><span class="ln">12378</span>	for (const TSharedRef&lt;FViewport&gt;&amp; Viewport : ViewportsCopy)</span><span class="cl"><span class="ln">12379</span>	{</span><span class="cl hl"><span class="ln">12380</span>		Viewport-&gt;Draw(bShouldPresent);</span><span class="cl"><span class="ln">12381</span>	}</span><span class="cl"><span class="ln">12382</span>}</span><span class="cl"><span class="ln">12383</span> </span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-upstream">改用上游接口</span></h2>
+<div class="panel"><p>标签能力复用上游；仅将被产品报表实际消费的同步 scope 保留到对应函数，迁移报表列名时做显式对照。不改 ELLMTag、UBT 和未启用的 WorldTick。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>复刻全局 enum 或在最顶层 Tick 下挂一个大标签：静态编号冲突、原本更具体的归因被吞掉，且切线程后的分配仍不在该标签下。</li><li>把父作用域结果与随后 GPU/RenderThread 标签直接相加当此功能独占开销：嵌套与跨线程生命周期不等价。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>每个翻译单元顶部引入 HAL/LowLevelMemTracker.h 并各声明一个独立 Tag；只在下面实际同步位置插 scope。</p><p class="count">宏去留：不再声明（UE5 UBT 宏表中不再声明）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Containers/Ticker.cpp:62</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Containers/Ticker.cpp:62" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">顶部定义 LLM_DEFINE_TAG(TorchLight_Ticker)；对照旧 ExtTikerTick 路径。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">58</span>}</span><span class="cl"><span class="ln">59</span> </span><span class="cl"><span class="ln">60</span>void FTSTicker::Tick(float DeltaTime)</span><span class="cl"><span class="ln">61</span>{</span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">62</span>	SCOPE_TIME_GUARD(TEXT(&quot;FTSTicker::Tick&quot;));</span><span class="cl"><span class="ln">63</span> </span><span class="cl"><span class="ln">64</span>	QUICK_SCOPE_CYCLE_COUNTER(STAT_FTicker_Tick);</span><span class="cl"><span class="ln">65</span> </span><span class="cl"><span class="ln">66</span>	const uint64 CurrentThreadId = ((uint64)FPlatformTLS::GetCurrentThreadId()) &lt;&lt; 32; // already prepared to be used in `FElement::State`</span><span class="cl"><span class="ln">67</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c434">复制</button></div><pre class="paste" id="c434">LLM_SCOPE_BYTAG(TorchLight_Ticker);</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Windows/WindowsRunnableThread.cpp:164</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Windows/WindowsRunnableThread.cpp:164" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">顶部定义 LLM_DEFINE_TAG(TorchLight_WindowsRunnable)，在 Run 调用外加一对独立花括号包住这两行，不继续归因后续清理。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">161</span>		// Setup TLS for this thread, used by FTlsAutoCleanup objects.</span><span class="cl"><span class="ln">162</span>		SetTls();</span><span class="cl"><span class="ln">163</span> </span><span class="cl hl"><span class="ln">164</span>		ExitCode = Runnable-&gt;Run();</span><span class="cl"><span class="ln">165</span> </span><span class="cl"><span class="ln">166</span>		// Allow any allocated resources to be cleaned up</span><span class="cl"><span class="ln">167</span>		Runnable-&gt;Exit();</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c435">复制</button></div><pre class="paste" id="c435">{
+    LLM_SCOPE_BYTAG(TorchLight_WindowsRunnable);
+    ExitCode = Runnable-&gt;Run();
+}</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Components/ReflectionCaptureComponent.cpp:1190</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Components/ReflectionCaptureComponent.cpp:1190" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">对应函数体第一行 Scope TorchLight_ReflectionCapture；在同 TU 定义，命名仅指发送线程的工作。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">1186</span>		bNeedsRecaptureOrUpload = true; </span><span class="cl"><span class="ln">1187</span>	}</span><span class="cl"><span class="ln">1188</span>}</span><span class="cl"><span class="ln">1189</span> </span><span class="cl hl"><span class="ln">1190</span>void UReflectionCaptureComponent::UpdateReflectionCaptureContents(UWorld* WorldToUpdate, const TCHAR* CaptureReason, bool bVerifyOnlyCapturing, bool bCapturingForMobile, bool bInsideTick)</span><span class="cl"><span class="ln">1191</span>{</span><span class="cl"><span class="ln">1192</span>	if (WorldToUpdate &amp;&amp; WorldToUpdate-&gt;Scene</span><span class="cl"><span class="ln">1193</span>		// Don&#x27;t capture and read back capture contents if we are currently doing async shader compiling</span><span class="cl"><span class="ln">1194</span>		// This will keep the update requests in the queue until compiling finishes</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c436">复制</button></div><pre class="paste" id="c436">LLM_SCOPE_BYTAG(TorchLight_ReflectionCapture);</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 4</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/Components/SceneCaptureComponent.cpp:522</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/Components/SceneCaptureComponent.cpp:522" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">顶部定义 LLM_DEFINE_TAG(TorchLight_DeferredSceneCapture)；只覆盖同步收集部分。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">517</span>	SceneRenderBuilder-&gt;Execute();</span><span class="cl"><span class="ln">518</span>}</span><span class="cl"><span class="ln">519</span> </span><span class="cl"><span class="ln">520</span>void SceneCaptureUpdateDeferredCapturesInternal(FSceneInterface* Scene, TConstArrayView&lt;const FSceneViewFamily*&gt; ViewFamilies, ISceneRenderBuilder&amp; SceneRenderBuilder)</span><span class="cl"><span class="ln">521</span>{</span><span class="cl hl"><span class="ln">522</span>	TRACE_CPUPROFILER_EVENT_SCOPE(SceneCaptureUpdateDeferredCapturesInternal);</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">523</span> </span><span class="cl"><span class="ln">524</span>	FScopeLock ScopeLock(&amp;SceneCapturesToUpdateMapCS);</span><span class="cl"><span class="ln">525</span>	UWorld* World = Scene-&gt;GetWorld();</span><span class="cl"><span class="ln">526</span>	if (!World || SceneCapturesToUpdateMap.Num() == 0)</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c437">复制</button></div><pre class="paste" id="c437">LLM_SCOPE_BYTAG(TorchLight_DeferredSceneCapture);</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 5</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/UnrealEngine.cpp:12380</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/UnrealEngine.cpp:12380" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">顶部定义 LLM_DEFINE_TAG(TorchLight_ViewportDraw)；不把整个 RedrawViewports 的数组准备算给 Viewport Draw。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">12376</span>	FScopeLock ScopeLock(SlateRenderer-&gt;GetResourceCriticalSection());</span><span class="cl"><span class="ln">12377</span> </span><span class="cl"><span class="ln">12378</span>	for (const TSharedRef&lt;FViewport&gt;&amp; Viewport : ViewportsCopy)</span><span class="cl"><span class="ln">12379</span>	{</span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">12380</span>		Viewport-&gt;Draw(bShouldPresent);</span><span class="cl"><span class="ln">12381</span>	}</span><span class="cl"><span class="ln">12382</span>}</span><span class="cl"><span class="ln">12383</span> </span><span class="cl"><span class="ln">12384</span>void UEngine::EnableScreenSaver( bool bEnable )</span><span class="cl"><span class="ln">12385</span>{</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c438">复制</button></div><pre class="paste" id="c438">LLM_SCOPE_BYTAG(TorchLight_ViewportDraw);</pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>Default/Platform、CPU/GPU、提交线程/RHI 执行的统计画独立列；仅测试需要的作用域，不新增 WorldTick 或所有平台 Runnable 的泛采样。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>开启 LLM 与 Memory Insights 后分别触发五条工作，检查命名 tag 出现、线程正确、退出后不泄漏到后续分配；关闭 LLM 检查正常编译。</li><li>对照多世界、关卡切换、并发捕获和多个 Viewport 的占用与 CPU 开销；报告中不把不存在的旧 ExtWorldTick 列算零。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-02</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 6 个 #if 块（7 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Containers/Ticker.cpp:58"><code>Source/Runtime/Core/Private/Containers/Ticker.cpp</code></a></td><td>58-60</td><td><code>#if XD_OPT_LLMTAG_EXTENSIONS</code></td><td class="count">CL1414728</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Windows/WindowsRunnableThread.cpp:70"><code>Source/Runtime/Core/Private/Windows/WindowsRunnableThread.cpp</code></a></td><td>70-72</td><td><code>#if XD_OPT_LLMTAG_EXTENSIONS</code></td><td class="count">CL1414728</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Components/ReflectionCaptureComponent.cpp:1032"><code>Source/Runtime/Engine/Private/Components/ReflectionCaptureComponent.cpp</code></a></td><td>1032-1034</td><td><code>#if XD_OPT_LLMTAG_EXTENSIONS</code></td><td class="count">CL1414728</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Components/SceneCaptureComponent.cpp:386"><code>Source/Runtime/Engine/Private/Components/SceneCaptureComponent.cpp</code></a></td><td>386-388</td><td><code>#if XD_OPT_LLMTAG_EXTENSIONS</code></td><td class="count">CL1414728</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/GameEngine.cpp:707"><code>Source/Runtime/Engine/Private/GameEngine.cpp</code></a></td><td>707-709</td><td><code>#if XD_OPT_LLMTAG_EXTENSIONS</code></td><td class="count">CL1414728</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/LevelTick.cpp:1389"><code>Source/Runtime/Engine/Private/LevelTick.cpp</code></a></td><td>1389-1391</td><td><code>#if XD_OPT_LLMTAG_EXTENSIONS</code></td><td class="count">CL1414728, CL2174416</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

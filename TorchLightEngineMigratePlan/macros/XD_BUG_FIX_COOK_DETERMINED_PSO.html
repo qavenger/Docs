@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_BUG_FIX_COOK_DETERMINED_PSO · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_BUG_FIX_COOK_DETERMINED_PSO</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">稳定离线 Cook PSO 文件的内容与 GUID</p>
+<p><span class="chip d-carry">处置：携带补丁并反馈上游</span> <span class="chip u-absent">UE5：上游没有/问题仍在</span> <span class="chip f-keep">保留同名宏 = 1</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">着色器 / ShaderLib / PSO</span> <span class="chip">根因：UE4.26 自身缺陷</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:431</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:431" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDFixBugFeatures</code> = <b>1</b></div>
+<div>作者</div><div>Lu Xun</div>
+<div>定义提交</div><div class="mono">CL1232853 · 2022-11-18 · xd_ue4_engine / tl_LuXun_MainLine<br><span class="count">[XDE][LuXun] 修复PSO cook结果不稳定的问题，根据PSO内容计算Guid而不每次都重新生成</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Generate determined stable.upipelinecache
+Jira: https://xindong.atlassian.net/browse/UE4-3865</pre></div>
+<div>引用规模</div><div>引擎 2 个 #if 块 / 2 行 / 1 个文件；游戏工程 0 行</div>
+<div>相关宏</div><div><a class="mono" href="XD_BUG_FIX_PSO_INCREMENTAL_SAVE_TOC_GUID.html">XD_BUG_FIX_PSO_INCREMENTAL_SAVE_TOC_GUID</a></div>
+</div>
+<h2>根因总结 <span class="chip">UE4.26 自身缺陷</span></h2>
+<div class="panel"><p><b>为什么存在：</b>UE4-3865、CL1232853：稳定 PSO 源不变时，Cook 的 SavePipelineFileCacheFrom 仍给 .stable.upipelinecache 写随机 GUID，导致产物变化和不必要的包差分。后续 CL1235290 修正摘要输入。</p><p><b>改动机制：</b>旧宏先把 Header.Guid 清为默认值，填好输出 PSO 数据后，用版本一致的 FMemoryWriter 序列化 PSO 表和去随机化 header，算 MD5 组成 GUID，再将 TOC 各条的 FileGuid 回填为同一个 Header.Guid。这个路径只影响离线稳定 PSO 构建；它不保证散列表插入顺序或其他 header 字段稳定。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc p4">Perforce CL1232853</span>
+<div class="note">明确从每次随机 GUID 改为按 PSO 内容计算。</div>
+<div class="mono count">CL1232853 · xd_ue4_engine · 2022-11-18 · tl_LuXun_MainLine<br>[XDE][LuXun] 修复PSO cook结果不稳定的问题，根据PSO内容计算Guid而不每次都重新生成</div>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1235290</span>
+<div class="note">后续修正 PSO Cache Key 摘要输入。</div>
+<div class="mono count">CL1235290 · xd_ue4_engine · 2022-11-21 · tl_LuXun_MLEngine<br>[LuXun] PSO Cache Key计算多了一个0</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:429-431</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:429" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">需求和 Jira。</div>
+<pre class="code"><span class="cl"><span class="ln">426</span>        // https://xindong.atlassian.net/browse/UE4-3769</span><span class="cl"><span class="ln">427</span>        public static int XD_BUG_FIX_GENERATE_DETERMINED_MAP_BUILD_DATA_COOKING_RESULTS = 1;</span><span class="cl"><span class="ln">428</span> </span><span class="cl hl"><span class="ln">429</span>        // Generate determined stable.upipelinecache</span><span class="cl hl"><span class="ln">430</span>        // Jira: https://xindong.atlassian.net/browse/UE4-3865</span><span class="cl hl"><span class="ln">431</span>        public static int XD_BUG_FIX_COOK_DETERMINED_PSO = 1;</span><span class="cl"><span class="ln">432</span> </span><span class="cl"><span class="ln">433</span>        // Remove ULevel::CachedLevelCollection if it is not consistent with current ActiveLevelCollection of the UWorld</span><span class="cl"><span class="ln">434</span>        // Jira: https://xindong.atlassian.net/browse/UE4-3863</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:3731-3735</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:3731" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原版随机 GUID 的替换位置。</div>
+<pre class="code"><span class="cl"><span class="ln">3728</span>	Output.Header.GameVersion = GameVersion;</span><span class="cl"><span class="ln">3729</span>	Output.Header.Platform = Platform;</span><span class="cl"><span class="ln">3730</span>	Output.Header.TableOffset = 0;</span><span class="cl hl"><span class="ln">3731</span>#if XD_BUG_FIX_COOK_DETERMINED_PSO</span><span class="cl hl"><span class="ln">3732</span>    Output.Header.Guid = FGuid();</span><span class="cl hl"><span class="ln">3733</span>#else</span><span class="cl hl"><span class="ln">3734</span>    Output.Header.Guid = FGuid::NewGuid();</span><span class="cl hl"><span class="ln">3735</span>#endif</span><span class="cl"><span class="ln">3736</span>	Output.TOC.MetaData.Reserve(PSOs.Num());</span><span class="cl"><span class="ln">3737</span> </span><span class="cl"><span class="ln">3738</span>	for (const FPipelineCacheFileFormatPSO&amp; Item : PSOs)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:3793-3815</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:3793" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">序列化、摘要和 TOC FileGuid 回填。</div>
+<pre class="code"><span class="cl"><span class="ln">3790</span>		Output.TOC.MetaData.Add(Meta.Stats.PSOHash, Meta);</span><span class="cl"><span class="ln">3791</span>		Output.PSOs.Add(Meta.Stats.PSOHash, Item);</span><span class="cl"><span class="ln">3792</span>	}</span><span class="cl hl"><span class="ln">3793</span>#if XD_BUG_FIX_COOK_DETERMINED_PSO</span><span class="cl hl"><span class="ln">3794</span>    {</span><span class="cl hl"><span class="ln">3795</span>        // Generate determined Guid according to Output.PSOs and Output.Header</span><span class="cl hl"><span class="ln">3796</span>        TArray&lt;uint8&gt; PSOData;</span><span class="cl hl"><span class="ln">3797</span>        FMemoryWriter PSOAr(PSOData);</span><span class="cl hl"><span class="ln">3798</span>        PSOAr.SetGameNetVer(FPipelineCacheFileFormatCurrentVersion);</span><span class="cl hl"><span class="ln">3799</span>        PSOAr &lt;&lt; Output.PSOs;</span><span class="cl hl"><span class="ln">3800</span>        PSOAr &lt;&lt; Output.Header;</span><span class="cl hl"><span class="ln">3801</span>        FMD5 MD5Gen;</span><span class="cl hl"><span class="ln">3802</span>        MD5Gen.Update(PSOData.GetData(), PSOData.Num() * PSOData.GetTypeSize());</span><span class="cl hl"><span class="ln">3803</span>        uint32 Digest[4];</span><span class="cl hl"><span class="ln">3804</span>        MD5Gen.Final((uint8*)Digest);</span><span class="cl hl"><span class="ln">3805</span>        // FGuid::NewGuid() creates a version 4 UUID (at least on Windows), which will have the top 4 bits of the</span><span class="cl hl"><span class="ln">3806</span>        // second field set to 0100. We&#x27;ll set the top bit to 1 in the GUID we create, to ensure that we can never</span><span class="cl hl"><span class="ln">3807</span>        // have a collision with textures which use implicitly generated GUIDs.</span><span class="cl hl"><span class="ln">3808</span>        Digest[1] |= 0x80000000;</span><span class="cl hl"><span class="ln">3809</span>        Output.Header.Guid = FGuid(Digest[0], Digest[1], Digest[2], Digest[3]);</span><span class="cl hl"><span class="ln">3810</span>    }</span><span class="cl hl"><span class="ln">3811</span>    for (auto&amp; Pair : Output.TOC.MetaData)</span><span class="cl hl"><span class="ln">3812</span>    {</span><span class="cl hl"><span class="ln">3813</span>        Pair.Value.FileGuid = Output.Header.Guid;</span><span class="cl hl"><span class="ln">3814</span>    }</span><span class="cl hl"><span class="ln">3815</span>#endif</span><span class="cl"><span class="ln">3816</span> </span><span class="cl"><span class="ln">3817</span>	FArchive* FileWriter = IFileManager::Get().CreateFileWriter(*Path);</span><span class="cl"><span class="ln">3818</span>	if (!FileWriter)</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-absent">上游没有/问题仍在</span></h2>
+<div class="panel"><p>5.8.4 的 ShaderPipelineCacheTools Build 仍进入 SavePipelineFileCacheFrom，该函数继续 NewGuid；本地 origin/ue5-main（01ef4a357b54）与 origin/ue6-main（5bb55a83e915）也是如此。当前格式还序列化 LastGCUnixTime，离线函数未显式初始化它。直接照搬 UE4 摘要不能消除这项未初始化字段和 TSet 进来的非稳定顺序。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Editor/UnrealEd/Private/Commandlets/ShaderPipelineCacheToolsCommandlet.cpp:2259</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Editor/UnrealEd/Private/Commandlets/ShaderPipelineCacheToolsCommandlet.cpp:2259" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">命令的实际离线写入口。</div>
+<pre class="code"><span class="cl"><span class="ln">2256</span>		{</span><span class="cl"><span class="ln">2257</span>			UE_LOGF(LogShaderPipelineCacheTools, Fatal, &quot;Could not delete %ls&quot;, *OutputFilename);</span><span class="cl"><span class="ln">2258</span>		}</span><span class="cl hl"><span class="ln">2259</span>		if (!FPipelineFileCacheManager::SavePipelineFileCacheFrom(FShaderPipelineCache::GetGameVersionForPSOFileCache(), ShaderPlatform, OutputFilename, PSOs))</span><span class="cl"><span class="ln">2260</span>		{</span><span class="cl"><span class="ln">2261</span>			UE_LOGF(LogShaderPipelineCacheTools, Error, &quot;Failed to save %ls&quot;, *OutputFilename);</span><span class="cl"><span class="ln">2262</span>			return 1;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:4155-4167</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:4155" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">离线分支填入版本、平台和随机 GUID。</div>
+<pre class="code"><span class="cl"><span class="ln">4152</span>	return bAny;</span><span class="cl"><span class="ln">4153</span>}</span><span class="cl"><span class="ln">4154</span> </span><span class="cl hl"><span class="ln">4155</span>bool FPipelineFileCacheManager::SavePipelineFileCacheFrom(uint32 GameVersion, EShaderPlatform Platform, FString const&amp; Path, const TSet&lt;FPipelineCacheFileFormatPSO&gt;&amp; PSOs)</span><span class="cl hl"><span class="ln">4156</span>{</span><span class="cl hl"><span class="ln">4157</span>	FPipelineCacheFileData Output;</span><span class="cl hl"><span class="ln">4158</span>	Output.Header.Magic = FPipelineCacheFileFormatMagic;</span><span class="cl hl"><span class="ln">4159</span>	Output.Header.Version = FPipelineCacheFileFormatCurrentVersion;</span><span class="cl hl"><span class="ln">4160</span>	Output.Header.GameVersion = GameVersion;</span><span class="cl hl"><span class="ln">4161</span>	Output.Header.Platform = Platform;</span><span class="cl hl"><span class="ln">4162</span>	Output.Header.TableOffset = 0;</span><span class="cl hl"><span class="ln">4163</span>	Output.Header.Guid = FGuid::NewGuid();</span><span class="cl hl"><span class="ln">4164</span> </span><span class="cl hl"><span class="ln">4165</span>	Output.TOC.MetaData.Reserve(PSOs.Num());</span><span class="cl hl"><span class="ln">4166</span> </span><span class="cl hl"><span class="ln">4167</span>	for (const FPipelineCacheFileFormatPSO&amp; Item : PSOs)</span><span class="cl"><span class="ln">4168</span>	{</span><span class="cl"><span class="ln">4169</span>		FPipelineCacheFileFormatPSOMetaData Meta;</span><span class="cl"><span class="ln">4170</span>		Meta.Stats.PSOHash = GetTypeHash(Item);</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:295</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:295" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">当前版本会写入 GC 时间戳，离线没有 GC，明确置 0。</div>
+<pre class="code"><span class="cl"><span class="ln">292</span> </span><span class="cl"><span class="ln">293</span>		if (Info.Version &gt;= (uint32)EPipelineCacheFileFormatVersions::LastUsedTime)</span><span class="cl"><span class="ln">294</span>		{</span><span class="cl hl"><span class="ln">295</span>			Ar &lt;&lt; Info.LastGCUnixTime;</span><span class="cl"><span class="ln">296</span>		}</span><span class="cl"><span class="ln">297</span> </span><span class="cl"><span class="ln">298</span>		return Ar;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:4234-4257</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:4234" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">描述体写出顺序由 TOC 迭代顺序决定。</div>
+<pre class="code"><span class="cl"><span class="ln">4231</span> </span><span class="cl"><span class="ln">4232</span>	uint64 PSOOffset = (uint64)FileWriter-&gt;Tell();</span><span class="cl"><span class="ln">4233</span> </span><span class="cl hl"><span class="ln">4234</span>	for (auto&amp; Entry : Output.TOC.MetaData)</span><span class="cl hl"><span class="ln">4235</span>	{</span><span class="cl hl"><span class="ln">4236</span>		FPipelineCacheFileFormatPSO&amp; PSO = Output.PSOs.FindChecked(Entry.Key);</span><span class="cl hl"><span class="ln">4237</span> </span><span class="cl hl"><span class="ln">4238</span>		uint32 PSOHash = Entry.Key;</span><span class="cl hl"><span class="ln">4239</span> </span><span class="cl hl"><span class="ln">4240</span>		Entry.Value.FileOffset = PSOOffset;</span><span class="cl hl"><span class="ln">4241</span>		Entry.Value.FileGuid = Output.Header.Guid;</span><span class="cl hl"><span class="ln">4242</span> </span><span class="cl hl"><span class="ln">4243</span>		TArray&lt;uint8&gt; Bytes;</span><span class="cl hl"><span class="ln">4244</span>		FMemoryWriter Wr(Bytes);</span><span class="cl hl"><span class="ln">4245</span>		Wr.SetGameNetVer(FPipelineCacheFileFormatCurrentVersion);</span><span class="cl hl"><span class="ln">4246</span>		Wr &lt;&lt; PSO;</span><span class="cl hl"><span class="ln">4247</span> </span><span class="cl hl"><span class="ln">4248</span>		FileWriter-&gt;Serialize(Bytes.GetData(), Wr.TotalSize());</span><span class="cl hl"><span class="ln">4249</span> </span><span class="cl hl"><span class="ln">4250</span>		Entry.Value.FileSize = Wr.TotalSize();</span><span class="cl hl"><span class="ln">4251</span>		PSOOffset += Entry.Value.FileSize;</span><span class="cl hl"><span class="ln">4252</span>	}</span><span class="cl hl"><span class="ln">4253</span> </span><span class="cl hl"><span class="ln">4254</span>	FileWriter-&gt;Seek(0);</span><span class="cl hl"><span class="ln">4255</span> </span><span class="cl hl"><span class="ln">4256</span>	Output.Header.TableOffset = PSOOffset;</span><span class="cl hl"><span class="ln">4257</span>	*FileWriter &lt;&lt; Output.Header;</span><span class="cl"><span class="ln">4258</span> </span><span class="cl"><span class="ln">4259</span>	FileWriter-&gt;Seek(PSOOffset);</span><span class="cl"><span class="ln">4260</span>	*FileWriter &lt;&lt; Output.TOC;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:3366</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:3366" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">同时挂载同 GUID 的两个缓存会撞唯一性检查。</div>
+<pre class="code"><span class="cl"><span class="ln">3363</span>			{</span><span class="cl"><span class="ln">3364</span>				UE_LOGF(LogRHI, Display, &quot;FPipelineCacheFile[%ls] opened %ls, filename %ls, guid %ls. &quot;, *Key, *CacheName, *NewFileCache-&gt;GetCacheFilename(), *NewFileCache-&gt;GetFileGuid().ToString());</span><span class="cl"><span class="ln">3365</span>				FileCacheMap.Add(Key, MoveTemp(NewFileCache));</span><span class="cl hl"><span class="ln">3366</span>				check(!GameGuidToCacheKey.Contains(OutGameFileGuid));</span><span class="cl"><span class="ln">3367</span>				GameGuidToCacheKey.Add(OutGameFileGuid, Key);</span><span class="cl"><span class="ln">3368</span>			}</span><span class="cl"><span class="ln">3369</span>		}</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-carry">携带补丁并反馈上游</span></h2>
+<div class="panel"><p>目标版仍有离线产物不稳定。只给该入口携带同名宏控制的可重复写出补丁；用最小 Build 命令、差异 header 和乱序输入用例向 Epic 反馈。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>只把 FGuid::NewGuid 改成常量或只哈希 PSO 数量：不同内容会共用文件身份，多个 bundled cache 共存时可能覆盖归属或触发 GUID 唯一性检查。</li><li>直接复用散列表迭代顺序做摘要，或仅稳定摘要但不固定写出顺序：相同 PSO 集合换插入顺序仍可能产字节差异。</li><li>按原样哈希 UE5 header：随机 GUID 和未初始化的 LastGCUnixTime 仍污染摘要。只覆写 Header.Guid 而不回填 TOC 也会把运行时读取路由到错误缓存。</li><li>给所有 PSO 存盘入口固定 GUID：运行期用户缓存身份和 Incremental 的文件引用不能随本方案改变。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>只改 SavePipelineFileCacheFrom：固定空闲 GC 字段和 TOC 排序，在写出过程中哈希描述体，再加固定 GUID 占位下的 header 与 TOC 字节生成最终 GUID；最后用相同 GUID 写回 header/TOC。保留格式版本，与运行期保存分离。</p><p class="count">宏去留：保留同名宏（UE5 UBT 宏表中声明 <code>XD_BUG_FIX_COOK_DETERMINED_PSO = 1</code>，见 <a href="../ubt.html">UBT 方案</a>）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:26</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:26" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">显式引入 FMD5。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">21</span>#include &quot;HAL/IConsoleManager.h&quot;</span><span class="cl"><span class="ln">22</span>#include &quot;Misc/EngineVersion.h&quot;</span><span class="cl"><span class="ln">23</span>#include &quot;HAL/PlatformFile.h&quot;</span><span class="cl"><span class="ln">24</span>#include &quot;Serialization/MemoryReader.h&quot;</span><span class="cl"><span class="ln">25</span>#include &quot;Misc/CommandLine.h&quot;</span><span class="cl hl"><span class="ln">26</span>#include &quot;Serialization/MemoryWriter.h&quot;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">27</span>#include &quot;DataDrivenShaderPlatformInfo.h&quot;</span><span class="cl"><span class="ln">28</span>#include &quot;Misc/ScopeRWLock.h&quot;</span><span class="cl"><span class="ln">29</span>#include &quot;Misc/Paths.h&quot;</span><span class="cl"><span class="ln">30</span>#include &quot;Async/AsyncFileHandle.h&quot;</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c73">复制</button></div><pre class="paste" id="c73">#if XD_BUG_FIX_COOK_DETERMINED_PSO
+#include &quot;Misc/SecureHash.h&quot;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:4163</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:4163" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">非零占位保留现有 Meta 校验；文件最终有效身份在回写前计算。离线文件没有用户缓存 GC 时间。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">4160</span>	Output.Header.GameVersion = GameVersion;</span><span class="cl"><span class="ln">4161</span>	Output.Header.Platform = Platform;</span><span class="cl"><span class="ln">4162</span>	Output.Header.TableOffset = 0;</span><span class="cl hl"><span class="ln">4163</span>	Output.Header.Guid = FGuid::NewGuid();</span><span class="cl"><span class="ln">4164</span> </span><span class="cl"><span class="ln">4165</span>	Output.TOC.MetaData.Reserve(PSOs.Num());</span><span class="cl"><span class="ln">4166</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c74">复制</button></div><pre class="paste" id="c74">#if XD_BUG_FIX_COOK_DETERMINED_PSO
+	Output.Header.LastGCUnixTime = 0;
+	Output.Header.Guid = FGuid(0, 0, 0, 1);
+#else
+	Output.Header.Guid = FGuid::NewGuid();
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:4219</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:4219" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">保留当前格式的 32 位键，检测碰撞而不默默选择最后一个不同 descriptor。若在生产发现碰撞，单独排查 PSO hash 定义/格式，不在本补丁里重编号。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">4214</span>				check(false);</span><span class="cl"><span class="ln">4215</span>				break;</span><span class="cl"><span class="ln">4216</span>			}</span><span class="cl"><span class="ln">4217</span>		}</span><span class="cl"><span class="ln">4218</span> </span><span class="cl hl"><span class="ln">4219</span>		check(Meta.FileGuid != FGuid());</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">4220</span>		Output.TOC.MetaData.Add(Meta.Stats.PSOHash, Meta);</span><span class="cl"><span class="ln">4221</span>		Output.PSOs.Add(Meta.Stats.PSOHash, Item);</span><span class="cl"><span class="ln">4222</span>	}</span><span class="cl"><span class="ln">4223</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c75">复制</button></div><pre class="paste" id="c75">#if XD_BUG_FIX_COOK_DETERMINED_PSO
+		if (Output.PSOs.Contains(Meta.Stats.PSOHash))
+		{
+			UE_LOGF(LogRHI, Error, &quot;Duplicate stable PSO hash %u while saving the pipeline cache&quot;, Meta.Stats.PSOHash);
+			return false;
+		}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 4</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:4224</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:4224" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">与常用 MostToLeastUsed 语义一致；同 bind count 按唯一 PSOHash 排序。下方正文和 TOC 使用同一有序表。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">4220</span>		Output.TOC.MetaData.Add(Meta.Stats.PSOHash, Meta);</span><span class="cl"><span class="ln">4221</span>		Output.PSOs.Add(Meta.Stats.PSOHash, Item);</span><span class="cl"><span class="ln">4222</span>	}</span><span class="cl"><span class="ln">4223</span> </span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">4224</span>	FArchive* FileWriter = IFileManager::Get().CreateFileWriter(*Path);</span><span class="cl"><span class="ln">4225</span>	if (!FileWriter)</span><span class="cl"><span class="ln">4226</span>	{</span><span class="cl"><span class="ln">4227</span>		return false;</span><span class="cl"><span class="ln">4228</span>	}</span><span class="cl"><span class="ln">4229</span>	FileWriter-&gt;SetGameNetVer(FPipelineCacheFileFormatCurrentVersion);</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c76">复制</button></div><pre class="paste" id="c76">#if XD_BUG_FIX_COOK_DETERMINED_PSO
+	Output.TOC.MetaData.ValueSort([](const FPipelineCacheFileFormatPSOMetaData&amp; Left, const FPipelineCacheFileFormatPSOMetaData&amp; Right)
+	{
+		if (Left.Stats.TotalBindCount != Right.Stats.TotalBindCount)
+		{
+			return Left.Stats.TotalBindCount &gt; Right.Stats.TotalBindCount;
+		}
+		return Left.Stats.PSOHash &lt; Right.Stats.PSOHash;
+	});
+	Output.TOC.SortedOrder = FPipelineFileCacheManager::PSOOrder::MostToLeastUsed;
+	FMD5 ContentHash;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 5</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:4248</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:4248" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">复用实际写出的 descriptor 序列，不另序列化 PSO 的无序 TMap。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">4243</span>		TArray&lt;uint8&gt; Bytes;</span><span class="cl"><span class="ln">4244</span>		FMemoryWriter Wr(Bytes);</span><span class="cl"><span class="ln">4245</span>		Wr.SetGameNetVer(FPipelineCacheFileFormatCurrentVersion);</span><span class="cl"><span class="ln">4246</span>		Wr &lt;&lt; PSO;</span><span class="cl"><span class="ln">4247</span> </span><span class="cl hl"><span class="ln">4248</span>		FileWriter-&gt;Serialize(Bytes.GetData(), Wr.TotalSize());</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">4249</span> </span><span class="cl"><span class="ln">4250</span>		Entry.Value.FileSize = Wr.TotalSize();</span><span class="cl"><span class="ln">4251</span>		PSOOffset += Entry.Value.FileSize;</span><span class="cl"><span class="ln">4252</span>	}</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c77">复制</button></div><pre class="paste" id="c77">#if XD_BUG_FIX_COOK_DETERMINED_PSO
+		ContentHash.Update(Bytes.GetData(), Bytes.Num());
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 6</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:4257</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:4257" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">在 TableOffset 与各项 FileOffset/FileSize 已设置后计算摘要。TOC serializer 可能改写 FileGuid，所以仅用本地快照计算；真实 TOC 写出前回填新身份。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">4253</span> </span><span class="cl"><span class="ln">4254</span>	FileWriter-&gt;Seek(0);</span><span class="cl"><span class="ln">4255</span> </span><span class="cl"><span class="ln">4256</span>	Output.Header.TableOffset = PSOOffset;</span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">4257</span>	*FileWriter &lt;&lt; Output.Header;</span><span class="cl"><span class="ln">4258</span> </span><span class="cl"><span class="ln">4259</span>	FileWriter-&gt;Seek(PSOOffset);</span><span class="cl"><span class="ln">4260</span>	*FileWriter &lt;&lt; Output.TOC;</span><span class="cl"><span class="ln">4261</span> </span><span class="cl"><span class="ln">4262</span>	FileWriter-&gt;Flush();</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c78">复制</button></div><pre class="paste" id="c78">#if XD_BUG_FIX_COOK_DETERMINED_PSO
+	TArray64&lt;uint8&gt; IdentityData;
+	FMemoryWriter64 IdentityArchive(IdentityData, true);
+	IdentityArchive.SetGameNetVer(FPipelineCacheFileFormatCurrentVersion);
+	FPipelineCacheFileFormatTOC IdentityTOC = Output.TOC;
+	IdentityArchive &lt;&lt; Output.Header;
+	IdentityArchive &lt;&lt; IdentityTOC;
+	ContentHash.Update(IdentityData.GetData(), IdentityData.Num());
+
+	uint8 Digest[16];
+	ContentHash.Final(Digest);
+	const auto ReadWord = [&amp;Digest](int32 Offset) -&gt; uint32
+	{
+		return uint32(Digest[Offset]) | (uint32(Digest[Offset + 1]) &lt;&lt; 8) |
+			(uint32(Digest[Offset + 2]) &lt;&lt; 16) | (uint32(Digest[Offset + 3]) &lt;&lt; 24);
+	};
+	Output.Header.Guid = FGuid(ReadWord(0), ReadWord(4) | 0x80000000u, ReadWord(8), ReadWord(12));
+	for (auto&amp; Entry : Output.TOC.MetaData)
+	{
+		Entry.Value.FileGuid = Output.Header.Guid;
+	}
+#endif</pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>Header 和 TOC 认识的是同一缓存身份；它不是安全签名。完全相同的文件现在刻意生成相同 GUID，staging 不可把相同文件当成两个不同 cache key 同时打开；先按内容去重。不同 release/平台不能沿用 UE4 产物。</li><li>比较固定工具链、输入 shader key、平台、格式版本及 UsageMask/BindCount。此处的确定性不代替上游 PSO 去重、合并流程、用户缓存或 ShaderLibrary 的确定性检查。</li><li>TOC 摘要使用一个本地副本及临时缓冲；用最大 Cook PSO 文件压测峰值与构建耗时。先不要改全局 TOC 序列化。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>用同一组 .stablepc.csv/.shk 执行两次 UnrealEditor-Cmd -run=ShaderPipelineCacheTools Build &lt;输入&gt; &lt;输出.upipelinecache&gt;，换进程和输出路径，断言 Get-FileHash -Algorithm SHA256 相同；调换输入文件及记录顺序再比。宏=0 的上游行为作为对照。</li><li>修改一个 descriptor、UsageMask 或实际写入的 BindCount 时 GUID 与产物摘要应变化；用同版本 Dump 和运行时打开验证每条 TOC FileGuid 与 Header.Guid 一致、所有偏移可读。</li><li>用不同内容的两个 bundled cache 同时随 shader library 加载，验证可预编译、无 GameGuidToCacheKey 重复断言；再验证运行期用户增量保存不改变本流程。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-01</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 2 个 #if 块（1 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:3731"><code>Source/Runtime/RHI/Private/PipelineFileCache.cpp</code></a></td><td>3731-3735</td><td><code>#if XD_BUG_FIX_COOK_DETERMINED_PSO | #else </code></td><td class="count">CL1232853</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/RHI/Private/PipelineFileCache.cpp:3793"><code>Source/Runtime/RHI/Private/PipelineFileCache.cpp</code></a></td><td>3793-3815</td><td><code>#if XD_BUG_FIX_COOK_DETERMINED_PSO</code></td><td class="count">CL1232853, CL1235290</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

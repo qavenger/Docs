@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_FIX_BUG_ANDROID_GAMEPAD_INVALID_PTR · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_FIX_BUG_ANDROID_GAMEPAD_INVALID_PTR</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">手柄列表陈旧时跳过已断开的设备</p>
+<p><span class="chip d-upstream">处置：改用上游接口</span> <span class="chip u-fixed">UE5：上游已修复/已有等价</span> <span class="chip f-drop">不再声明</span> <span class="chip">工作量 S (&lt;0.5d)</span> <span class="chip">Android 平台</span> <span class="chip">根因：UE4.26 自身缺陷</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:137</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:137" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDFixBugFeatures</code> = <b>1</b></div>
+<div>作者</div><div>Ran Qingsen</div>
+<div>定义提交</div><div class="mono">CL1562481 · 2023-05-12 · xd_ue4_engine / tl_rqs_qa3<br><span class="count">[Engine][RQS][TORCHLIGHT-95775][整包非强更] 修复Android部分设备GamePad返回空指针的Bug</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Fix a nullptr crash bug with &#x27;android gamepad&#x27;
+https://xindong.atlassian.net/browse/UE4-4854</pre></div>
+<div>引用规模</div><div>引擎 0 个 #if 块 / 0 行 / 0 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">UE4.26 自身缺陷</span></h2>
+<div class="panel"><p><b>为什么存在：</b>TORCHLIGHT-95775/CL1562481 记录部分 Android 设备 GamePad 返回空指针。GameActivity 先取设备 ID 列表，再逐个取 InputDevice；中间一条失效时后续 getSources 解引用有风险。</p><p><b>改动机制：</b>UE4 查 AndroidThunkJava_IsGamepadAttached() 时，在 getDevice 得到 null 后 continue；宏名仅作 Java 注释，修补本身无条件存在。UBT 整数字段不控制 Java 代码，也不改变设备是否接入的事件协议。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:137</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:137" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原始宏名、定义和值。</div>
+<pre class="code"><span class="cl"><span class="ln">134</span> </span><span class="cl"><span class="ln">135</span>        // Fix a nullptr crash bug with &#x27;android gamepad&#x27;</span><span class="cl"><span class="ln">136</span>        // https://xindong.atlassian.net/browse/UE4-4854</span><span class="cl hl"><span class="ln">137</span>        public static int XD_FIX_BUG_ANDROID_GAMEPAD_INVALID_PTR = 1;</span><span class="cl"><span class="ln">138</span> </span><span class="cl"><span class="ln">139</span>        // Fix a nullptr crash bug with &#x27;ios gamepad&#x27;</span><span class="cl"><span class="ln">140</span>        // https://xindong.atlassian.net/browse/UE4-4868</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1562481</span>
+<div class="note">提交同时改变定义和 Android 活动模板。</div>
+<div class="mono count">CL1562481 · xd_ue4_engine · 2023-05-12 · tl_rqs_qa3<br>[Engine][RQS][TORCHLIGHT-95775][整包非强更] 修复Android部分设备GamePad返回空指针的Bug</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Build/Android/Java/src/com/epicgames/ue4/GameActivity.java.template:5483-5489</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Build/Android/Java/src/com/epicgames/ue4/GameActivity.java.template:5483" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">第 5485–5488 行跳过空条目，保留扫描其它 ID。</div>
+<pre class="code"><span class="cl"><span class="ln">5480</span>		int[] deviceIds = InputDevice.getDeviceIds();</span><span class="cl"><span class="ln">5481</span>		for (int deviceIndex=0; deviceIndex &lt; deviceIds.length; deviceIndex++)</span><span class="cl"><span class="ln">5482</span>		{</span><span class="cl hl"><span class="ln">5483</span>			InputDevice inputDevice = InputDevice.getDevice(deviceIds[deviceIndex]);</span><span class="cl hl"><span class="ln">5484</span>            // XD_FIX_BUG_ANDROID_GAMEPAD_INVALID_PTR - Begin</span><span class="cl hl"><span class="ln">5485</span>            if (inputDevice == null)</span><span class="cl hl"><span class="ln">5486</span>            {</span><span class="cl hl"><span class="ln">5487</span>                continue;</span><span class="cl hl"><span class="ln">5488</span>            }</span><span class="cl hl"><span class="ln">5489</span>            // XD_FIX_BUG_ANDROID_GAMEPAD_INVALID_PTR - End</span><span class="cl"><span class="ln">5490</span>            </span><span class="cl"><span class="ln">5491</span>			// is it a joystick, dpad, or gamepad?</span><span class="cl"><span class="ln">5492</span>			if (((inputDevice.getSources() &amp; InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD)</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-fixed">上游已修复/已有等价</span></h2>
+<div class="panel"><p>5.8.4 原生 GameActivity 仍查询列表，但已经有精确同一路径的 null→continue，且筛掉键盘和指纹扫描仪等假手柄。本条不代表 Activity 中所有设备调试枚举都安全。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Build/Android/Java/src/com/epicgames/unreal/GameActivity.java.template:7430</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Build/Android/Java/src/com/epicgames/unreal/GameActivity.java.template:7430" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">同名 JNI 入口。</div>
+<pre class="code"><span class="cl"><span class="ln">7427</span>		}</span><span class="cl"><span class="ln">7428</span>	}</span><span class="cl"><span class="ln">7429</span> </span><span class="cl hl"><span class="ln">7430</span>	public boolean AndroidThunkJava_IsGamepadAttached()</span><span class="cl"><span class="ln">7431</span>	{</span><span class="cl"><span class="ln">7432</span>		int[] deviceIds = InputDevice.getDeviceIds();</span><span class="cl"><span class="ln">7433</span>		for (int deviceIndex=0; deviceIndex &lt; deviceIds.length; deviceIndex++)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Build/Android/Java/src/com/epicgames/unreal/GameActivity.java.template:7437-7440</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Build/Android/Java/src/com/epicgames/unreal/GameActivity.java.template:7437" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">目标同名查询已经跳过查询时失效设备。</div>
+<pre class="code"><span class="cl"><span class="ln">7434</span>		{</span><span class="cl"><span class="ln">7435</span>			InputDevice inputDevice = InputDevice.getDevice(deviceIds[deviceIndex]);</span><span class="cl"><span class="ln">7436</span>			// possible device id is invalid by time we try to use it above</span><span class="cl hl"><span class="ln">7437</span>			if (inputDevice == null)</span><span class="cl hl"><span class="ln">7438</span>			{</span><span class="cl hl"><span class="ln">7439</span>				continue;</span><span class="cl hl"><span class="ln">7440</span>			}</span><span class="cl"><span class="ln">7441</span> </span><span class="cl"><span class="ln">7442</span>			// is it a joystick, dpad, or gamepad?</span><span class="cl"><span class="ln">7443</span>			if (((inputDevice.getSources() &amp; InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Build/Android/Java/src/com/epicgames/unreal/GameActivity.java.template:7447-7448</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Build/Android/Java/src/com/epicgames/unreal/GameActivity.java.template:7447" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">同时保留目标更细的设备身份过滤。</div>
+<pre class="code"><span class="cl"><span class="ln">7444</span>                || ((inputDevice.getSources() &amp; InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK))</span><span class="cl"><span class="ln">7445</span>			{</span><span class="cl"><span class="ln">7446</span>				// make sure it isn&#x27;t actually a keyboard or finger scanner</span><span class="cl hl"><span class="ln">7447</span>				if ((inputDevice.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC)</span><span class="cl hl"><span class="ln">7448</span>					&amp;&amp; (!inputDevice.getName().equals(&quot;uinput-fpc&quot;)))</span><span class="cl"><span class="ln">7449</span>				{</span><span class="cl"><span class="ln">7450</span>					return true;</span><span class="cl"><span class="ln">7451</span>				}</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-upstream">改用上游接口</span></h2>
+<div class="panel"><p>沿用引擎模板及包名生成规则，删掉无效开关；如果项目另外覆盖 Activity 模板，仅核对它是否继承当前方法。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>有一个 ID 返回 null 就 return false：列表中还可能有另一个正常手柄。也不应拷整个 UE4 模板覆盖 UE5，会丢失键盘等设备过滤以及平台 Activity 的其它改动。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>去除 UE5 UBT 表条目，保留新模板内的 null guard 和后续类型过滤；检查项目 UPL、生成的 APK Java 是否完整使用该方法。</p><p class="count">宏去留：不再声明（UE5 UBT 宏表中不再声明）　·　工作量：S (&lt;0.5d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Build/Android/Java/src/com/epicgames/unreal/GameActivity.java.template:7437-7440</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Build/Android/Java/src/com/epicgames/unreal/GameActivity.java.template:7437" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">在生成目录读回对应 Java，确保没有旧模板覆盖。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">7433</span>		for (int deviceIndex=0; deviceIndex &lt; deviceIds.length; deviceIndex++)</span><span class="cl"><span class="ln">7434</span>		{</span><span class="cl"><span class="ln">7435</span>			InputDevice inputDevice = InputDevice.getDevice(deviceIds[deviceIndex]);</span><span class="cl"><span class="ln">7436</span>			// possible device id is invalid by time we try to use it above</span><span class="cl hl"><span class="ln">7437</span>			if (inputDevice == null)</span><span class="cl hl"><span class="ln">7438</span>			{</span><span class="cl hl"><span class="ln">7439</span>				continue;</span><span class="cl hl"><span class="ln">7440</span>			}</span><span class="cl"><span class="ln">7441</span> </span><span class="cl"><span class="ln">7442</span>			// is it a joystick, dpad, or gamepad?</span><span class="cl"><span class="ln">7443</span>			if (((inputDevice.getSources() &amp; InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD)</span><span class="cl"><span class="ln">7444</span>                || ((inputDevice.getSources() &amp; InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK))</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Build/Android/Java/src/com/epicgames/unreal/GameActivity.java.template:7447-7448</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Build/Android/Java/src/com/epicgames/unreal/GameActivity.java.template:7447" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">同时保留目标更细的设备身份过滤。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">7443</span>			if (((inputDevice.getSources() &amp; InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD)</span><span class="cl"><span class="ln">7444</span>                || ((inputDevice.getSources() &amp; InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK))</span><span class="cl"><span class="ln">7445</span>			{</span><span class="cl"><span class="ln">7446</span>				// make sure it isn&#x27;t actually a keyboard or finger scanner</span><span class="cl hl"><span class="ln">7447</span>				if ((inputDevice.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC)</span><span class="cl hl"><span class="ln">7448</span>					&amp;&amp; (!inputDevice.getName().equals(&quot;uinput-fpc&quot;)))</span><span class="cl"><span class="ln">7449</span>				{</span><span class="cl"><span class="ln">7450</span>					return true;</span><span class="cl"><span class="ln">7451</span>				}</span><span class="cl"><span class="ln">7452</span>			}</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">删除这些行</span>
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:137</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:137" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">只表示目标 UE5 UBT 表不声明此项；不更改 UE4。</div>
+<div class="codehdr">需删除的行（高亮）</div><pre class="code"><span class="cl"><span class="ln">134</span> </span><span class="cl"><span class="ln">135</span>        // Fix a nullptr crash bug with &#x27;android gamepad&#x27;</span><span class="cl"><span class="ln">136</span>        // https://xindong.atlassian.net/browse/UE4-4854</span><span class="cl hl"><span class="ln">137</span>        public static int XD_FIX_BUG_ANDROID_GAMEPAD_INVALID_PTR = 1;</span><span class="cl"><span class="ln">138</span> </span><span class="cl"><span class="ln">139</span>        // Fix a nullptr crash bug with &#x27;ios gamepad&#x27;</span><span class="cl"><span class="ln">140</span>        // https://xindong.atlassian.net/browse/UE4-4868</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>源码改的是检查是否有手柄的设备列表，不是 Android 所有 getDevice() 的通用机制；日志调试枚举的边界要另测。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>Android 真机有蓝牙手柄/第二只手柄时反复接入断开，分别多次触发 IsGamepadAttached 查询；无 Java NPE，失效条目不屏蔽仍在的手柄。</li><li>只有键盘、无手柄、系统广播延迟三个对照；从 Development logcat 验证真实返回和游戏输入图标一致。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-01</span></div>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

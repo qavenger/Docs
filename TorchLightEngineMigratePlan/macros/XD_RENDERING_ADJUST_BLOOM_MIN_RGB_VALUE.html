@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_RENDERING_ADJUST_BLOOM_MIN_RGB_VALUE · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_RENDERING_ADJUST_BLOOM_MIN_RGB_VALUE</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">将桌面高斯 Bloom 输入逐通道上限设为 100</p>
+<p><span class="chip d-port">处置：原样移植</span> <span class="chip u-partial">UE5：部分覆盖</span> <span class="chip f-keep">保留同名宏 = 1</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">渲染管线 / Pass / 后处理</span> <span class="chip">根因：产品/运营/合规策略</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:232</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:232" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDRenderingFeatures</code> = <b>1</b></div>
+<div>作者</div><div>Guo Dengji<div class="count">特效需求分段负责人为 Guo Dengji；CL1272111 的提交者是 Ran Qingsen（[RQS]，说明里标注 @大狗）。</div></div>
+<div>定义提交</div><div class="mono">CL1272111 · 2022-12-02 · xd_ue4_engine / tl_dev_rqs_01<br><span class="count">[RQS]特效亮度代码重构 1. 移除不必要的Bloom调整代码 2. Bloom的最小值 修改为100（@大狗） 3. 把RemapLuminanceScale的计算挪到C++计算</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Used to controll max particle&#x27;s luminance (work with XD_RENDEING_ADJUST_PARTICLE_LUMINANCE_AND_ALPHA)</pre></div>
+<div>引用规模</div><div>引擎 0 个 #if 块 / 2 行 / 1 个文件；游戏工程 0 行；Shader 侧：无 SetDefine 桥接（shader 内多为注释标记）</div>
+<div>相关宏</div><div><a class="mono" href="XD_RENDEING_ADJUST_PARTICLE_LUMINANCE_AND_ALPHA.html">XD_RENDEING_ADJUST_PARTICLE_LUMINANCE_AND_ALPHA</a></div>
+</div>
+<h2>根因总结 <span class="chip">产品/运营/合规策略</span></h2>
+<div class="panel"><p><b>为什么存在：</b>CL1272111 重构特效亮度，配置注释明确说明其与粒子亮度和透明度改造配合。它不是把 Bloom 触发阈值设成 100：为限制极亮特效对 Bloom 的贡献，改动把 Setup 输入 RGB 逐通道上限从 256×256 降到 100，再做亮度计算。提交描述的“最小值”与实际 min(100, RGB) 方向相反，应以代码为准。</p><p><b>改动机制：</b>UE4 在乘 OneOverPreExposure 后、转为 half3 以及计算 BloomThreshold 之前做 clamp，只改 Bloom 的中间输入，不写 SceneColor。对应 shader 行仅有 Begin/End 注释标记，没有 #if，宏表值为 0 也不会取消 shader 内的 clamp。桌面标准 Bloom 在 BloomThreshold&gt;-1 时才走 Setup；不替换移动端或卷积 Bloom。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:232</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:232" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">上一行说明与粒子亮度宏配套</div>
+<pre class="code"><span class="cl"><span class="ln">229</span> </span><span class="cl"><span class="ln">230</span>        /* ----------------------------------------------- Guo DengJi ------------------------------------- */</span><span class="cl"><span class="ln">231</span>        // Used to controll max particle&#x27;s luminance (work with XD_RENDEING_ADJUST_PARTICLE_LUMINANCE_AND_ALPHA)</span><span class="cl hl"><span class="ln">232</span>        public static int XD_RENDERING_ADJUST_BLOOM_MIN_RGB_VALUE = 1;</span><span class="cl"><span class="ln">233</span> </span><span class="cl"><span class="ln">234</span>        // Add a new shading model(Tochlight ToonLit)</span><span class="cl"><span class="ln">235</span>        public static int XD_RENDERING_TOON_LIT_SHADING_MODEL = 1;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Shaders/Private/PostProcessBloom.usf:50</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Shaders/Private/PostProcessBloom.usf:50" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原始 clamp 限定的是 RGB 上界，不是亮度阈值</div>
+<pre class="code"><span class="cl"><span class="ln">47</span>    	    </span><span class="cl"><span class="ln">48</span>// XD_RENDERING_ADJUST_BLOOM_MIN_RGB_VALUE - Begin</span><span class="cl"><span class="ln">49</span>    // SceneColor.rgb = min(float3(256 * 256, 256 * 256, 256 * 256), SceneColor.rgb); // instead use the below code</span><span class="cl hl"><span class="ln">50</span>    SceneColor.rgb = min(float3(100, 100, 100), SceneColor.rgb);</span><span class="cl"><span class="ln">51</span>// XD_RENDERING_ADJUST_BLOOM_MIN_RGB_VALUE - End</span><span class="cl"><span class="ln">52</span> </span><span class="cl"><span class="ln">53</span>	half3 LinearColor = SceneColor.rgb;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessing.cpp:895</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessing.cpp:895" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">UE4 无阈值路径不执行该 Setup</div>
+<pre class="code"><span class="cl"><span class="ln">892</span>			FBloomInputs PassInputs;</span><span class="cl"><span class="ln">893</span>			PassInputs.SceneColor = SceneColor;</span><span class="cl"><span class="ln">894</span> </span><span class="cl hl"><span class="ln">895</span>			const bool bBloomThresholdEnabled = View.FinalPostProcessSettings.BloomThreshold &gt; -1.0f;</span><span class="cl"><span class="ln">896</span> </span><span class="cl"><span class="ln">897</span>			if (SceneDownsampleChain.IsInitialized() &amp;&amp; !bBloomThresholdEnabled)</span><span class="cl"><span class="ln">898</span>			{</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1272111</span>
+<div class="note">2022-12-02 特效亮度重构，修改 PostProcessBloom.usf 与宏声明</div>
+<div class="mono count">CL1272111 · xd_ue4_engine · 2022-12-02 · tl_dev_rqs_01<br>[RQS]特效亮度代码重构 1. 移除不必要的Bloom调整代码 2. Bloom的最小值 修改为100（@大狗） 3. 把RemapLuminanceScale的计算挪到C++计算</div>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-partial">部分覆盖</span></h2>
+<div class="panel"><p>5.8.4 仍有 Gaussian Bloom Setup，但先恢复非预曝光输入，再可选执行局部曝光，PS 与 CS 共享 BloomSetupCommon。L56 的 half3 前没有 XD 的上限；BloomThreshold 是加权亮度门槛而不是每通道上界。阈值=-1 时可能因局部曝光进入 Setup；为保留 UE4 的适用范围，限制只落到 USE_THRESHOLD 变体。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Shaders/Private/PostProcessBloom.usf:39</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Shaders/Private/PostProcessBloom.usf:39" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">线性非预曝光位置</div>
+<pre class="code"><span class="cl"><span class="ln">36</span> </span><span class="cl"><span class="ln">37</span>float4 BloomSetupCommon(float2 UV, float2 ViewportUV, float2 ExposureScaleMiddleGreyLumValue)</span><span class="cl"><span class="ln">38</span>{</span><span class="cl hl"><span class="ln">39</span>	float4 SceneColor = Texture2DSample(InputTexture, InputSampler, UV) * View.OneOverPreExposure;</span><span class="cl"><span class="ln">40</span> </span><span class="cl"><span class="ln">41</span>	float ExposureScale = ExposureScaleMiddleGreyLumValue.x;</span><span class="cl"><span class="ln">42</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Shaders/Private/PostProcessBloom.usf:56-66</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Shaders/Private/PostProcessBloom.usf:56" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">上游不设 100 通道上限，随后的阈值逻辑分支独立</div>
+<pre class="code"><span class="cl"><span class="ln">53</span>	}</span><span class="cl"><span class="ln">54</span>#endif</span><span class="cl"><span class="ln">55</span> </span><span class="cl hl"><span class="ln">56</span>	half3 LinearColor = SceneColor.rgb;</span><span class="cl hl"><span class="ln">57</span> </span><span class="cl hl"><span class="ln">58</span>#if USE_THRESHOLD</span><span class="cl hl"><span class="ln">59</span>	half TotalLuminance = Luminance(LinearColor) * ExposureScale;</span><span class="cl hl"><span class="ln">60</span>	half BloomLuminance = TotalLuminance - BloomThreshold;</span><span class="cl hl"><span class="ln">61</span>	half BloomAmount = saturate(BloomLuminance * 0.5f);</span><span class="cl hl"><span class="ln">62</span>#else</span><span class="cl hl"><span class="ln">63</span>	half BloomAmount = 1.0f;</span><span class="cl hl"><span class="ln">64</span>#endif</span><span class="cl hl"><span class="ln">65</span> </span><span class="cl hl"><span class="ln">66</span>	return float4(BloomAmount * LinearColor, 0) * View.PreExposure;</span><span class="cl"><span class="ln">67</span>}</span><span class="cl"><span class="ln">68</span> </span><span class="cl"><span class="ln">69</span>#if PIXELSHADER</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessing.cpp:1527</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessing.cpp:1527" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">Gaussian 分支可单因局部曝光而执行；不能以经过 Setup 代表阈值开启</div>
+<pre class="code"><span class="cl"><span class="ln">1524</span>					&amp;&amp; View.FinalPostProcessSettings.LocalExposureMethod == ELocalExposureMethod::Bilateral</span><span class="cl"><span class="ln">1525</span>					&amp;&amp; LocalExposureBilateralGridTexture != nullptr;</span><span class="cl"><span class="ln">1526</span> </span><span class="cl hl"><span class="ln">1527</span>				const bool bBloomSetupRequiredEnabled = View.FinalPostProcessSettings.BloomThreshold &gt; -1.0f || bApplyLocalExposureToBloom;</span><span class="cl"><span class="ln">1528</span> </span><span class="cl"><span class="ln">1529</span>				// Reuse the main scene downsample chain if setup isn&#x27;t required for gaussian bloom.</span><span class="cl"><span class="ln">1530</span>				if (SceneDownsampleChain.IsInitialized() &amp;&amp; !bBloomSetupRequiredEnabled)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessBloomSetup.cpp:127</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessBloomSetup.cpp:127" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">PS 与 CS 使用同口径 USE_THRESHOLD</div>
+<pre class="code"><span class="cl"><span class="ln">124</span> </span><span class="cl"><span class="ln">125</span>	const bool bIsComputePass = View.bUseComputePasses;</span><span class="cl"><span class="ln">126</span>	const bool bLocalExposureEnabled = Inputs.LocalExposureTexture != nullptr;</span><span class="cl hl"><span class="ln">127</span>	const bool bThresholdEnabled = Inputs.Threshold &gt; -1.0f;</span><span class="cl"><span class="ln">128</span> </span><span class="cl"><span class="ln">129</span>	check(bLocalExposureEnabled || bThresholdEnabled);</span><span class="cl"><span class="ln">130</span> </span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-port">原样移植</span></h2>
+<div class="panel"><p>如果仍需保持现有效果资产的 Bloom 峰值，三处小改动可保留 UE4 有阈值路径视觉语义。使用同名宏实际桥接两种 shader，使 0 成为真正的上游对照。若美术已重调并确认不需要此上限，最终可删宏但不要用 BloomThreshold=100 替代。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>把 BloomThreshold 调成 100：这会抬高亮度进入 Bloom 的门槛，留下最亮像素，却不会限制这些像素的峰值贡献，视觉效果正相反。</li><li>把 100 上限加到全局 SceneColor、Tonemap 或预曝光采样之前：主画面的高光和其它后处理也被改变，且物理通道上限会随曝光漂移。</li><li>只给 PS SetDefine：启用 compute 后或其它平台选择 CS 时，效果会突然回到上游。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>保持 GPU 管线不变，限定在 Gaussian Bloom 的阈值变体：两种 shader 在编译环境显式传同名宏，公共 HLSL 在局部曝光之后、阈值之前限制线性 RGB。默认 1 保持旧效果；宏关闭可做真实画面对照。</p><p class="count">宏去留：保留同名宏（UE5 UBT 宏表中声明 <code>XD_RENDERING_ADJUST_BLOOM_MIN_RGB_VALUE = 1</code>，见 <a href="../ubt.html">UBT 方案</a>）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessBloomSetup.cpp:69</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessBloomSetup.cpp:69" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">给 PS 的全部编译变体同步 UBT 宏；保留 FGlobalShader 的编译设置。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">64</span> </span><span class="cl"><span class="ln">65</span>class FBloomSetupPS : public FGlobalShader</span><span class="cl"><span class="ln">66</span>{</span><span class="cl"><span class="ln">67</span>public:</span><span class="cl"><span class="ln">68</span>	DECLARE_GLOBAL_SHADER(FBloomSetupPS);</span><span class="cl hl"><span class="ln">69</span>	SHADER_USE_PARAMETER_STRUCT(FBloomSetupPS, FGlobalShader);</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">70</span> </span><span class="cl"><span class="ln">71</span>	class FLocalExposureDim : SHADER_PERMUTATION_BOOL(&quot;USE_LOCAL_EXPOSURE&quot;);</span><span class="cl"><span class="ln">72</span>	class FThresholdDim : SHADER_PERMUTATION_BOOL(&quot;USE_THRESHOLD&quot;);</span><span class="cl"><span class="ln">73</span>	using FPermutationDomain = TShaderPermutationDomain&lt;FLocalExposureDim, FThresholdDim&gt;;</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c584">复制</button></div><pre class="paste" id="c584">
+	static void ModifyCompilationEnvironment(const FGlobalShaderPermutationParameters&amp; Parameters, FShaderCompilerEnvironment&amp; OutEnvironment)
+	{
+		FGlobalShader::ModifyCompilationEnvironment(Parameters, OutEnvironment);
+		OutEnvironment.SetDefine(TEXT(&quot;XD_RENDERING_ADJUST_BLOOM_MIN_RGB_VALUE&quot;), XD_RENDERING_ADJUST_BLOOM_MIN_RGB_VALUE);
+	}</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessBloomSetup.cpp:111</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessBloomSetup.cpp:111" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">CS 已有编译环境函数；保留线程组定义，仅增加同名宏。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">106</span>		return IsFeatureLevelSupported(Parameters.Platform, ERHIFeatureLevel::SM5);</span><span class="cl"><span class="ln">107</span>	}</span><span class="cl"><span class="ln">108</span> </span><span class="cl"><span class="ln">109</span>	static void ModifyCompilationEnvironment(const FGlobalShaderPermutationParameters&amp; Parameters, FShaderCompilerEnvironment&amp; OutEnvironment)</span><span class="cl"><span class="ln">110</span>	{</span><span class="cl hl"><span class="ln">111</span>		FGlobalShader::ModifyCompilationEnvironment(Parameters, OutEnvironment);</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">112</span>		OutEnvironment.SetDefine(TEXT(&quot;THREADGROUP_SIZEX&quot;), GBloomSetupComputeTileSizeX);</span><span class="cl"><span class="ln">113</span>		OutEnvironment.SetDefine(TEXT(&quot;THREADGROUP_SIZEY&quot;), GBloomSetupComputeTileSizeY);</span><span class="cl"><span class="ln">114</span>	}</span><span class="cl"><span class="ln">115</span>};</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c585">复制</button></div><pre class="paste" id="c585">		OutEnvironment.SetDefine(TEXT(&quot;XD_RENDERING_ADJUST_BLOOM_MIN_RGB_VALUE&quot;), XD_RENDERING_ADJUST_BLOOM_MIN_RGB_VALUE);</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Shaders/Private/PostProcessBloom.usf:56</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Shaders/Private/PostProcessBloom.usf:56" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">阈值变体限定与旧版相同；shader 中不重新定义全局宏，defined 判断让未注入的共享编译路径回到上游。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">52</span>		SceneColor.rgb *= LocalExposure;</span><span class="cl"><span class="ln">53</span>	}</span><span class="cl"><span class="ln">54</span>#endif</span><span class="cl"><span class="ln">55</span> </span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">56</span>	half3 LinearColor = SceneColor.rgb;</span><span class="cl"><span class="ln">57</span> </span><span class="cl"><span class="ln">58</span>#if USE_THRESHOLD</span><span class="cl"><span class="ln">59</span>	half TotalLuminance = Luminance(LinearColor) * ExposureScale;</span><span class="cl"><span class="ln">60</span>	half BloomLuminance = TotalLuminance - BloomThreshold;</span><span class="cl"><span class="ln">61</span>	half BloomAmount = saturate(BloomLuminance * 0.5f);</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c586">复制</button></div><pre class="paste" id="c586">#if defined(XD_RENDERING_ADJUST_BLOOM_MIN_RGB_VALUE) &amp;&amp; XD_RENDERING_ADJUST_BLOOM_MIN_RGB_VALUE &amp;&amp; USE_THRESHOLD
+	SceneColor.rgb = min(float3(100.0f, 100.0f, 100.0f), SceneColor.rgb);
+#endif</pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>不强制新增 RDG pass；阈值=-1 时刻意不给只做局部曝光的路径加上限。若改成无阈值也要保留上限，另立改动评估下采样与额外 pass。</li><li>这一上限不防所有 GPU 或显存问题，也不等同 r.BloomQuality。旧方案用于常规 Bloom，不改卷积、移动端或 Tone Map；开启 UE5 局部曝光时 clamp 位置选在乘局部曝光之后，不保证与无该功能的 UE4 做逐像素对齐。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>固定曝光、使用 Gaussian Bloom、阈值≥0：创建线性发光为 50/100/200 的等面积彩色块，分别抓取 PS/CS Bloom Setup 输出；宏=1 在阈值前按通道截断，宏=0 不截断，Setup 前 SceneColor 不变。</li><li>用阈值=-1 且局部曝光分别开/关对比，以及 FFT 与移动端标准场景，确保不因宏而新增 RDG pass 或改变原本不覆盖的路径；检查 cook 后两套 permutation 的同名编译定义。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-01</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 0 个 #if 块（1 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_BUGFIX_STAT_MESSAGES_CHUNK_SIZE_OVERFLOW · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_BUGFIX_STAT_MESSAGES_CHUNK_SIZE_OVERFLOW</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">移除已关闭的 Stats 分块分配补丁</p>
+<p><span class="chip d-delete">处置：删除</span> <span class="chip u-changed">UE5：架构已变</span> <span class="chip f-drop">不再声明</span> <span class="chip">工作量 S (&lt;0.5d)</span> <span class="chip">内存 / LLM / 性能分析</span> <span class="chip">根因：UE4.26 自身缺陷</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:369</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:369" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDFixBugFeatures</code> = <b>0</b></div>
+<div>作者</div><div>Wang Xiaobo</div>
+<div>定义提交</div><div class="mono">CL3769128 · 2025-07-08 · tl_bot_01 / torch_zjj_gongbailiang_PrereviewUGS<br><span class="count">tl_gongbailiang_prereview | 【TORCHLIGHT-213758】：[XDE] 关闭 XD_BUGFIX_STAT_MESSAGES_CHUNK_SIZE_OVERFLOW 宏| [ZJJ_NormalNode] | shelved_cl:3769092 | 个人服版本号：3765966 , ori_workspace_is:tl_gongbailiang_prereview&gt; |[Label_Mark][ZJJ_Submit_Final][ZJJ_Code_Final][Code_Frontend_Engine][Label_Mark]</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Fix Stat Thread&#x27;s crash ...</pre></div>
+<div>引用规模</div><div>引擎 3 个 #if 块 / 3 行 / 2 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">UE4.26 自身缺陷</span></h2>
+<div class="panel"><p><b>为什么存在：</b>CL662858 处理统计线程崩溃，CL664273 补 iOS 编译。代码只证明当时以清零的 chunk 分配配合增大的 Stats 块处理现场，不能证明所有崩溃都是未初始化导致。CL3769128 已关闭宏；后续 CL3803956 仍有意把 Editor 的 64 KiB 分支固定为默认。</p><p><b>改动机制：</b>原分配宏在 ChunkedArray 两个路径以 MallocZeroed + placement new 代替 new FChunk；默认 0 已不走。Stats2.h 的 `宏 || 1` 与之独立，Editor 也仍取 64 KiB。块参数是目标字节数，不是 FStatMessage 条数。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:369</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:369" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原始 UBT 定义与默认值。</div>
+<pre class="code"><span class="cl"><span class="ln">366</span>        public static int XD_BUGFIX_IOS_LOSTLOG = 1;</span><span class="cl"><span class="ln">367</span> </span><span class="cl"><span class="ln">368</span>        // Fix Stat Thread&#x27;s crash ...</span><span class="cl hl"><span class="ln">369</span>        public static int XD_BUGFIX_STAT_MESSAGES_CHUNK_SIZE_OVERFLOW = 0;</span><span class="cl"><span class="ln">370</span> </span><span class="cl"><span class="ln">371</span>        // Fix PC CustomUnlit Compile Texture Streaming Crash.</span><span class="cl"><span class="ln">372</span>        public static int XD_BUG_FIX_AVOID_CUSTOMUNLIT_COMPILE_DEBUGVIEW_SHADER = 1;</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL662858</span>
+<div class="note">历史统计线程崩溃修复。</div>
+<div class="mono count">CL662858 · xd_ue4_engine · 2021-11-18 · tl_wangxiaobo_ml658583<br>[XDE] 统计线程崩溃修复</div>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL3769128</span>
+<div class="note">关闭宏（TORCHLIGHT-213758）。</div>
+<div class="mono count">CL3769128 · tl_bot_01 · 2025-07-08 · torch_zjj_gongbailiang_PrereviewUGS<br>tl_gongbailiang_prereview | 【TORCHLIGHT-213758】：[XDE] 关闭 XD_BUGFIX_STAT_MESSAGES_CHUNK_SIZE_OVERFLOW 宏| [ZJJ_NormalNode] | shelved_cl:3769092 | 个人服版本号：3765966 , ori_workspace_is:tl_gongbailiang_prereview&gt; |[Label_Mark][ZJJ_Submit_Final][ZJJ_Code_Final][Code_Frontend_Engine][Label_Mark]</div>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL3803956</span>
+<div class="note">保留 Editor 的大预分配默认值（TORCHLIGHT-214297）。</div>
+<div class="mono count">CL3803956 · tl_bot_01 · 2025-07-14 · torch_zjj_gongbailiang_TestUGS<br>tl_gongbailiang_test | 【TORCHLIGHT-214297】：[XDE] 调整编辑器下 FStatMessagesArray 预分配的大小，使用更大的默认 chunk size| [ZJJ_NormalNode] | shelved_cl:3803916 | 个人服版本号：3803147 , ori_workspace_is:tl_gongbailiang_test&gt; |[Label_Mark][ZJJ_Submit_Final][ZJJ_Code_Final][Code_Frontend_Engine][Label_Mark]</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Core/Public/Containers/ChunkedArray.h:69-74</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Public/Containers/ChunkedArray.h:69" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原清零分配。</div>
+<pre class="code"><span class="cl"><span class="ln">66</span>		for(int32 ChunkIndex = 0;ChunkIndex &lt; NumChunks;ChunkIndex++)</span><span class="cl"><span class="ln">67</span>		{</span><span class="cl"><span class="ln">68</span>#if XD_BUGFIX_STAT_MESSAGES_CHUNK_SIZE_OVERFLOW</span><span class="cl hl"><span class="ln">69</span>			FChunk* LocalChunk = (FChunk*) FMemory::MallocZeroed(sizeof (FChunk));</span><span class="cl hl"><span class="ln">70</span>			new (LocalChunk) FChunk;</span><span class="cl hl"><span class="ln">71</span>			Chunks.Add(LocalChunk);</span><span class="cl hl"><span class="ln">72</span>#else</span><span class="cl hl"><span class="ln">73</span>			Chunks.Add(new FChunk);</span><span class="cl hl"><span class="ln">74</span>#endif</span><span class="cl"><span class="ln">75</span>		}</span><span class="cl"><span class="ln">76</span>	}</span><span class="cl"><span class="ln">77</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Core/Public/Containers/ChunkedArray.h:213-218</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Public/Containers/ChunkedArray.h:213" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">第二处分配点。</div>
+<pre class="code"><span class="cl"><span class="ln">210</span>			if (NumElements % NumElementsPerChunk == 0)</span><span class="cl"><span class="ln">211</span>			{</span><span class="cl"><span class="ln">212</span>#if XD_BUGFIX_STAT_MESSAGES_CHUNK_SIZE_OVERFLOW</span><span class="cl hl"><span class="ln">213</span>				FChunk* LocalChunk = (FChunk*) FMemory::MallocZeroed(sizeof (FChunk));</span><span class="cl hl"><span class="ln">214</span>				new (LocalChunk) FChunk;</span><span class="cl hl"><span class="ln">215</span>				Chunks.Add(LocalChunk);</span><span class="cl hl"><span class="ln">216</span>#else</span><span class="cl hl"><span class="ln">217</span>				Chunks.Add(new FChunk);</span><span class="cl hl"><span class="ln">218</span>#endif</span><span class="cl"><span class="ln">219</span>			}</span><span class="cl"><span class="ln">220</span>			NumElements++;</span><span class="cl"><span class="ln">221</span>		}</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Core/Public/Stats/Stats2.h:1080-1090</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Public/Stats/Stats2.h:1080" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">独立强制 Editor 大块。</div>
+<pre class="code"><span class="cl"><span class="ln">1077</span>	enum</span><span class="cl"><span class="ln">1078</span>	{</span><span class="cl"><span class="ln">1079</span>#if WITH_EDITOR</span><span class="cl hl"><span class="ln">1080</span>	#if XD_BUGFIX_STAT_MESSAGES_CHUNK_SIZE_OVERFLOW || 1 // XD - We want to use larger chunk as default</span><span class="cl hl"><span class="ln">1081</span>		MESSAGES_CHUNK_SIZE = 64*1024,  </span><span class="cl hl"><span class="ln">1082</span>	#else</span><span class="cl hl"><span class="ln">1083</span>		MESSAGES_CHUNK_SIZE = 4*1024, // Smaller chunks prevent malloc deadlocks when running in the editor with TBB allocator</span><span class="cl hl"><span class="ln">1084</span>	#endif</span><span class="cl hl"><span class="ln">1085</span>#else</span><span class="cl hl"><span class="ln">1086</span>		MESSAGES_CHUNK_SIZE = 64*1024,</span><span class="cl hl"><span class="ln">1087</span>#endif</span><span class="cl hl"><span class="ln">1088</span>	};</span><span class="cl hl"><span class="ln">1089</span>};</span><span class="cl hl"><span class="ln">1090</span>typedef TChunkedArray&lt;FStatMessage,(uint32)EStatMessagesArrayConstants::MESSAGES_CHUNK_SIZE&gt; FStatMessagesArray;</span><span class="cl"><span class="ln">1091</span> </span><span class="cl"><span class="ln">1092</span>/**</span><span class="cl"><span class="ln">1093</span>* A stats packet. Sent between threads. Includes and array of messages and some information about the thread. </span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-changed">架构已变</span></h2>
+<div class="panel"><p>固定版 TChunkedArray 仍按 TargetBytesPerChunk/sizeof(ElementType) 算容量，以普通 new 建 FChunk。Stats 类型在 StatsSystemTypes.h，Editor 默认 4 KiB（目标注释为避免 Editor/TBB 分配死锁），其他 64 KiB；没有继承 XD 的 Editor 固定大块。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Public/Containers/ChunkedArray.h:339</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Public/Containers/ChunkedArray.h:339" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">实际单位与容量。</div>
+<pre class="code"><span class="cl"><span class="ln">336</span> </span><span class="cl"><span class="ln">337</span>protected:</span><span class="cl"><span class="ln">338</span> </span><span class="cl hl"><span class="ln">339</span>	enum { NumElementsPerChunk = TargetBytesPerChunk / sizeof(ElementType) };</span><span class="cl"><span class="ln">340</span> </span><span class="cl"><span class="ln">341</span>	/** A chunk of the array&#x27;s elements. */</span><span class="cl"><span class="ln">342</span>	struct FChunk</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Public/Containers/ChunkedArray.h:72</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Public/Containers/ChunkedArray.h:72" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原生分配。</div>
+<pre class="code"><span class="cl"><span class="ln">69</span>		Chunks.Empty(NumChunks);</span><span class="cl"><span class="ln">70</span>		for(int32 ChunkIndex = 0;ChunkIndex &lt; NumChunks;ChunkIndex++)</span><span class="cl"><span class="ln">71</span>		{</span><span class="cl hl"><span class="ln">72</span>			Chunks.Add(new FChunk);</span><span class="cl"><span class="ln">73</span>		}</span><span class="cl"><span class="ln">74</span>	}</span><span class="cl"><span class="ln">75</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Public/Containers/ChunkedArray.h:265</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Public/Containers/ChunkedArray.h:265" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">第二条路径。</div>
+<pre class="code"><span class="cl"><span class="ln">262</span>		NumElements = NewNumElements;</span><span class="cl"><span class="ln">263</span>		for (int32 NumChunks = Chunks.Num(); NumChunks &lt; NewNumChunks; ++NumChunks)</span><span class="cl"><span class="ln">264</span>		{</span><span class="cl hl"><span class="ln">265</span>			Chunks.Add(new FChunk);</span><span class="cl"><span class="ln">266</span>		}</span><span class="cl"><span class="ln">267</span> </span><span class="cl"><span class="ln">268</span>		return OldNum;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Public/Stats/StatsSystemTypes.h:1030-1036</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Public/Stats/StatsSystemTypes.h:1030" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">目标 Editor 默认。</div>
+<pre class="code"><span class="cl"><span class="ln">1027</span>	enum</span><span class="cl"><span class="ln">1028</span>	{</span><span class="cl"><span class="ln">1029</span>#if WITH_EDITOR</span><span class="cl hl"><span class="ln">1030</span>		MESSAGES_CHUNK_SIZE = 4 * 1024, // Smaller chunks prevent malloc deadlocks when running in the editor with TBB allocator</span><span class="cl hl"><span class="ln">1031</span>#else</span><span class="cl hl"><span class="ln">1032</span>		MESSAGES_CHUNK_SIZE = 64 * 1024,</span><span class="cl hl"><span class="ln">1033</span>#endif</span><span class="cl hl"><span class="ln">1034</span>	};</span><span class="cl hl"><span class="ln">1035</span>};</span><span class="cl hl"><span class="ln">1036</span>typedef TChunkedArray&lt;FStatMessage, (uint32)EStatMessagesArrayConstants::MESSAGES_CHUNK_SIZE&gt; FStatMessagesArray;</span><span class="cl"><span class="ln">1037</span> </span><span class="cl"><span class="ln">1038</span>/**</span><span class="cl"><span class="ln">1039</span>* A stats packet. Sent between threads. Includes and array of messages and some information about the thread.</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-delete">删除</span></h2>
+<div class="panel"><p>现网宏已禁用；保持目标分配与两档默认。旧 Editor 预分配大小差异单独实测，不以一个已关闭的宏传递行为。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>为保持 4.26 数字把目标 Editor 固定为 64 KiB：忽略目标明确的 TBB 死锁历史，且影响整个 Stats 分配压力。</li><li>重启宏或让所有 TChunkedArray 都零初始化：会改变所有该容器的分配成本与对齐/构造契约，且未定位损坏来源。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>去掉此 UBT 定义及旧 placement 分支，不迁 `|| 1`。保持 Editor 4 KiB/其他 64 KiB。若旧调试工作流需要大包容量，只在同一实际分配器和平台上量测并定位 Stats producer，不改全局容器公用代码。</p><p class="count">宏去留：不再声明（UE5 UBT 宏表中不再声明）　·　工作量：S (&lt;0.5d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Public/Stats/StatsSystemTypes.h:1030-1036</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Public/Stats/StatsSystemTypes.h:1030" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">保留目标分平台构建档与 Stats TChunkedArray 类型。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">1026</span>{</span><span class="cl"><span class="ln">1027</span>	enum</span><span class="cl"><span class="ln">1028</span>	{</span><span class="cl"><span class="ln">1029</span>#if WITH_EDITOR</span><span class="cl hl"><span class="ln">1030</span>		MESSAGES_CHUNK_SIZE = 4 * 1024, // Smaller chunks prevent malloc deadlocks when running in the editor with TBB allocator</span><span class="cl hl"><span class="ln">1031</span>#else</span><span class="cl hl"><span class="ln">1032</span>		MESSAGES_CHUNK_SIZE = 64 * 1024,</span><span class="cl hl"><span class="ln">1033</span>#endif</span><span class="cl hl"><span class="ln">1034</span>	};</span><span class="cl hl"><span class="ln">1035</span>};</span><span class="cl hl"><span class="ln">1036</span>typedef TChunkedArray&lt;FStatMessage, (uint32)EStatMessagesArrayConstants::MESSAGES_CHUNK_SIZE&gt; FStatMessagesArray;</span><span class="cl"><span class="ln">1037</span> </span><span class="cl"><span class="ln">1038</span>/**</span><span class="cl"><span class="ln">1039</span>* A stats packet. Sent between threads. Includes and array of messages and some information about the thread.</span><span class="cl"><span class="ln">1040</span>*/</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Public/Containers/ChunkedArray.h:72</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Public/Containers/ChunkedArray.h:72" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">两处保持普通分配，勿包零清宏。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">68</span>		// Allocate the chunks.</span><span class="cl"><span class="ln">69</span>		Chunks.Empty(NumChunks);</span><span class="cl"><span class="ln">70</span>		for(int32 ChunkIndex = 0;ChunkIndex &lt; NumChunks;ChunkIndex++)</span><span class="cl"><span class="ln">71</span>		{</span><span class="cl hl"><span class="ln">72</span>			Chunks.Add(new FChunk);</span><span class="cl"><span class="ln">73</span>		}</span><span class="cl"><span class="ln">74</span>	}</span><span class="cl"><span class="ln">75</span> </span><span class="cl"><span class="ln">76</span>private:</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Public/Containers/ChunkedArray.h:265</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Public/Containers/ChunkedArray.h:265" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">第二处分配点无补丁。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">261</span>		const int32 NewNumChunks = (NewNumElements + NumElementsPerChunk - 1)/NumElementsPerChunk;</span><span class="cl"><span class="ln">262</span>		NumElements = NewNumElements;</span><span class="cl"><span class="ln">263</span>		for (int32 NumChunks = Chunks.Num(); NumChunks &lt; NewNumChunks; ++NumChunks)</span><span class="cl"><span class="ln">264</span>		{</span><span class="cl hl"><span class="ln">265</span>			Chunks.Add(new FChunk);</span><span class="cl"><span class="ln">266</span>		}</span><span class="cl"><span class="ln">267</span> </span><span class="cl"><span class="ln">268</span>		return OldNum;</span><span class="cl"><span class="ln">269</span>	}</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>验收的 chunk 数按字节/元素实际大小计算；不要把包中字节数和跨线程的 StatMessage 数量互换。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>Win64 Editor 开启实际 Stats 生产者、反复开关采集并在长帧注入密集有效统计。跨多个 chunk 后采样可导出，记录峰值和线程堆栈，没有停在 allocator 锁。</li><li>非 Editor Development（包括旧修补提到的 iOS 编译）确认 64 KiB 分支与可用的 Stats 开关；如故障重现保留崩溃来源，不再以清零内存推定。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-02</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 3 个 #if 块（2 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Public/Containers/ChunkedArray.h:68"><code>Source/Runtime/Core/Public/Containers/ChunkedArray.h</code></a></td><td>68-74</td><td><code>#if XD_BUGFIX_STAT_MESSAGES_CHUNK_SIZE_OVERFLOW | #else </code></td><td class="count">CL662858, CL664273</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Public/Containers/ChunkedArray.h:212"><code>Source/Runtime/Core/Public/Containers/ChunkedArray.h</code></a></td><td>212-218</td><td><code>#if XD_BUGFIX_STAT_MESSAGES_CHUNK_SIZE_OVERFLOW | #else </code></td><td class="count">CL662858, CL664273</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Public/Stats/Stats2.h:1080"><code>Source/Runtime/Core/Public/Stats/Stats2.h</code></a></td><td>1080-1084</td><td><code>#if XD_BUGFIX_STAT_MESSAGES_CHUNK_SIZE_OVERFLOW || 1 | #else </code></td><td class="count">CL662858, CL3803956</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

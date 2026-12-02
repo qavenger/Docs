@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_TORCHLIGHT_IMPORTSCENECONVERT_FORCEFRONTXAXIS · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_TORCHLIGHT_IMPORTSCENECONVERT_FORCEFRONTXAXIS</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">FBX 导入 Force Front XAxis 时骨骼后置旋转改为绕 Z -90°</p>
+<p><span class="chip d-port">处置：原样移植</span> <span class="chip u-absent">UE5：上游没有/问题仍在</span> <span class="chip f-keep">保留同名宏 = 1</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">编辑器与工具</span> <span class="chip">根因：编辑器/美术工作流</span> <span class="chip rv-ok">R2 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildProjectFeaturesConfiguration.cs:25</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildProjectFeaturesConfiguration.cs:25" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDCustomizedProjectFeatures</code> = <b>1</b></div>
+<div>作者</div><div>Cheng Zhijun<div class="count">dossier 的定义 CL1108564 是 TitleBar 提交顺带改动了这一行（annotate -I 取最后改动）；宏块来自 CL425238（4.26 升级时补回的“缺少的项目Feature”），UBT 中位于 Cheng Zhi Jun 分段。</div></div>
+<div>定义提交</div><div class="mono">CL1108564 · 2022-09-06 · tl_fronted_01 / swarm-07146055-f964-f6ae-e240-1478f63b6527<br><span class="count">TORCHLIGHT-59699 PC启动器 SWindow TitleBar #IgnoreMerge#</span></div>
+<div>引用规模</div><div>引擎 1 个 #if 块 / 1 行 / 1 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">编辑器/美术工作流</span></h2>
+<div class="panel"><p><b>为什么存在：</b>CL425238 在 4.26 升级时补回项目 Force Front XAxis 的定制矩阵：旧 FBX 导入在该选项下会为骨骼全局变换追加 SetR(-90,-90,0)，项目改成 SetR(0,0,-90)。提交只确认补回，没有记载最初为何选择该姿态。旧字符扫描在 Hero/Monster 的 SK_ 和 ACT_ 资产中均找到 bForceFrontXAxis，为验收选样线索；字符串命中不是布尔值、序列化版本或实际导入路径的证明。已用旧坐标约定导入的资源重导入需要保持骨架局部轴语义。</p><p><b>改动机制：</b>FFbxImporter::ConvertScene（FbxMainImport.cpp:1428-1432）：当 bConvertScene 且 bForceFrontXAxis 且源坐标系与 UE 导入坐标系不同时，宏开启写 JointOrientationMatrix.SetR(FbxVector4(0.0, 0.0, -90.0))（只绕骨骼局部 Z 轴转 -90°，保留局部 Z 轴），#else 原版为 SetR(-90,-90,0)（先后绕 X、Y 各 -90° 的复合旋转，局部三轴整体轮换）。该矩阵经 FFbxDataConverter::SetJointPostConversionMatrix 保存，在骨骼网格导入（FbxSkeletalMeshImport.cpp:1166 GlobalsPerLink * GetJointPostConversionMatrix）和动画导入（SkeletalMeshEdit.cpp:1803/1833）时后乘到每个关节的全局变换上，因此影响 Skeleton 参考姿势的骨骼局部旋转与每帧动画曲线，不影响网格顶点位置。未勾选 Force Front XAxis 的导入不受影响。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Editor/UnrealEd/Private/Fbx/FbxMainImport.cpp:1428-1432</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Editor/UnrealEd/Private/Fbx/FbxMainImport.cpp:1428" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">宏值 (0,0,-90)，#else 1431 行为 4.26 原版 (-90,-90,0)</div>
+<pre class="code"><span class="cl"><span class="ln">1425</span>			</span><span class="cl"><span class="ln">1426</span>			if (GetImportOptions()-&gt;bForceFrontXAxis)</span><span class="cl"><span class="ln">1427</span>			{</span><span class="cl hl"><span class="ln">1428</span>#if XD_TORCHLIGHT_IMPORTSCENECONVERT_FORCEFRONTXAXIS</span><span class="cl hl"><span class="ln">1429</span>                JointOrientationMatrix.SetR(FbxVector4(0.0, 0.0, -90.0));</span><span class="cl hl"><span class="ln">1430</span>#else</span><span class="cl hl"><span class="ln">1431</span>                JointOrientationMatrix.SetR(FbxVector4(-90.0, -90.0, 0.0));</span><span class="cl hl"><span class="ln">1432</span>#endif</span><span class="cl"><span class="ln">1433</span>			}</span><span class="cl"><span class="ln">1434</span>		}</span><span class="cl"><span class="ln">1435</span>	}</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Editor/UnrealEd/Private/Fbx/FbxMainImport.cpp:1426</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Editor/UnrealEd/Private/Fbx/FbxMainImport.cpp:1426" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">仅在勾选 Force Front XAxis 且发生坐标系转换时生效</div>
+<pre class="code"><span class="cl"><span class="ln">1423</span>			AxisConversionMatrix = SourceMatrix.Inverse() * UE4Matrix;</span><span class="cl"><span class="ln">1424</span>			</span><span class="cl"><span class="ln">1425</span>			</span><span class="cl hl"><span class="ln">1426</span>			if (GetImportOptions()-&gt;bForceFrontXAxis)</span><span class="cl"><span class="ln">1427</span>			{</span><span class="cl"><span class="ln">1428</span>#if XD_TORCHLIGHT_IMPORTSCENECONVERT_FORCEFRONTXAXIS</span><span class="cl"><span class="ln">1429</span>                JointOrientationMatrix.SetR(FbxVector4(0.0, 0.0, -90.0));</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Editor/UnrealEd/Private/Fbx/FbxSkeletalMeshImport.cpp:1166</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Editor/UnrealEd/Private/Fbx/FbxSkeletalMeshImport.cpp:1166" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">骨骼网格导入：参考姿势骨骼变换后乘该矩阵</div>
+<pre class="code"><span class="cl"><span class="ln">1163</span>		}</span><span class="cl"><span class="ln">1164</span> </span><span class="cl"><span class="ln">1165</span>		//Add the join orientation</span><span class="cl hl"><span class="ln">1166</span>		GlobalsPerLink[LinkIndex] = GlobalsPerLink[LinkIndex] * FFbxDataConverter::GetJointPostConversionMatrix();</span><span class="cl"><span class="ln">1167</span>		if (LinkIndex)</span><span class="cl"><span class="ln">1168</span>		{</span><span class="cl"><span class="ln">1169</span>			FbxAMatrix	Matrix;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Editor/UnrealEd/Private/SkeletalMeshEdit.cpp:1803</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Editor/UnrealEd/Private/SkeletalMeshEdit.cpp:1803" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">动画导入：每帧关节全局变换同样后乘</div>
+<pre class="code"><span class="cl"><span class="ln">1800</span>			for (FbxTime CurTime = AnimTimeSpan.GetStart(); CurTime &lt; (AnimTimeSpan.GetStop() + TimeComparisonThreshold); CurTime += TimeIncrement)</span><span class="cl"><span class="ln">1801</span>			{</span><span class="cl"><span class="ln">1802</span>				// save global trasnform</span><span class="cl hl"><span class="ln">1803</span>				FbxAMatrix GlobalMatrix = Link-&gt;EvaluateGlobalTransform(CurTime) * FFbxDataConverter::GetJointPostConversionMatrix();</span><span class="cl"><span class="ln">1804</span>				// we&#x27;d like to verify this before going to Transform. </span><span class="cl"><span class="ln">1805</span>				// currently transform has tons of NaN check, so it will crash there</span><span class="cl"><span class="ln">1806</span>				FMatrix GlobalUEMatrix = Converter.ConvertMatrix(GlobalMatrix);</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Config/BaseEditorPerProjectUserSettings.ini:651</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Config/BaseEditorPerProjectUserSettings.ini:651" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">[/Script/UnrealEd.FbxAssetImportData] 默认 False；资产中序列化了该属性即表示导入时勾选为 True</div>
+<pre class="code"><span class="cl"><span class="ln">648</span>ImportRotation=(Pitch=0.0,Yaw=0.0,Roll=0.0)</span><span class="cl"><span class="ln">649</span>ImportUniformScale=1.0</span><span class="cl"><span class="ln">650</span>bConvertScene=True</span><span class="cl hl"><span class="ln">651</span>bForceFrontXAxis=False</span><span class="cl"><span class="ln">652</span>bConvertSceneUnit=False</span><span class="cl"><span class="ln">653</span> </span><span class="cl"><span class="ln">654</span>[/Script/UnrealEd.FbxMeshImportData]</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL425238</span>
+<div class="note">添加缺少的项目Feature XD_TORCHLIGHT_IMPORTSCENECONVERT_FORCEFRONTXAXIS和XD_TORCHLIGHT_PHYSICSANIM_ADJUST（4.26 升级补回，FbxMainImport.cpp#3）</div>
+<div class="mono count">CL425238 · xd_ue4_engine · 2021-06-08 · TL_426_Workspace<br>添加缺少的项目Feature XD_TORCHLIGHT_IMPORTSCENECONVERT_FORCEFRONTXAXIS和XD_TORCHLIGHT_PHYSICSANIM_ADJUST</div>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-absent">上游没有/问题仍在</span></h2>
+<div class="panel"><p>UE5.8.4 两条 FBX 导入路径都仍是上游原值 (-90,-90,0)：旧版 FFbxImporter::ConvertScene（UnrealEd FbxMainImport.cpp:1561），以及 Interchange FBX 解析器 FFbxConvert::ConvertScene（Interchange/Runtime/Source/Parsers/Fbx/Private/FbxConvert.cpp:108，结果写入 Parser.JointOrientationMatrix，被 FbxScene.cpp/FbxMesh.cpp/FbxAnimation.cpp 使用）。5.8.4 中 Interchange.FeatureFlags.Import.FBX 默认 true，编辑器内 FBX 导入/重导入默认走 Interchange；旧版 UFbxAssetImportData 的 bForceFrontXAxis 会被映射为 CoordinateSystemPolicy::MatchUpForwardAxes 继续生效。上游没有任何可配置的关节后置旋转，因此 XD 约定在 UE5 中缺失。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Editor/UnrealEd/Private/Fbx/FbxMainImport.cpp:1561</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Editor/UnrealEd/Private/Fbx/FbxMainImport.cpp:1561" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">旧版导入器：上游原值</div>
+<pre class="code"><span class="cl"><span class="ln">1558</span>			</span><span class="cl"><span class="ln">1559</span>			if (GetImportOptions()-&gt;bForceFrontXAxis)</span><span class="cl"><span class="ln">1560</span>			{</span><span class="cl hl"><span class="ln">1561</span>				JointOrientationMatrix.SetR(FbxVector4(-90.0, -90.0, 0.0));</span><span class="cl"><span class="ln">1562</span>			}</span><span class="cl"><span class="ln">1563</span>		}</span><span class="cl"><span class="ln">1564</span>	}</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Plugins/Interchange/Runtime/Source/Parsers/Fbx/Private/FbxConvert.cpp:108</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Plugins/Interchange/Runtime/Source/Parsers/Fbx/Private/FbxConvert.cpp:108" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">Interchange FBX 解析器：独立的一份上游原值</div>
+<pre class="code"><span class="cl"><span class="ln">105</span> </span><span class="cl"><span class="ln">106</span>						if (bForceFrontXAxis)</span><span class="cl"><span class="ln">107</span>						{</span><span class="cl hl"><span class="ln">108</span>							JointOrientationMatrix.SetR(FbxVector4(-90.0, -90.0, 0.0));</span><span class="cl"><span class="ln">109</span>						}</span><span class="cl"><span class="ln">110</span>					}</span><span class="cl"><span class="ln">111</span>				}</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Plugins/Interchange/Runtime/Source/Import/Private/Fbx/InterchangeFbxTranslator.cpp:34</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Plugins/Interchange/Runtime/Source/Import/Private/Fbx/InterchangeFbxTranslator.cpp:34" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">Interchange FBX 导入默认开启</div>
+<pre class="code"><span class="cl"><span class="ln">31</span> </span><span class="cl"><span class="ln">32</span>#include UE_INLINE_GENERATED_CPP_BY_NAME(InterchangeFbxTranslator)</span><span class="cl"><span class="ln">33</span> </span><span class="cl hl"><span class="ln">34</span>static bool GInterchangeEnableFBXImport = true;</span><span class="cl"><span class="ln">35</span>static FAutoConsoleVariableRef CCvarInterchangeEnableFBXImport(</span><span class="cl"><span class="ln">36</span>	TEXT(&quot;Interchange.FeatureFlags.Import.FBX&quot;),</span><span class="cl"><span class="ln">37</span>	GInterchangeEnableFBXImport,</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Plugins/Interchange/Runtime/Source/Import/Private/Fbx/InterchangeFbxTranslator.cpp:166</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Plugins/Interchange/Runtime/Source/Import/Private/Fbx/InterchangeFbxTranslator.cpp:166" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">Interchange 侧同样存在 Force Front XAxis 语义</div>
+<pre class="code"><span class="cl"><span class="ln">163</span>	if (PropertyName == GET_MEMBER_NAME_CHECKED(UInterchangeFbxTranslatorSettings, CoordinateSystemPolicy))</span><span class="cl"><span class="ln">164</span>	{</span><span class="cl"><span class="ln">165</span>		bConvertScene = CoordinateSystemPolicy != EInterchangeCoordinateSystemPolicy::KeepXYZAxes;</span><span class="cl hl"><span class="ln">166</span>		bForceFrontXAxis = CoordinateSystemPolicy == EInterchangeCoordinateSystemPolicy::MatchUpForwardAxes;</span><span class="cl"><span class="ln">167</span>	}</span><span class="cl"><span class="ln">168</span> </span><span class="cl"><span class="ln">169</span>	Super::PostEditChangeProperty(PropertyChangedEvent);</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Editor/UnrealEd/Private/Fbx/FbxMainImport.cpp:220</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Editor/UnrealEd/Private/Fbx/FbxMainImport.cpp:220" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">旧版导入数据的 bForceFrontXAxis 映射到 CoordinateSystemPolicy</div>
+<pre class="code"><span class="cl"><span class="ln">217</span>				if (FbxAssetImportData)</span><span class="cl"><span class="ln">218</span>				{</span><span class="cl"><span class="ln">219</span>					FbxAssetImportData-&gt;bUsingLUFCoordinateSysem = AxisDisplayInfo::GetAxisDisplayCoordinateSystem() == EAxisList::LeftUpForward;</span><span class="cl hl"><span class="ln">220</span>					FbxAssetImportData-&gt;CoordinateSystemPolicy = FbxAssetImportData-&gt;bConvertScene ? (FbxAssetImportData-&gt;bForceFrontXAxis ? ECoordinateSystemPolicy::MatchUpForwardAxes : ECoordinateSystemPolicy::MatchUpAxis) : ECoordinateSystemPolicy::KeepXYZAxes;</span><span class="cl"><span class="ln">221</span>				}</span><span class="cl"><span class="ln">222</span>			};</span><span class="cl"><span class="ln">223</span> </span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-port">原样移植</span></h2>
+<div class="panel"><p>约半数角色骨骼/动画资产已按 XD 朝向导入，UE5 上游仍为原值，新增或重导入的动画若用原值会与已有 Skeleton 骨骼局部轴不一致；改动只有一行常量，需同时移植到旧版导入器和默认启用的 Interchange FBX 解析器。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>只改 UnrealEd 的 FbxMainImport.cpp：5.8.4 默认走 Interchange（Interchange.FeatureFlags.Import.FBX=true），美术日常导入/重导入用的是 FbxConvert.cpp 里的原值，新动画骨骼局部轴与旧 Skeleton 不一致，表现为重导入后骨骼扭转、“bones mismatch”或动画套用到旧骨架后肢体翻转。</li><li>认为 UE5 已有官方 Force Front XAxis 选项而删宏：资产加载不受影响，问题只在重导入时出现，排查会非常滞后；而且现有约半数角色 SK_/ACT_ 资产是按 (0,0,-90) 导入的，统一回上游值等于改变整个角色库的骨骼约定。</li><li>让美术取消 Force Front XAxis、改用 ImportRotation 旋转 90°：ImportRotation 只参与整体变换，不会复现关节后置旋转，骨骼局部轴仍与旧资产不同，同样对不上。</li><li>在 UE5 里把角色资产全部批量重导入“统一约定”：会改变所有骨骼局部旋转，AnimBP 中按骨骼空间修改的节点（Transform/Modify Bone、LookAt 轴设置）、Socket 朝向、物理资产刚体朝向、重定向配置都会失效，且未必能找到全部源 FBX。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>保留同名宏（值 1）。在 UE5 旧版导入器 FbxMainImport.cpp:1561 与 Interchange FBX 解析器 FbxConvert.cpp:108 两处，用同一个 #if/#else 把关节后置旋转改回 XD 值 (0,0,-90)。UBT 注入的全局宏对 Interchange 插件模块（以及 InterchangeWorker 程序）同样可见。</p><p class="count">宏去留：保留同名宏（UE5 UBT 宏表中声明 <code>XD_TORCHLIGHT_IMPORTSCENECONVERT_FORCEFRONTXAXIS = 1</code>，见 <a href="../ubt.html">UBT 方案</a>）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Editor/UnrealEd/Private/Fbx/FbxMainImport.cpp:1561</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Editor/UnrealEd/Private/Fbx/FbxMainImport.cpp:1561" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">旧版导入器（Interchange 关闭、FBX Scene 导入、部分自动化脚本仍会走这里）。外层 if (GetImportOptions()-&gt;bForceFrontXAxis) 位于 1559 行，结构与 UE4 相同。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">1558</span>			</span><span class="cl"><span class="ln">1559</span>			if (GetImportOptions()-&gt;bForceFrontXAxis)</span><span class="cl"><span class="ln">1560</span>			{</span><span class="cl hl"><span class="ln">1561</span>				JointOrientationMatrix.SetR(FbxVector4(-90.0, -90.0, 0.0));</span><span class="cl"><span class="ln">1562</span>			}</span><span class="cl"><span class="ln">1563</span>		}</span><span class="cl"><span class="ln">1564</span>	}</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c458">复制</button></div><pre class="paste" id="c458">#if XD_TORCHLIGHT_IMPORTSCENECONVERT_FORCEFRONTXAXIS
+				JointOrientationMatrix.SetR(FbxVector4(0.0, 0.0, -90.0));
+#else
+				JointOrientationMatrix.SetR(FbxVector4(-90.0, -90.0, 0.0));
+#endif // XD_TORCHLIGHT_IMPORTSCENECONVERT_FORCEFRONTXAXIS</pre>
+<details open><summary>需移植的 UE4 源代码：Engine/Source/Editor/UnrealEd/Private/Fbx/FbxMainImport.cpp:1428-1432（5 行）</summary><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Editor/UnrealEd/Private/Fbx/FbxMainImport.cpp:1428-1432</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Editor/UnrealEd/Private/Fbx/FbxMainImport.cpp:1428" title="在 VS Code 中打开">VS Code ↗</a></span><pre class="code"><span class="cl"><span class="ln">1428</span>#if XD_TORCHLIGHT_IMPORTSCENECONVERT_FORCEFRONTXAXIS</span><span class="cl"><span class="ln">1429</span>                JointOrientationMatrix.SetR(FbxVector4(0.0, 0.0, -90.0));</span><span class="cl"><span class="ln">1430</span>#else</span><span class="cl"><span class="ln">1431</span>                JointOrientationMatrix.SetR(FbxVector4(-90.0, -90.0, 0.0));</span><span class="cl"><span class="ln">1432</span>#endif</span></pre></details>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Plugins/Interchange/Runtime/Source/Parsers/Fbx/Private/FbxConvert.cpp:108</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Plugins/Interchange/Runtime/Source/Parsers/Fbx/Private/FbxConvert.cpp:108" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">Interchange 默认路径。外层 if (bForceFrontXAxis) 在 106 行；Parser.JointOrientationMatrix 由这里产生，FbxScene.cpp/FbxMesh.cpp/FbxAnimation.cpp 的使用点无需改。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">105</span> </span><span class="cl"><span class="ln">106</span>						if (bForceFrontXAxis)</span><span class="cl"><span class="ln">107</span>						{</span><span class="cl hl"><span class="ln">108</span>							JointOrientationMatrix.SetR(FbxVector4(-90.0, -90.0, 0.0));</span><span class="cl"><span class="ln">109</span>						}</span><span class="cl"><span class="ln">110</span>					}</span><span class="cl"><span class="ln">111</span>				}</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c459">复制</button></div><pre class="paste" id="c459">#if XD_TORCHLIGHT_IMPORTSCENECONVERT_FORCEFRONTXAXIS
+							JointOrientationMatrix.SetR(FbxVector4(0.0, 0.0, -90.0));
+#else
+							JointOrientationMatrix.SetR(FbxVector4(-90.0, -90.0, 0.0));
+#endif // XD_TORCHLIGHT_IMPORTSCENECONVERT_FORCEFRONTXAXIS</pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>若启用 Interchange FBX 的进程外解析，InterchangeWorker 也必须编译获得同一值（InterchangeWorker.Target.cs:15）。不要仅在 UnrealEditor 的 Target.cs 声明宏；对照 UBT 宏表检查两条实际构建命令。</li><li>FBX 导出器（FbxMainExport.cpp）没有对应的逆旋转，XD 资产导出再导入不会还原原始 DCC 骨骼轴，这是 UE4 时就存在的现状，迁移不要顺带去“修”。</li><li>美术本地 Saved/Config 的 EditorPerProjectUserSettings 会记住上次的 Force Front XAxis 勾选；UE5 Interchange 导入对话框改用 Coordinate System Policy（MatchUpForwardAxes 即对应 Force Front XAxis），需要在美术规范里同步说明。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>挑一个在旧 UAssetImportData 中实际核实 bForceFrontXAxis 为真、源 FBX 和原 Skeleton 都可取得的代表动画，用 Interchange 和 legacy 两条导入链分别重导入副本。比较与旧动画同时间同骨骼的局部姿态（先统一旋转表示和容差），不仅肉眼看播放。</li><li>在 UE5 导入对应 SK_ 源 FBX 并选择已有 Skeleton，无“骨骼参考姿势不一致”警告，Skeleton Tree 中骨骼局部旋转与 UE4 版本一致。</li><li>反向对照：临时把宏置 0 重导入同一动画，应能观察到骨骼局部轴差异（证明两处改动都在生效路径上）。</li><li>仅把 rg -a -F -l bForceFrontXAxis 二进制命中用作候选；在旧编辑器/资产导入元数据中核实 bForceFrontXAxis、bConvertScene 与实际骨骼/动画路径。另测选项关闭、未转换坐标轴和启用 InterchangeWorker 的流程。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-fix">修订</span>　<span class="count">2026-12-01</span><div><b>发现的问题：</b><ul class="tight"><li>对照版本停留 5.8.2；将二进制字符串命中直接等同于启用选项，验证成本与进程外场景估计不足。</li></ul></div><div><b>已做修订：</b><ul class="tight"><li>更新到 5.8.4、补完整选项映射行，验证按真实导入元数据、同源骨架和两条导入链执行，核对 InterchangeWorker 接收同名 UBT 宏。</li></ul></div></div>
+<div class="ev"><b>第 2 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-01</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 1 个 #if 块（1 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Editor/UnrealEd/Private/Fbx/FbxMainImport.cpp:1428"><code>Source/Editor/UnrealEd/Private/Fbx/FbxMainImport.cpp</code></a></td><td>1428-1432</td><td><code>#if XD_TORCHLIGHT_IMPORTSCENECONVERT_FORCEFRONTXAXIS | #else </code></td><td class="count">CL425238</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

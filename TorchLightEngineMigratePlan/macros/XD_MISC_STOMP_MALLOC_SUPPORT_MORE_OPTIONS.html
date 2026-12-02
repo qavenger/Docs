@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_MISC_STOMP_MALLOC_SUPPORT_MORE_OPTIONS · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_MISC_STOMP_MALLOC_SUPPORT_MORE_OPTIONS</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">补回 Stomp guard page 的下溢方向选择</p>
+<p><span class="chip d-carry">处置：携带补丁并反馈上游</span> <span class="chip u-partial">UE5：部分覆盖</span> <span class="chip f-drop">不再声明</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">内存 / LLM / 性能分析</span> <span class="chip">根因：调试诊断/日志</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:140</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:140" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDNewInterfaces</code> = <b>1</b></div>
+<div>作者</div><div>Ran Qingsen</div>
+<div>定义提交</div><div class="mono">CL1554126 · 2023-05-08 · tl_fronted_03 / torch_auto_checker_run_14491_ML_MainLineWithUGS<br><span class="count">tl_rqs_mainline01 | [Engine][RQS]同步引擎分支的代码 1. XD_OPT_COOK_MAX_MEMORY_USAGE添加相关代码(优化Cook时，最大内存的开销)(先关闭，待得到测试数据之后，考虑开关) 2. XD_MISC_EDITOR_PREVIEW_SUPPORT_CUSTOM_DEPTH 在Material的EditorPreview窗口，ES3_1暴力支持RenderCustomDepth的效果（TA暂不需要，暂时关闭） 3. XD_BUG_FIX_SOME_IME_POP_UP_WITH_WRONG_POS修复当关闭UnityBuild时的编译报错。 4. XD_OPT_ANALYSIS_ANDROID_PLATFORM_UNTRACKED_MEMORY（Hook Android内存分配，统计Nativeheap内存分配情况，默认关闭 因为需要D</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">ADD &#x27;-stompunderrun&#x27; args to control enable over-run or under-run model</pre></div>
+<div>引用规模</div><div>引擎 7 个 #if 块 / 9 行 / 3 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">调试诊断/日志</span></h2>
+<div class="panel"><p><b>为什么存在：</b>UE4 已有 Stomp allocator，但三平台原入口默认用末页 guard，难以现场定位分配起始地址之前的越界。这条宏让已有调试分配器用额外参数切到前置 guard，而不是引入另一套 allocator。</p><p><b>改动机制：</b>Mac 早期读 _NSGetArgv、Unix 读进程参数、Windows 读系统命令行识别 -stompunderrun，再将布尔参数传 FMallocStomp。只有选了 Stomp 的分配走此模式，也不应影响默认 allocator。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:140</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:140" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原 UBT 定义。</div>
+<pre class="code"><span class="cl"><span class="ln">137</span>        public static int XD_MISC_TURN_OFF_IOS_GLOBAL_NEW_DELETE_OPERATOR = 1;</span><span class="cl"><span class="ln">138</span> </span><span class="cl"><span class="ln">139</span>        // ADD &#x27;-stompunderrun&#x27; args to control enable over-run or under-run model</span><span class="cl hl"><span class="ln">140</span>        public static int XD_MISC_STOMP_MALLOC_SUPPORT_MORE_OPTIONS = 1;</span><span class="cl"><span class="ln">141</span> </span><span class="cl"><span class="ln">142</span>        // Add a new method for game &#x27;SetDeviceOrientation&#x27;</span><span class="cl"><span class="ln">143</span>        public static int XD_MISC_ADD_SetDeviceOrientation_Method = 1;</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1554126</span>
+<div class="note">该次分支合并引入三套平台选项；功能由代码证实。</div>
+<div class="mono count">CL1554126 · tl_fronted_03 · 2023-05-08 · torch_auto_checker_run_14491_ML_MainLineWithUGS<br>tl_rqs_mainline01 | [Engine][RQS]同步引擎分支的代码 1. XD_OPT_COOK_MAX_MEMORY_USAGE添加相关代码(优化Cook时，最大内存的开销)(先关闭，待得到测试数据之后，考虑开关) 2. XD_MISC_EDITOR_PREVIEW_SUPPORT_CUSTOM_DEPTH 在Material的EditorPreview窗口，ES3_1暴力支持RenderCustomDepth的效果（TA暂不需要，暂时关闭） 3. XD_BUG_FIX_SOME_IME_POP_UP_WITH_WRONG_POS修复当关闭UnityBuild时的编译报错。 4. XD_OPT_ANALYSIS_ANDROID_PLATFORM_UNTRACKED_MEMORY（Hook Android内存分配，统计Nativeheap内存分配情况，默认关闭 因为需要Debug版本的Android操作系统） 5. XD_OPT_ANALYSIS_IOS_PLATFORM_UNTRACKED_MEMORY（Hook Android内存分配，统计Unknown内存分配情况，默认打开宏，但是不开启此功能） 6. XD_OPT_ANALYSIS_PLATFORM_UNTRACKED_MEMORY（Hook Windows内存分配，打印内存分配堆栈，默认打开） 7. XD</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Core/Private/Mac/MacPlatformMemory.cpp:146</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Mac/MacPlatformMemory.cpp:146" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">Mac 原用完整实参比较。</div>
+<pre class="code"><span class="cl"><span class="ln">143</span>            for (int i = 1; i &lt; Argc; ++i)</span><span class="cl"><span class="ln">144</span>            {</span><span class="cl"><span class="ln">145</span>                const char* Arg = Argv[i];</span><span class="cl hl"><span class="ln">146</span>                if (FCStringAnsi::Stricmp(Arg, &quot;-stompunderrun&quot;) == 0)</span><span class="cl"><span class="ln">147</span>                {</span><span class="cl"><span class="ln">148</span>                    InUseUnderrunMode = true;</span><span class="cl"><span class="ln">149</span>                    break;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Core/Private/Unix/UnixPlatformMemory.cpp:230</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Unix/UnixPlatformMemory.cpp:230" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">Unix 旧比较实际测不到字面 flag，不能照抄。</div>
+<pre class="code"><span class="cl"><span class="ln">227</span>#endif // WITH_MALLOC_STOMP</span><span class="cl"><span class="ln">228</span> </span><span class="cl"><span class="ln">229</span>#if WITH_MALLOC_STOMP &amp;&amp; XD_MISC_STOMP_MALLOC_SUPPORT_MORE_OPTIONS</span><span class="cl hl"><span class="ln">230</span>                if (FCStringAnsi::Stristr(Arg, &quot;-stompunderrun&quot;) == 0)</span><span class="cl"><span class="ln">231</span>                {</span><span class="cl"><span class="ln">232</span>                    InUseUnderrunMode = true;</span><span class="cl"><span class="ln">233</span>                }</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Core/Private/Windows/WindowsPlatformMemory.cpp:174</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Windows/WindowsPlatformMemory.cpp:174" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">Windows 旧用子串匹配。</div>
+<pre class="code"><span class="cl"><span class="ln">171</span> </span><span class="cl"><span class="ln">172</span>#if WITH_MALLOC_STOMP &amp;&amp; XD_MISC_STOMP_MALLOC_SUPPORT_MORE_OPTIONS</span><span class="cl"><span class="ln">173</span>    bool InUseUnderrunMode = false;</span><span class="cl hl"><span class="ln">174</span>    if (AllocatorToUse == EMemoryAllocatorToUse::Stomp &amp;&amp; FCString::Stristr(CommandLine, TEXT(&quot;-stompunderrun&quot;)))</span><span class="cl"><span class="ln">175</span>    {</span><span class="cl"><span class="ln">176</span>        InUseUnderrunMode = true;</span><span class="cl"><span class="ln">177</span>    }</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Core/Private/Windows/WindowsPlatformMemory.cpp:187</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Windows/WindowsPlatformMemory.cpp:187" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">参数确实传给构造。</div>
+<pre class="code"><span class="cl"><span class="ln">184</span>#if WITH_MALLOC_STOMP</span><span class="cl"><span class="ln">185</span>	case EMemoryAllocatorToUse::Stomp:</span><span class="cl"><span class="ln">186</span>#if XD_MISC_STOMP_MALLOC_SUPPORT_MORE_OPTIONS</span><span class="cl hl"><span class="ln">187</span>        return new FMallocStomp(InUseUnderrunMode);</span><span class="cl"><span class="ln">188</span>#else</span><span class="cl"><span class="ln">189</span>		return new FMallocStomp();</span><span class="cl"><span class="ln">190</span>#endif</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-partial">部分覆盖</span></h2>
+<div class="panel"><p>5.8.4 的 FMallocStomp(bool) 仍支持下溢，Mac/Unix/Windows dispatcher 仍全用无参构造；Windows Stomp2 有另一入口，不是这个开关的实现。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/HAL/MallocStomp.cpp:67-70</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/HAL/MallocStomp.cpp:67" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">已有构造 API。</div>
+<pre class="code"><span class="cl"><span class="ln">64</span>	}</span><span class="cl"><span class="ln">65</span>};</span><span class="cl"><span class="ln">66</span> </span><span class="cl hl"><span class="ln">67</span>FMallocStomp::FMallocStomp(const bool InUseUnderrunMode) </span><span class="cl hl"><span class="ln">68</span>	: PageSize(FPlatformMemory::GetConstants().PageSize)</span><span class="cl hl"><span class="ln">69</span>	, bUseUnderrunMode(InUseUnderrunMode)</span><span class="cl hl"><span class="ln">70</span>{</span><span class="cl"><span class="ln">71</span>}</span><span class="cl"><span class="ln">72</span> </span><span class="cl"><span class="ln">73</span>void* FMallocStomp::Malloc(SIZE_T Size, uint32 Alignment)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/HAL/MallocStomp.cpp:140-151</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/HAL/MallocStomp.cpp:140" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">根据模式选择 guard 方向。</div>
+<pre class="code"><span class="cl"><span class="ln">137</span> </span><span class="cl"><span class="ln">138</span>	checkSlow(IsAligned(FullAllocationPointer, PageSize));</span><span class="cl"><span class="ln">139</span> </span><span class="cl hl"><span class="ln">140</span>	if (bUseUnderrunMode)</span><span class="cl hl"><span class="ln">141</span>	{</span><span class="cl hl"><span class="ln">142</span>		ReturnedPointer = Align((uint8*)FullAllocationPointer + PageSize + AllocationDataSize, Alignment);</span><span class="cl hl"><span class="ln">143</span>		void* AllocDataPointerStart = static_cast&lt;FAllocationData*&gt;(ReturnedPointer) - 1;</span><span class="cl hl"><span class="ln">144</span>		checkSlow(AllocDataPointerStart &gt;= FullAllocationPointer);</span><span class="cl hl"><span class="ln">145</span> </span><span class="cl hl"><span class="ln">146</span>#if PLATFORM_WINDOWS &amp;&amp; MALLOC_STOMP_KEEP_VIRTUAL_MEMORY</span><span class="cl hl"><span class="ln">147</span>		// Commit physical pages to the used range, leaving the first page unmapped.</span><span class="cl hl"><span class="ln">148</span>		void* CommittedMemory = VirtualAlloc(AllocDataPointerStart, AllocationDataSize + AlignedSize, MEM_COMMIT, PAGE_READWRITE);</span><span class="cl hl"><span class="ln">149</span>		if (!CommittedMemory)</span><span class="cl hl"><span class="ln">150</span>		{</span><span class="cl hl"><span class="ln">151</span>			// Failed to allocate and commit physical memory pages.</span><span class="cl"><span class="ln">152</span>			return nullptr;</span><span class="cl"><span class="ln">153</span>		}</span><span class="cl"><span class="ln">154</span>		check(CommittedMemory == AlignDown(AllocDataPointerStart, PageSize));</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Mac/MacPlatformMemory.cpp:147</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Mac/MacPlatformMemory.cpp:147" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">Mac 不传方向。</div>
+<pre class="code"><span class="cl"><span class="ln">144</span>		break;</span><span class="cl"><span class="ln">145</span>#if WITH_MALLOC_STOMP</span><span class="cl"><span class="ln">146</span>	case EMemoryAllocatorToUse::Stomp:</span><span class="cl hl"><span class="ln">147</span>		Instance = new FMallocStomp();</span><span class="cl"><span class="ln">148</span>		break;</span><span class="cl"><span class="ln">149</span>#endif</span><span class="cl"><span class="ln">150</span>#if TBBMALLOC_ENABLED</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Unix/UnixPlatformMemory.cpp:340</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Unix/UnixPlatformMemory.cpp:340" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">Unix 不传方向。</div>
+<pre class="code"><span class="cl"><span class="ln">337</span> </span><span class="cl"><span class="ln">338</span>#if WITH_MALLOC_STOMP</span><span class="cl"><span class="ln">339</span>	case EMemoryAllocatorToUse::Stomp:</span><span class="cl hl"><span class="ln">340</span>		Allocator = new FMallocStomp();</span><span class="cl"><span class="ln">341</span>		break;</span><span class="cl"><span class="ln">342</span>#endif</span><span class="cl"><span class="ln">343</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Windows/WindowsPlatformMemory.cpp:238</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Windows/WindowsPlatformMemory.cpp:238" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">Windows 不传方向。</div>
+<pre class="code"><span class="cl"><span class="ln">235</span>		break;</span><span class="cl"><span class="ln">236</span>#if WITH_MALLOC_STOMP</span><span class="cl"><span class="ln">237</span>	case EMemoryAllocatorToUse::Stomp:</span><span class="cl hl"><span class="ln">238</span>		Instance = new FMallocStomp();</span><span class="cl"><span class="ln">239</span>		break;</span><span class="cl"><span class="ln">240</span>#endif</span><span class="cl"><span class="ln">241</span>#if TBBMALLOC_ENABLED</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-carry">携带补丁并反馈上游</span></h2>
+<div class="panel"><p>携带三个 BaseAllocator 选项的小补丁并建议上游统一 Stomp 调试入口；补丁在现有 WITH_MALLOC_STOMP／非发行选择下常驻，不保留额外 XD 开关。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>复制 Unix Stristr(...) == 0 的判断：命中得到非空指针，反而不启用；只在 -stompmalloc 之前扫描也受实参顺序影响。</li><li>从 GMalloc 已建立后通过 CVar 换 allocator，或在 BaseAllocator 内通过 FString/FCommandLine 动态构造参数：会造成错误释放或初始化递归。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>保持原 allocator 选择优先级，仅在选择 Stomp 时解析方向；Windows/Linux/Mac 出三个小补丁而不重写保护页实现。</p><p class="count">宏去留：不再声明（UE5 UBT 宏表中不再声明）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Mac/MacPlatformMemory.cpp:147</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Mac/MacPlatformMemory.cpp:147" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">复用这个文件 :49 的启动 HasArg，保留原 WITH_MALLOC_STOMP case。若项目允许 Shipping 编译 Stomp，仍显式锁住该调试 flag。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">144</span>		break;</span><span class="cl"><span class="ln">145</span>#if WITH_MALLOC_STOMP</span><span class="cl"><span class="ln">146</span>	case EMemoryAllocatorToUse::Stomp:</span><span class="cl hl"><span class="ln">147</span>		Instance = new FMallocStomp();</span><span class="cl"><span class="ln">148</span>		break;</span><span class="cl"><span class="ln">149</span>#endif</span><span class="cl"><span class="ln">150</span>#if TBBMALLOC_ENABLED</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c239">复制</button></div><pre class="paste" id="c239">#if !UE_BUILD_SHIPPING
+Instance = new FMallocStomp(HasArg(&quot;-stompunderrun&quot;));
+#else
+Instance = new FMallocStomp();
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Unix/UnixPlatformMemory.cpp:293-299</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Unix/UnixPlatformMemory.cpp:293" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">当前循环选中会 break。保留优先级，在 :340 的 Stomp case 单独用 libc fopen/getdelim 扫整个 NUL 分隔 /proc/self/cmdline，比较完整参数并 free/fclose。找不到或非调试排除时保留 false，最后把布尔传给 FMallocStomp；不改其它启动选项。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">289</span>				bAddReplayProxy = true;</span><span class="cl"><span class="ln">290</span>			}</span><span class="cl"><span class="ln">291</span>#endif // UE_USE_MALLOC_REPLAY_PROXY</span><span class="cl"><span class="ln">292</span>#if WITH_MALLOC_STOMP</span><span class="cl hl"><span class="ln">293</span>			if (FCStringAnsi::Stricmp(Arg, &quot;-stompmalloc&quot;) == 0)</span><span class="cl hl"><span class="ln">294</span>			{</span><span class="cl hl"><span class="ln">295</span>				// see FPlatformMisc::GetProcessDiagnostics()</span><span class="cl hl"><span class="ln">296</span>				AllocatorToUse = EMemoryAllocatorToUse::Stomp;</span><span class="cl hl"><span class="ln">297</span>				break;</span><span class="cl hl"><span class="ln">298</span>			}</span><span class="cl hl"><span class="ln">299</span>#endif // WITH_MALLOC_STOMP</span><span class="cl"><span class="ln">300</span> </span><span class="cl"><span class="ln">301</span>			const char VMAPoolScaleSwitch[] = &quot;-vmapoolscale=&quot;;</span><span class="cl"><span class="ln">302</span>			if (const char* Cmd = FCStringAnsi::Stristr(Arg, VMAPoolScaleSwitch))</span><span class="cl"><span class="ln">303</span>			{</span></pre>
+<details open><summary>需移植的 UE4 源代码：Engine/Source/Runtime/Core/Private/Unix/UnixPlatformMemory.cpp:229-234（6 行）</summary><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Core/Private/Unix/UnixPlatformMemory.cpp:229-234</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Unix/UnixPlatformMemory.cpp:229" title="在 VS Code 中打开">VS Code ↗</a></span><pre class="code"><span class="cl"><span class="ln">229</span>#if WITH_MALLOC_STOMP &amp;&amp; XD_MISC_STOMP_MALLOC_SUPPORT_MORE_OPTIONS</span><span class="cl"><span class="ln">230</span>                if (FCStringAnsi::Stristr(Arg, &quot;-stompunderrun&quot;) == 0)</span><span class="cl"><span class="ln">231</span>                {</span><span class="cl"><span class="ln">232</span>                    InUseUnderrunMode = true;</span><span class="cl"><span class="ln">233</span>                }</span><span class="cl"><span class="ln">234</span>#endif</span></pre></details>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Windows/WindowsPlatformMemory.cpp:238</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Windows/WindowsPlatformMemory.cpp:238" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">文件顶部加 Misc/Parse.h；Parse.cpp:325–350 仅扫描字符，不依赖初始化后的 FCommandLine。Windows 只对 Stomp1 case 生效。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">235</span>		break;</span><span class="cl"><span class="ln">236</span>#if WITH_MALLOC_STOMP</span><span class="cl"><span class="ln">237</span>	case EMemoryAllocatorToUse::Stomp:</span><span class="cl hl"><span class="ln">238</span>		Instance = new FMallocStomp();</span><span class="cl"><span class="ln">239</span>		break;</span><span class="cl"><span class="ln">240</span>#endif</span><span class="cl"><span class="ln">241</span>#if TBBMALLOC_ENABLED</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c240">复制</button></div><pre class="paste" id="c240">#if !UE_BUILD_SHIPPING
+Instance = new FMallocStomp(FParse::Param(::GetCommandLineW(), TEXT(&quot;stompunderrun&quot;)));
+#else
+Instance = new FMallocStomp();
+#endif</pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>每种越界测试运行独立诊断进程；不能将带 guard 的耗时和内存作为普通 Shipping 性能基准。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>三平台分别测仅 -stompmalloc、两 flag 顺序互换、仅方向 flag、相似文件名/参数；除 Stomp 路径外默认不变。</li><li>独立正负边界用例核实际触发 guard 的方向；正常分配/对齐/释放与非诊断构建不回归。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-02</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 7 个 #if 块（3 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Mac/MacPlatformMemory.cpp:135"><code>Source/Runtime/Core/Private/Mac/MacPlatformMemory.cpp</code></a></td><td>135-154</td><td><code>#if WITH_MALLOC_STOMP &amp;&amp; XD_MISC_STOMP_MALLOC_SUPPORT_MORE_OPTIONS</code></td><td class="count">CL1554126</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Mac/MacPlatformMemory.cpp:162"><code>Source/Runtime/Core/Private/Mac/MacPlatformMemory.cpp</code></a></td><td>162-166</td><td><code>#if XD_MISC_STOMP_MALLOC_SUPPORT_MORE_OPTIONS | #else </code></td><td class="count">CL1554126</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Unix/UnixPlatformMemory.cpp:122"><code>Source/Runtime/Core/Private/Unix/UnixPlatformMemory.cpp</code></a></td><td>122-124</td><td><code>#if WITH_MALLOC_STOMP &amp;&amp; XD_MISC_STOMP_MALLOC_SUPPORT_MORE_OPTIONS</code></td><td class="count">CL1554126</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Unix/UnixPlatformMemory.cpp:229"><code>Source/Runtime/Core/Private/Unix/UnixPlatformMemory.cpp</code></a></td><td>229-234</td><td><code>#if WITH_MALLOC_STOMP &amp;&amp; XD_MISC_STOMP_MALLOC_SUPPORT_MORE_OPTIONS</code></td><td class="count">CL1554126</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Unix/UnixPlatformMemory.cpp:271"><code>Source/Runtime/Core/Private/Unix/UnixPlatformMemory.cpp</code></a></td><td>271-275</td><td><code>#if XD_MISC_STOMP_MALLOC_SUPPORT_MORE_OPTIONS | #else </code></td><td class="count">CL1554126</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Windows/WindowsPlatformMemory.cpp:172"><code>Source/Runtime/Core/Private/Windows/WindowsPlatformMemory.cpp</code></a></td><td>172-178</td><td><code>#if WITH_MALLOC_STOMP &amp;&amp; XD_MISC_STOMP_MALLOC_SUPPORT_MORE_OPTIONS</code></td><td class="count">CL1554126</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Windows/WindowsPlatformMemory.cpp:186"><code>Source/Runtime/Core/Private/Windows/WindowsPlatformMemory.cpp</code></a></td><td>186-190</td><td><code>#if XD_MISC_STOMP_MALLOC_SUPPORT_MORE_OPTIONS | #else </code></td><td class="count">CL1554126, CL284345</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_BUG_FIX_DISABLE_PROGRAM_BINARY_IN_MUMU_EMULATOR · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_BUG_FIX_DISABLE_PROGRAM_BINARY_IN_MUMU_EMULATOR</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">将 MuMu GLES 二进制禁用下沉到设备配置</p>
+<p><span class="chip d-rework">处置：按新架构重做</span> <span class="chip u-partial">UE5：部分覆盖</span> <span class="chip f-keep">保留同名宏 = 1</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">移动图形 API (GLES/Vulkan/Metal)</span> <span class="chip">根因：平台/驱动/设备兼容</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:528</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:528" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDFixBugFeatures</code> = <b>1</b></div>
+<div>作者</div><div>Lu Xun</div>
+<div>定义提交</div><div class="mono">CL2307215 · 2024-05-24 · xd_ue4_engine / tl_LuXun_MLEngine<br><span class="count">[LuXun][BugFix] 修复模拟器上因访问ProgramBinaryLength而导致的崩溃问题：1.禁用掉SetNewProgramStats和SetDeletedProgramStats两个接口中对ProgramLength的访问 2. 禁用掉ProgramLRUCache。一共只有这两出会访问到ProgramLength</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">It is recommended not to use Program Binary Cache in MuMuEmulator.
+Jira: https://xindong.atlassian.net/browse/UE4-5871
+Jira: https://xindong.atlassian.net/browse/UE4-6109</pre></div>
+<div>引用规模</div><div>引擎 4 个 #if 块 / 4 行 / 1 个文件；游戏工程 0 行</div>
+<div>相关宏</div><div><a class="mono" href="XD_MISC_PSO_LRU_FALLBACK_TO_COMPILE.html">XD_MISC_PSO_LRU_FALLBACK_TO_COMPILE</a> <a class="mono" href="XD_MISC_PSO_LRU_AVOID_REPEATED_EVICTION.html">XD_MISC_PSO_LRU_AVOID_REPEATED_EVICTION</a></div>
+</div>
+<h2>根因总结 <span class="chip">平台/驱动/设备兼容</span></h2>
+<div class="panel"><p><b>为什么存在：</b>UE4-5871/6109 与 CL2307215 处理 MuMu 上访问 GL_PROGRAM_BINARY_LENGTH 导致崩溃。扩展存在不代表仿真驱动能安全执行该查询；需要同时禁 PBC 文件、LRU 和查询长度的两处统计。</p><p><b>改动机制：</b>四块仅在 USE_ANDROID_OPENGL &amp;&amp; UE_ANDROID_X8664_ARCH 下生效。命中 IsMuMuEmulator 时，新建/删除统计不问长度但保留计数，另关闭旧 PBC 初始化及 LRU。其他设备按原能力路径运行。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:528</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:528" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原 UBT 定义及默认值。</div>
+<pre class="code"><span class="cl"><span class="ln">525</span>        // It is recommended not to use Program Binary Cache in MuMuEmulator.</span><span class="cl"><span class="ln">526</span>        // Jira: https://xindong.atlassian.net/browse/UE4-5871</span><span class="cl"><span class="ln">527</span>        // Jira: https://xindong.atlassian.net/browse/UE4-6109</span><span class="cl hl"><span class="ln">528</span>        public static int XD_BUG_FIX_DISABLE_PROGRAM_BINARY_IN_MUMU_EMULATOR = 1;</span><span class="cl"><span class="ln">529</span> </span><span class="cl"><span class="ln">530</span>        // Fixed the crash when switching feature level with multiple UWorlds</span><span class="cl"><span class="ln">531</span>        // Jira: https://xindong.atlassian.net/browse/UE4-6191</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL2307215</span>
+<div class="note">修模拟器访问 ProgramBinaryLength 的崩溃，两处统计和 LRU。</div>
+<div class="mono count">CL2307215 · xd_ue4_engine · 2024-05-24 · tl_LuXun_MLEngine<br>[LuXun][BugFix] 修复模拟器上因访问ProgramBinaryLength而导致的崩溃问题：1.禁用掉SetNewProgramStats和SetDeletedProgramStats两个接口中对ProgramLength的访问 2. 禁用掉ProgramLRUCache。一共只有这两出会访问到ProgramLength</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:207-209</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:207" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">新建统计保护。</div>
+<pre class="code"><span class="cl"><span class="ln">204</span>#if STATS | VERIFY_GL_SHADER_LINK</span><span class="cl"><span class="ln">205</span>	GLint BinaryLength = 0;</span><span class="cl"><span class="ln">206</span>#if USE_ANDROID_OPENGL &amp;&amp; UE_ANDROID_X8664_ARCH &amp;&amp; XD_BUG_FIX_DISABLE_PROGRAM_BINARY_IN_MUMU_EMULATOR</span><span class="cl hl"><span class="ln">207</span>    if (!FAndroidMisc::IsMuMuEmulator())</span><span class="cl hl"><span class="ln">208</span>#endif</span><span class="cl hl"><span class="ln">209</span>    {</span><span class="cl"><span class="ln">210</span>        glGetProgramiv(Program, GL_PROGRAM_BINARY_LENGTH, &amp;BinaryLength);</span><span class="cl"><span class="ln">211</span>    }</span><span class="cl"><span class="ln">212</span>#endif</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:231-233</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:231" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">删除统计保护。</div>
+<pre class="code"><span class="cl"><span class="ln">228</span>#if STATS | VERIFY_GL_SHADER_LINK</span><span class="cl"><span class="ln">229</span>	GLint BinaryLength = 0;</span><span class="cl"><span class="ln">230</span>#if USE_ANDROID_OPENGL &amp;&amp; UE_ANDROID_X8664_ARCH &amp;&amp; XD_BUG_FIX_DISABLE_PROGRAM_BINARY_IN_MUMU_EMULATOR</span><span class="cl hl"><span class="ln">231</span>    if (!FAndroidMisc::IsMuMuEmulator())</span><span class="cl hl"><span class="ln">232</span>#endif</span><span class="cl hl"><span class="ln">233</span>    {</span><span class="cl"><span class="ln">234</span>        glGetProgramiv(Program, GL_PROGRAM_BINARY_LENGTH, &amp;BinaryLength);</span><span class="cl"><span class="ln">235</span>    }</span><span class="cl"><span class="ln">236</span>#endif</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:2063-2066</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:2063" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">禁用 LRU。</div>
+<pre class="code"><span class="cl"><span class="ln">2060</span> </span><span class="cl"><span class="ln">2061</span>#if USE_ANDROID_OPENGL &amp;&amp; UE_ANDROID_X8664_ARCH &amp;&amp; XD_BUG_FIX_DISABLE_PROGRAM_BINARY_IN_MUMU_EMULATOR</span><span class="cl"><span class="ln">2062</span>        // It is recommended not to use Program Binary Cache in MuMu emulator: https://xindong.atlassian.net/browse/UE4-5871</span><span class="cl hl"><span class="ln">2063</span>        bUseLRUCache = CVarEnableLRU.GetValueOnAnyThread() == 1 &amp;&amp; FOpenGL::SupportsProgramBinary() &amp;&amp; !FOpenGL::SupportsSeparateShaderObjects() &amp;&amp; !FAndroidMisc::IsMuMuEmulator();</span><span class="cl hl"><span class="ln">2064</span>#else</span><span class="cl hl"><span class="ln">2065</span>		bUseLRUCache = CVarEnableLRU.GetValueOnAnyThread() == 1 &amp;&amp; FOpenGL::SupportsProgramBinary() &amp;&amp; !FOpenGL::SupportsSeparateShaderObjects();</span><span class="cl hl"><span class="ln">2066</span>#endif</span><span class="cl"><span class="ln">2067</span>		UE_LOG(LogRHI, Log, TEXT(&quot;Using OpenGL program LRU cache: %d&quot;), bUseLRUCache ? 1 : 0);</span><span class="cl"><span class="ln">2068</span>	}</span><span class="cl"><span class="ln">2069</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:4347-4354</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:4347" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">PBC 初始化退出。</div>
+<pre class="code"><span class="cl"><span class="ln">4344</span>	}</span><span class="cl"><span class="ln">4345</span> </span><span class="cl"><span class="ln">4346</span>#if USE_ANDROID_OPENGL &amp;&amp; UE_ANDROID_X8664_ARCH &amp;&amp; XD_BUG_FIX_DISABLE_PROGRAM_BINARY_IN_MUMU_EMULATOR</span><span class="cl hl"><span class="ln">4347</span>    if (!FOpenGL::SupportsProgramBinary() || FAndroidMisc::IsMuMuEmulator())</span><span class="cl hl"><span class="ln">4348</span>#else</span><span class="cl hl"><span class="ln">4349</span>	if (!FOpenGL::SupportsProgramBinary())</span><span class="cl hl"><span class="ln">4350</span>#endif</span><span class="cl hl"><span class="ln">4351</span>	{</span><span class="cl hl"><span class="ln">4352</span>		UE_LOG(LogRHI, Warning, TEXT(&quot;FOpenGLProgramBinaryCache disabled as devices does not support program binaries&quot;));</span><span class="cl hl"><span class="ln">4353</span>		return;</span><span class="cl hl"><span class="ln">4354</span>	}</span><span class="cl"><span class="ln">4355</span> </span><span class="cl"><span class="ln">4356</span>#if PLATFORM_ANDROID &amp;&amp; !PLATFORM_LUMIN &amp;&amp; !PLATFORM_LUMINGL4</span><span class="cl"><span class="ln">4357</span>	if (FOpenGL::HasBinaryProgramRetrievalFailed())</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-partial">部分覆盖</span></h2>
+<div class="panel"><p>5.8.4 有启动期 r.ProgramBinaryCache.Enable 与 r.OpenGL.EnableProgramLRUCache，LRU 也依赖 PBC 已创建。但 STATS | VERIFY_GL_SHADER_LINK 下两处长度查询依然独立执行，禁二进制文件不等于禁统计。目标 OpenGLDrv/Android 不包含旧 IsMuMuEmulator 定制。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/OpenGLDrv/Private/OpenGLProgramBinaryFileCache.cpp:40-48</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/OpenGLDrv/Private/OpenGLProgramBinaryFileCache.cpp:40" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">Android 默认 1，ReadOnly。</div>
+<pre class="code"><span class="cl"><span class="ln">37</span>);</span><span class="cl"><span class="ln">38</span> </span><span class="cl"><span class="ln">39</span>TAutoConsoleVariable&lt;int32&gt; FOpenGLProgramBinaryCache::CVarPBCEnable(</span><span class="cl hl"><span class="ln">40</span>	TEXT(&quot;r.ProgramBinaryCache.Enable&quot;),</span><span class="cl hl"><span class="ln">41</span>#if PLATFORM_ANDROID</span><span class="cl hl"><span class="ln">42</span>	1,	// Enabled by default on Android.</span><span class="cl hl"><span class="ln">43</span>#else</span><span class="cl hl"><span class="ln">44</span>	0,</span><span class="cl hl"><span class="ln">45</span>#endif</span><span class="cl hl"><span class="ln">46</span>	TEXT(&quot;If true, enables binary program cache. Enabled by default only on Android&quot;),</span><span class="cl hl"><span class="ln">47</span>	ECVF_ReadOnly | ECVF_RenderThreadSafe</span><span class="cl hl"><span class="ln">48</span>);</span><span class="cl"><span class="ln">49</span> </span><span class="cl"><span class="ln">50</span>TAutoConsoleVariable&lt;int32&gt; FOpenGLProgramBinaryCache::CVarRestartAndroidAfterPrecompile(</span><span class="cl"><span class="ln">51</span>	TEXT(&quot;r.ProgramBinaryCache.RestartAndroidAfterPrecompile&quot;),</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/OpenGLDrv/Private/OpenGLProgramBinaryFileCache.cpp:335-352</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/OpenGLDrv/Private/OpenGLProgramBinaryFileCache.cpp:335" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">初始化先读设备配置再检查能力。</div>
+<pre class="code"><span class="cl"><span class="ln">332</span>{</span><span class="cl"><span class="ln">333</span>	check(CachePtr == nullptr);</span><span class="cl"><span class="ln">334</span> </span><span class="cl hl"><span class="ln">335</span>	if (CVarPBCEnable.GetValueOnAnyThread() == 0)</span><span class="cl hl"><span class="ln">336</span>	{</span><span class="cl hl"><span class="ln">337</span>		UE_LOGF(LogRHI, Log, &quot;FOpenGLProgramBinaryCache disabled by r.ProgramBinaryCache.Enable=0&quot;);</span><span class="cl hl"><span class="ln">338</span>		return;</span><span class="cl hl"><span class="ln">339</span>	}</span><span class="cl hl"><span class="ln">340</span> </span><span class="cl hl"><span class="ln">341</span>	if (!FOpenGL::SupportsProgramBinary())</span><span class="cl hl"><span class="ln">342</span>	{</span><span class="cl hl"><span class="ln">343</span>		UE_LOGF(LogRHI, Warning, &quot;FOpenGLProgramBinaryCache disabled as devices does not support program binaries&quot;);</span><span class="cl hl"><span class="ln">344</span>		return;</span><span class="cl hl"><span class="ln">345</span>	}</span><span class="cl hl"><span class="ln">346</span> </span><span class="cl hl"><span class="ln">347</span>#if PLATFORM_ANDROID</span><span class="cl hl"><span class="ln">348</span>	if (FOpenGL::HasBinaryProgramRetrievalFailed())</span><span class="cl hl"><span class="ln">349</span>	{</span><span class="cl hl"><span class="ln">350</span>		if (FOpenGL::SupportsProgramBinary())</span><span class="cl hl"><span class="ln">351</span>		{</span><span class="cl hl"><span class="ln">352</span>			UE_LOGF(LogRHI, Warning, &quot;FOpenGLProgramBinaryCache: Device has failed to emit program binary despite SupportsProgramBinary == true. Disabling binary cache.&quot;);</span><span class="cl"><span class="ln">353</span>			return;</span><span class="cl"><span class="ln">354</span>		}</span><span class="cl"><span class="ln">355</span>	}</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:1798</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:1798" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">LRU 需 PBC。</div>
+<pre class="code"><span class="cl"><span class="ln">1795</span>				UE_LOGF(LogRHI, Warning, &quot;Requesting OpenGL program LRU cache, but program binary is not supported by driver. Falling back to non-lru cache.&quot;);</span><span class="cl"><span class="ln">1796</span>			}</span><span class="cl"><span class="ln">1797</span> </span><span class="cl hl"><span class="ln">1798</span>			UseLRUCacheStatus = CVarEnableLRU.GetValueOnAnyThread() == 1 &amp;&amp; FOpenGLProgramBinaryCache::IsEnabled();</span><span class="cl"><span class="ln">1799</span>			UE_LOGF(LogRHI, Log, &quot;OpenGL program LRU cache active = %d (%d, %d)&quot;, UseLRUCacheStatus, CVarEnableLRU.GetValueOnAnyThread(), FOpenGLProgramBinaryCache::IsEnabled());</span><span class="cl"><span class="ln">1800</span>		}</span><span class="cl"><span class="ln">1801</span>		check(UseLRUCacheStatus != -1);</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:328</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:328" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">new stats 与 PBC 开关无关。</div>
+<pre class="code"><span class="cl"><span class="ln">325</span> </span><span class="cl"><span class="ln">326</span>#if STATS | VERIFY_GL_SHADER_LINK</span><span class="cl"><span class="ln">327</span>	GLint BinaryLength = 0;</span><span class="cl hl"><span class="ln">328</span>	glGetProgramiv(Program, GL_PROGRAM_BINARY_LENGTH, &amp;BinaryLength);</span><span class="cl"><span class="ln">329</span>#endif</span><span class="cl"><span class="ln">330</span> </span><span class="cl"><span class="ln">331</span>#if STATS</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:347</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:347" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">delete stats 同样独立。</div>
+<pre class="code"><span class="cl"><span class="ln">344</span>	VERIFY_GL_SCOPE();</span><span class="cl"><span class="ln">345</span>#if STATS | VERIFY_GL_SHADER_LINK</span><span class="cl"><span class="ln">346</span>	GLint BinaryLength = 0;</span><span class="cl hl"><span class="ln">347</span>	glGetProgramiv(Program, GL_PROGRAM_BINARY_LENGTH, &amp;BinaryLength);</span><span class="cl"><span class="ln">348</span>#endif</span><span class="cl"><span class="ln">349</span> </span><span class="cl"><span class="ln">350</span>#if STATS</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Launch/Private/LaunchEngineLoop.cpp:2857</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Launch/Private/LaunchEngineLoop.cpp:2857" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">应用选中 Profile，先于 RHIInit:3171。</div>
+<pre class="code"><span class="cl"><span class="ln">2854</span>			// This may include scalability group settings which will override</span><span class="cl"><span class="ln">2855</span>			// the defaults set above which can then be replaced below when</span><span class="cl"><span class="ln">2856</span>			// the game user settings are loaded and applied.</span><span class="cl hl"><span class="ln">2857</span>			UDeviceProfileManager::InitializeCVarsForActiveDeviceProfile();</span><span class="cl"><span class="ln">2858</span>		}</span><span class="cl"><span class="ln">2859</span> </span><span class="cl"><span class="ln">2860</span>		{</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-rework">按新架构重做</span></h2>
+<div class="panel"><p>PBC/LRU 用原生启动配置；Android 的额外统计门禁仍在原宏下。仅用实际识别的 MuMu GLES Profile 开关闭策略，不引用 UE4 私有检测接口。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>进入加载屏才 Set r.ProgramBinaryCache.Enable=0，启动期 ReadOnly 且 PBC 已建；统计调用也不会因此停止。</li><li>全 Android 禁扩展或让 GetProgramBinarySize() 返回 0，会误伤设备并破坏 LRU 容量计量。把两统计函数整体跳过也会丢 program 数。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>在已命中的 MuMu GLES Profile 同时禁 PBC/LRU 和长度统计。没有可靠 Profile 选择器时先在隔离的专用构建验收，不把全体 x64 当 MuMu。原宏保持 1；统计默认照旧。</p><p class="count">宏去留：保留同名宏（UE5 UBT 宏表中声明 <code>XD_BUG_FIX_DISABLE_PROGRAM_BINARY_IN_MUMU_EMULATOR = 1</code>，见 <a href="../ubt.html">UBT 方案</a>）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:29</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:29" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">用同一翻译单元已可见的 TAutoConsoleVariable 类型；固定启动值，创建/销毁共用口径。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">25</span>#include &lt;mmintrin.h&gt;</span><span class="cl"><span class="ln">26</span>#endif</span><span class="cl"><span class="ln">27</span>#include &quot;SceneUtils.h&quot;</span><span class="cl"><span class="ln">28</span> </span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">29</span>static TAutoConsoleVariable&lt;int32&gt; CVarEnableLRU(</span><span class="cl"><span class="ln">30</span>	TEXT(&quot;r.OpenGL.EnableProgramLRUCache&quot;),</span><span class="cl"><span class="ln">31</span>	0,</span><span class="cl"><span class="ln">32</span>	TEXT(&quot;OpenGL program LRU cache.\n&quot;)</span><span class="cl"><span class="ln">33</span>	TEXT(&quot;For use only when driver only supports a limited number of active GL programs.\n&quot;)</span><span class="cl"><span class="ln">34</span>	TEXT(&quot;0: disable LRU. (default)\n&quot;)</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c112">复制</button></div><pre class="paste" id="c112">#if PLATFORM_ANDROID &amp;&amp; XD_BUG_FIX_DISABLE_PROGRAM_BINARY_IN_MUMU_EMULATOR
+static TAutoConsoleVariable&lt;int32&gt; CVarQueryProgramBinaryLengthForStats(
+	TEXT(&quot;r.OpenGL.QueryProgramBinaryLengthForStats&quot;), 1,
+	TEXT(&quot;Query GL_PROGRAM_BINARY_LENGTH for program statistics.&quot;),
+	ECVF_ReadOnly | ECVF_RenderThreadSafe);
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:328</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:328" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">仅这一行；保留外层 STATS/VERIFY、BinaryLength=0 和计数。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">325</span> </span><span class="cl"><span class="ln">326</span>#if STATS | VERIFY_GL_SHADER_LINK</span><span class="cl"><span class="ln">327</span>	GLint BinaryLength = 0;</span><span class="cl hl"><span class="ln">328</span>	glGetProgramiv(Program, GL_PROGRAM_BINARY_LENGTH, &amp;BinaryLength);</span><span class="cl"><span class="ln">329</span>#endif</span><span class="cl"><span class="ln">330</span> </span><span class="cl"><span class="ln">331</span>#if STATS</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c113">复制</button></div><pre class="paste" id="c113">#if PLATFORM_ANDROID &amp;&amp; XD_BUG_FIX_DISABLE_PROGRAM_BINARY_IN_MUMU_EMULATOR
+	if (CVarQueryProgramBinaryLengthForStats.GetValueOnAnyThread() != 0)
+#endif
+	{
+		glGetProgramiv(Program, GL_PROGRAM_BINARY_LENGTH, &amp;BinaryLength);
+	}</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:347</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:347" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">仅 delete stats 的这一行，勿修改 GetProgramBinarySize 或其他查询。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">344</span>	VERIFY_GL_SCOPE();</span><span class="cl"><span class="ln">345</span>#if STATS | VERIFY_GL_SHADER_LINK</span><span class="cl"><span class="ln">346</span>	GLint BinaryLength = 0;</span><span class="cl hl"><span class="ln">347</span>	glGetProgramiv(Program, GL_PROGRAM_BINARY_LENGTH, &amp;BinaryLength);</span><span class="cl"><span class="ln">348</span>#endif</span><span class="cl"><span class="ln">349</span> </span><span class="cl"><span class="ln">350</span>#if STATS</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c114">复制</button></div><pre class="paste" id="c114">#if PLATFORM_ANDROID &amp;&amp; XD_BUG_FIX_DISABLE_PROGRAM_BINARY_IN_MUMU_EMULATOR
+	if (CVarQueryProgramBinaryLengthForStats.GetValueOnAnyThread() != 0)
+#endif
+	{
+		glGetProgramiv(Program, GL_PROGRAM_BINARY_LENGTH, &amp;BinaryLength);
+	}</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 4</span> <span class="opn">游戏工程修改</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Config/DefaultDeviceProfiles.ini:1388</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Config/DefaultDeviceProfiles.ini:1388" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">原行是通用父级。将下三行加入迁移后已验证命中的 MuMu GLES 子 Profile，而不是直接替换通用 Android 段。宏 0 的配置不要带第三键。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">1384</span>DeviceType=Android</span><span class="cl"><span class="ln">1385</span>BaseProfileName=</span><span class="cl"><span class="ln">1386</span> </span><span class="cl"><span class="ln">1387</span>-CVars=r.MobileContentScaleFactor=1.0</span><span class="cl hl"><span class="ln">1388</span>+CVars=r.OpenGL.EnableProgramLRUCache=1</span><span class="cl"><span class="ln">1389</span> </span><span class="cl"><span class="ln">1390</span>; Gameplay</span><span class="cl"><span class="ln">1391</span>+CVars=gp.CameraShakeDeviceType=Phone</span><span class="cl"><span class="ln">1392</span>+TextureLODGroups=(Group=TEXTUREGROUP_World,LODBias=1,LODBiasOverrideForEmulator=0,LODBias_Smaller=-1,LODBias_Smallest=-1,NumStreamedMips=-1,MipGenSettings=TMGS_SimpleAverage,MinLODSize=1,MaxLODSize=2048,MaxLODSize_Smaller=-1,MaxLODSize_Smallest=-1,OptionalLODBias=0,OptionalMaxLODSize=2048,MinMagFilter=&quot;linear&quot;,MipFilter=&quot;point&quot;,MipLoadOptions=AllMips)</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c115">复制</button></div><pre class="paste" id="c115">+CVars=r.ProgramBinaryCache.Enable=0
++CVars=r.OpenGL.EnableProgramLRUCache=0
++CVars=r.OpenGL.QueryProgramBinaryLengthForStats=0</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 5</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/OpenGLDrv/Private/OpenGLDevice.cpp:1294</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/OpenGLDrv/Private/OpenGLDevice.cpp:1294" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">保留原生 Init；在这里核对配置已生效。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">1290</span>{</span><span class="cl"><span class="ln">1291</span>	check(!GIsRHIInitialized);</span><span class="cl"><span class="ln">1292</span>	VERIFY_GL_SCOPE();</span><span class="cl"><span class="ln">1293</span> </span><span class="cl hl"><span class="ln">1294</span>	FOpenGLProgramBinaryCache::Initialize();</span><span class="cl"><span class="ln">1295</span> </span><span class="cl"><span class="ln">1296</span>	InitializeStateResources();</span><span class="cl"><span class="ln">1297</span> </span><span class="cl"><span class="ln">1298</span>	// Create a default point sampler state for internal use.</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>项目存在 Config/Emulator 不代表该路径被 UE5 当平台读取；必须核对实际选中的 Profile 和启动优先级。若在其他 GL 调用仍崩溃，以真实栈定位而非扩大禁用。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>MuMu x64 GLES 启用 STATS 或 VERIFY_GL_SHADER_LINK 冷启，加载并释放材质；确认两处 stats 均不触发长度查询，但 program 数仍配对；PBC 文件与 LRU 都未启用。</li><li>实体 GLES 与 Vulkan 目标不受影响，宏 0/1 构建；读取 log 与命中 Profile 后再评价视觉、首帧和总耗时。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-01</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 4 个 #if 块（1 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:206"><code>Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp</code></a></td><td>206-208</td><td><code>#if USE_ANDROID_OPENGL &amp;&amp; UE_ANDROID_X8664_ARCH &amp;&amp; XD_BUG_FIX_DISABLE_PROGRAM_BINARY_IN_MUMU_EMULATOR</code></td><td class="count">CL2307215</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:230"><code>Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp</code></a></td><td>230-232</td><td><code>#if USE_ANDROID_OPENGL &amp;&amp; UE_ANDROID_X8664_ARCH &amp;&amp; XD_BUG_FIX_DISABLE_PROGRAM_BINARY_IN_MUMU_EMULATOR</code></td><td class="count">CL2307215</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:2061"><code>Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp</code></a></td><td>2061-2066</td><td><code>#if USE_ANDROID_OPENGL &amp;&amp; UE_ANDROID_X8664_ARCH &amp;&amp; XD_BUG_FIX_DISABLE_PROGRAM_BINARY_IN_MUMU_EMULATOR | #else </code></td><td class="count">CL2307215, CL284345</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp:4346"><code>Source/Runtime/OpenGLDrv/Private/OpenGLShaders.cpp</code></a></td><td>4346-4350</td><td><code>#if USE_ANDROID_OPENGL &amp;&amp; UE_ANDROID_X8664_ARCH &amp;&amp; XD_BUG_FIX_DISABLE_PROGRAM_BINARY_IN_MUMU_EMULATOR | #else </code></td><td class="count">CL2307215, CL284345</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

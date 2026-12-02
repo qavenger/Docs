@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">移动崩溃附件只保留上一份日志</p>
+<p><span class="chip d-rework">处置：按新架构重做</span> <span class="chip u-partial">UE5：部分覆盖</span> <span class="chip f-keep">保留同名宏 = 1</span> <span class="chip">工作量 L (2-5d)</span> <span class="chip">核心运行时 / 日志 / 崩溃</span> <span class="chip">根因：调试诊断/日志</span> <span class="chip rv-ok">R2 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildToolsConfiguration.cs:31</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildToolsConfiguration.cs:31" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDToolsFeatures</code> = <b>1</b></div>
+<div>作者</div><div>Ran Qingsen</div>
+<div>定义提交</div><div class="mono">CL738812 · 2022-01-11 · xd_ue4_engine / tl_ranqingsen_01<br><span class="count">XD_RENDERING_CUSTOM_UNLIT_FOG 单独新增这个宏标注FOG的定制 XD_RENDERING_TRANSLUCENCY_MODE 单独新增这个宏标注对Transluceny模式的的定制 XD_PARTICLE_SYSTEM_ADD_ONE_TYPE_TAG 新增加此功能（遗忘合并到主干） XD_BUG_FIX_EDITOR_PREVIEW_FEATURE_LEVEL_NOT_MATCH_UI 功能在主干上已有，但是缺少宏包裹相关代码 XD_RENDERING_FORCE_STATIC_MESH_SHARE_LIGHT_MAP 功能在主干上已有，但是缺少宏包裹相关代码 XD_OPT_LOAD_PSO_CACHE_BY_QUALITY_LEVEL 添加此功能到P4主干 XD_EXT_ANIMATION_TICK_OPTION_WITH_DISPLACEMENT 功能在主</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Only backup one log file (special usage for backtrace)</pre></div>
+<div>引用规模</div><div>引擎 3 个 #if 块 / 5 行 / 3 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">调试诊断/日志</span></h2>
+<div class="panel"><p><b>为什么存在：</b>CL712030/TORCHLIGHT-27956 修复 CBT1 上报错版本的备份日志。原输出会留下多份时间戳备份；同一 CL 的旧 Backtrace 插件改为挂上一轮固定名附件。当前工作区虽已用 XDThemis，Settings 仍指定 _BK.log，SDK 日志导出函数仍打开此确切路径。</p><p><b>改动机制：</b>Android/iOS 将原日志复制到同基名的 _BK、允许覆盖并保存原时间戳；IsBackupCopy 识别新名、DeleteOldLogs 在移动端完全早退。主日志保留，按需追加流程没有改成 Move。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildToolsConfiguration.cs:31</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildToolsConfiguration.cs:31" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">UE4 宏定义与生效值。</div>
+<pre class="code"><span class="cl"><span class="ln">28</span>		public static int XD_TOOL_DUMP_XD_CONSOLE_VARIABLES = 1;</span><span class="cl"><span class="ln">29</span> </span><span class="cl"><span class="ln">30</span>		// Only backup one log file (special usage for backtrace)</span><span class="cl hl"><span class="ln">31</span>		public static int XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE = 1;</span><span class="cl"><span class="ln">32</span> </span><span class="cl"><span class="ln">33</span>        // Pixel picking role function</span><span class="cl"><span class="ln">34</span>        public static int XD_TOOL_PIXEL_PICKING_ROLE = 0;</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL712030</span>
+<div class="note">同时改 Core 旋转和已不在当前工作区的旧 Backtrace.cpp；该 CL 的文件 #19 第73/147行绑定 Android/iOS 固定 _BK。</div>
+<div class="mono count">CL712030 · tl_fronted_05 · 2021-12-20 · tl_zhoushuang_main<br>TORCHLIGHT-27956 【CBT1】【test】修复Backtrace上报错误版本的备份日志</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:377-394</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:377" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">固定名覆盖并保留原时间戳；desktop 留 stock。</div>
+<pre class="code"><span class="cl"><span class="ln">374</span>        FString(Filename).Split(TEXT(&quot;.&quot;), &amp;Name, &amp;Extension, ESearchCase::CaseSensitive, ESearchDir::FromEnd);</span><span class="cl"><span class="ln">375</span>        FDateTime OriginalTime = FileManager.GetTimeStamp(Filename);</span><span class="cl"><span class="ln">376</span> </span><span class="cl hl"><span class="ln">377</span>#if	XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE &amp;&amp; (PLATFORM_ANDROID || PLATFORM_IOS)</span><span class="cl hl"><span class="ln">378</span>        FString BackupFilename = FString::Printf(TEXT(&quot;%s%s.%s&quot;), *Name, MOBILE_BACKUP_LOG_FILENAME_POSTFIX, *Extension);</span><span class="cl hl"><span class="ln">379</span>        //if (FileManager.FileExists(*BackupFilename))</span><span class="cl hl"><span class="ln">380</span>        //{</span><span class="cl hl"><span class="ln">381</span>            //FileManager.Delete(*BackupFilename);</span><span class="cl hl"><span class="ln">382</span>        //}</span><span class="cl hl"><span class="ln">383</span>        if (FileManager.Copy(*BackupFilename, Filename, true) == COPY_OK)</span><span class="cl hl"><span class="ln">384</span>        {</span><span class="cl hl"><span class="ln">385</span>            FileManager.SetTimeStamp(*BackupFilename, OriginalTime);</span><span class="cl hl"><span class="ln">386</span>        }</span><span class="cl hl"><span class="ln">387</span>#else</span><span class="cl hl"><span class="ln">388</span>        FString BackupFilename = FString::Printf(TEXT(&quot;%s%s%s.%s&quot;), *Name, BACKUP_LOG_FILENAME_POSTFIX, *OriginalTime.ToString(), *Extension);</span><span class="cl hl"><span class="ln">389</span>        if (FileManager.Copy(*BackupFilename, Filename, false) == COPY_OK)</span><span class="cl hl"><span class="ln">390</span>        {</span><span class="cl hl"><span class="ln">391</span>            FileManager.SetTimeStamp(*BackupFilename, OriginalTime);</span><span class="cl hl"><span class="ln">392</span>        }</span><span class="cl hl"><span class="ln">393</span>        // We use Copy + SetTimeStamp instead of Move because caller might want to append to original log file.</span><span class="cl hl"><span class="ln">394</span>#endif</span><span class="cl"><span class="ln">395</span>    }</span><span class="cl"><span class="ln">396</span>}</span><span class="cl"><span class="ln">397</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Core/Private/Misc/FileHelper.cpp:888-890</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Misc/FileHelper.cpp:888" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">旧实现跳过整个移动端清理。</div>
+<pre class="code"><span class="cl"><span class="ln">885</span>{</span><span class="cl"><span class="ln">886</span>	SCOPED_BOOT_TIMING(&quot;FMaintenance::DeleteOldLogs&quot;);</span><span class="cl"><span class="ln">887</span> </span><span class="cl hl"><span class="ln">888</span>#if XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE &amp;&amp; (PLATFORM_ANDROID || PLATFORM_IOS)</span><span class="cl hl"><span class="ln">889</span>	return;</span><span class="cl hl"><span class="ln">890</span>#endif</span><span class="cl"><span class="ln">891</span> </span><span class="cl"><span class="ln">892</span>	int32 PurgeLogsDays = -1; // -1 means don&#x27;t delete old files</span><span class="cl"><span class="ln">893</span>	int32 MaxLogFilesOnDisk = -1; // -1 means keep all files</span></pre>
+</div>
+<div class="ev">
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Plugins/XDThemis/Source/XDThemis/Private/XDThemisSettings.cpp:48-54</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Plugins/XDThemis/Source/XDThemis/Private/XDThemisSettings.cpp:48" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">仍活跃的 Themis 拼接消费者，iOS 分支另拼 Documents。</div>
+<pre class="code"><span class="cl"><span class="ln">45</span>        {</span><span class="cl"><span class="ln">46</span>            FString GameLog = LogDeviceFile-&gt;GetFilename();</span><span class="cl"><span class="ln">47</span>            FString BKGameLog = LogDeviceFile-&gt;GetFilename();</span><span class="cl hl"><span class="ln">48</span>            BKGameLog = BKGameLog.Replace(TEXT(&quot;.log&quot;), TEXT(&quot;_BK.log&quot;));</span><span class="cl hl"><span class="ln">49</span>#if PLATFORM_IOS</span><span class="cl hl"><span class="ln">50</span>            GameLog = FString::Printf(TEXT(&quot;%s/%s/Saved/Logs/%s.log&quot;), *FString([NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) objectAtIndex:0]), *FApp::GetName(), *FApp::GetName());</span><span class="cl hl"><span class="ln">51</span>            BKGameLog = FString::Printf(TEXT(&quot;%s/%s/Saved/Logs/%s_BK.log&quot;), *FString([NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) objectAtIndex:0]), *FApp::GetName(), *FApp::GetName());</span><span class="cl hl"><span class="ln">52</span>#endif</span><span class="cl hl"><span class="ln">53</span>            GameLogPath = std::string(TCHAR_TO_UTF8(*GameLog));</span><span class="cl hl"><span class="ln">54</span>            BKGameLogPath = std::string(TCHAR_TO_UTF8(*BKGameLog));</span><span class="cl"><span class="ln">55</span> </span><span class="cl"><span class="ln">56</span>            FString CrashIniFile = FPaths::GetPath(GameLog);</span><span class="cl"><span class="ln">57</span>            CrashIniFile = CrashIniFile.Replace(TEXT(&quot;Logs&quot;), TEXT(&quot;Crash.ini&quot;));</span></pre>
+</div>
+<div class="ev">
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Plugins/XDThemis/Source/XDThemis/Private/XDThemis.cpp:190</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Plugins/XDThemis/Source/XDThemis/Private/XDThemis.cpp:190" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">崩溃报告路径实际读取备份内容。</div>
+<pre class="code"><span class="cl"><span class="ln">187</span>    // 提取日志</span><span class="cl"><span class="ln">188</span>    char* LogData = nullptr;</span><span class="cl"><span class="ln">189</span>    int LogLen = 0;</span><span class="cl hl"><span class="ln">190</span>    UXDThemisBPLibrary::GetBKGameLogData(LogData, LogLen);</span><span class="cl"><span class="ln">191</span>    if (LogData &amp;&amp; LogLen &gt; 0)</span><span class="cl"><span class="ln">192</span>    {</span><span class="cl"><span class="ln">193</span>        return LogData;</span></pre>
+</div>
+<div class="ev">
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Plugins/XDThemis/Source/XDThemis/Private/XDThemis.cpp:299-322</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Plugins/XDThemis/Source/XDThemis/Private/XDThemis.cpp:299" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">正常启动先准备成功备份路径，再注册 OOM 回调。</div>
+<pre class="code"><span class="cl"><span class="ln">296</span>            FString AppID = UXDThemisSettings::Get()-&gt;GetAppID(Area);</span><span class="cl"><span class="ln">297</span> </span><span class="cl"><span class="ln">298</span>            // 使用AppID初始化Themis SDK</span><span class="cl hl"><span class="ln">299</span>            FTHEMISAgent::Get()-&gt;InitSDKWithAppId(AppID);</span><span class="cl hl"><span class="ln">300</span> </span><span class="cl hl"><span class="ln">301</span>            // 以“P4分支名_渠道名_P4 cl号”格式作为Themis的自定义版本</span><span class="cl hl"><span class="ln">302</span>            FString DisplayedAppVersion = FString::Printf(TEXT(&quot;%s_%s_%s&quot;), *Branch, *Channel, *AppVersion);</span><span class="cl hl"><span class="ln">303</span>            // 设置基本自定义字段</span><span class="cl hl"><span class="ln">304</span>            FTHEMISAgent::Get()-&gt;AddCustomField(TEXT(&quot;version&quot;), DisplayedAppVersion);</span><span class="cl hl"><span class="ln">305</span>            FTHEMISAgent::Get()-&gt;AddCustomField(TEXT(&quot;channel&quot;), Channel);</span><span class="cl hl"><span class="ln">306</span>            FTHEMISAgent::Get()-&gt;AddCustomField(TEXT(&quot;deviceid&quot;), DeviceID);</span><span class="cl hl"><span class="ln">307</span>            FTHEMISAgent::Get()-&gt;AddCustomField(TEXT(&quot;buildtype&quot;), BuildType);</span><span class="cl hl"><span class="ln">308</span> </span><span class="cl hl"><span class="ln">309</span>            // 输出基本信息</span><span class="cl hl"><span class="ln">310</span>            UE_LOG(LogTemp, Display, TEXT(&quot;---&gt;XDThemis Startup. \nArea: %s\nBranch: %s\nChannel: %s\nAppID: %s\nAppVersion: %s\nBuildType: %s&quot;), *Area, *Branch, *Channel, *AppID, *AppVersion, *BuildType);</span><span class="cl hl"><span class="ln">311</span> </span><span class="cl hl"><span class="ln">312</span> </span><span class="cl hl"><span class="ln">313</span>            // 设置崩溃回调</span><span class="cl hl"><span class="ln">314</span>            notify_themis_state ThemisStateCallback = OnHandleThemisState;</span><span class="cl hl"><span class="ln">315</span>            get_extra_message ExtraMessageCallback = OnHandleExtraMessage;</span><span class="cl hl"><span class="ln">316</span>            FTHEMISAgent::Get()-&gt;SetNativeCallback((uintptr_t)ThemisStateCallback, (uintptr_t)ExtraMessageCallback);</span><span class="cl hl"><span class="ln">317</span>            FTHEMISAgent::Get()-&gt;SetUseExtendCallback(true);</span><span class="cl hl"><span class="ln">318</span>            FTHEMISAgent::Get()-&gt;SetExtraCallbackEx((uintptr_t)OnHandleExtraMessageEx);</span><span class="cl hl"><span class="ln">319</span> </span><span class="cl hl"><span class="ln">320</span>            // 设置OOM回调</span><span class="cl hl"><span class="ln">321</span>            get_OOM_message OOMMessageCallback = OnHandleOOMMessage;</span><span class="cl hl"><span class="ln">322</span>            FTHEMISAgent::Get()-&gt;SetOOMCallback((uintptr_t)OOMMessageCallback);</span><span class="cl"><span class="ln">323</span> </span><span class="cl"><span class="ln">324</span>            // XD_EXT_REPORT_ERROR_MSG_VIA_CRASH_TOOLS - Begin</span><span class="cl"><span class="ln">325</span>            FCoreDelegates::CrashExtraMsgReporter.AddStatic(&amp;UXDThemisBPLibrary::ReportCustomException);</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-partial">部分覆盖</span></h2>
+<div class="panel"><p>5.8.4 主文件日志在 writer 打开前按尝试路径复制时间戳备份，成功打开后才调用 OnFileOpenedFn，且失败会改名重试。内存 sink 也会调用同一公共 CreateBackupCopy，不能把该 helper 一律变成 _BK。Shipping 保留备份默认值是 1，但无文件 sink、编译禁备份或首次运行时不得发布附件路径。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:428-434</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:428" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">同源复制且 stock 不覆盖时间戳档。</div>
+<pre class="code"><span class="cl"><span class="ln">425</span>		FString Name, Extension;</span><span class="cl"><span class="ln">426</span>		FString(Filename).Split(TEXT(&quot;.&quot;), &amp;Name, &amp;Extension, ESearchCase::CaseSensitive, ESearchDir::FromEnd);</span><span class="cl"><span class="ln">427</span>		FDateTime OriginalTime = FileManager.GetTimeStamp(Filename);</span><span class="cl hl"><span class="ln">428</span>		FString BackupFilename = FString::Printf(TEXT(&quot;%s%s%s.%s&quot;), *Name, BACKUP_LOG_FILENAME_POSTFIX, *OriginalTime.ToString(), *Extension);</span><span class="cl hl"><span class="ln">429</span>		if (FileManager.Copy(*BackupFilename, Filename, false) == COPY_OK)</span><span class="cl hl"><span class="ln">430</span>		{</span><span class="cl hl"><span class="ln">431</span>			FileManager.SetTimeStamp(*BackupFilename, OriginalTime);</span><span class="cl hl"><span class="ln">432</span>		}</span><span class="cl hl"><span class="ln">433</span>		// We use Copy + SetTimeStamp instead of Move because caller might want to append to original log file.</span><span class="cl hl"><span class="ln">434</span>	}</span><span class="cl"><span class="ln">435</span>}</span><span class="cl"><span class="ln">436</span> </span><span class="cl"><span class="ln">437</span>bool FOutputDeviceFile::IsBackupCopy(const TCHAR* Filename)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Misc/FileHelper.cpp:1303-1310</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Misc/FileHelper.cpp:1303" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">清理分组仍按 stock tag。</div>
+<pre class="code"><span class="cl"><span class="ln">1300</span> </span><span class="cl"><span class="ln">1301</span>			for (FString&amp; Filename : Files)</span><span class="cl"><span class="ln">1302</span>			{</span><span class="cl hl"><span class="ln">1303</span>				const int32 BackupPostfixIndex = Filename.Find(BACKUP_LOG_FILENAME_POSTFIX);</span><span class="cl hl"><span class="ln">1304</span> </span><span class="cl hl"><span class="ln">1305</span>				if (BackupPostfixIndex &gt;= 0)</span><span class="cl hl"><span class="ln">1306</span>				{</span><span class="cl hl"><span class="ln">1307</span>					const FString LogName = Filename.Left(BackupPostfixIndex);</span><span class="cl hl"><span class="ln">1308</span>					TArray&lt;FString&gt;&amp; FilePaths = LogToPaths.FindOrAdd(LogName);</span><span class="cl hl"><span class="ln">1309</span>					FilePaths.Add(FPaths::ProjectLogDir() / Filename);</span><span class="cl hl"><span class="ln">1310</span>				}</span><span class="cl"><span class="ln">1311</span>			}</span><span class="cl"><span class="ln">1312</span>		}</span><span class="cl"><span class="ln">1313</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/GenericPlatform/GenericPlatformOutputDevices.cpp:156-164</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/GenericPlatform/GenericPlatformOutputDevices.cpp:156" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">文件日志是否允许备份，另有 memory logger 分支。</div>
+<pre class="code"><span class="cl"><span class="ln">153</span>#endif // WITH_LOGGING_TO_MEMORY</span><span class="cl"><span class="ln">154</span>			if (!LogDevice)</span><span class="cl"><span class="ln">155</span>			{</span><span class="cl hl"><span class="ln">156</span>#if (!UE_BUILD_SHIPPING) || PRESERVE_LOG_BACKUPS_IN_SHIPPING</span><span class="cl hl"><span class="ln">157</span>				const bool bDisableBackup = false;</span><span class="cl hl"><span class="ln">158</span>#else</span><span class="cl hl"><span class="ln">159</span>				const bool bDisableBackup = true;</span><span class="cl hl"><span class="ln">160</span>#endif</span><span class="cl hl"><span class="ln">161</span>				LogDevice = MakeUnique&lt;FOutputDeviceFile&gt;(nullptr, bDisableBackup, /*bAppendIfExists*/false, /*bCreateWriterLazily*/true, [](const TCHAR* AbsPathname)</span><span class="cl hl"><span class="ln">162</span>				{</span><span class="cl hl"><span class="ln">163</span>					FGenericPlatformOutputDevices::OnLogFileOpened(AbsPathname);</span><span class="cl hl"><span class="ln">164</span>				});</span><span class="cl"><span class="ln">165</span>			}</span><span class="cl"><span class="ln">166</span>		}</span><span class="cl"><span class="ln">167</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/GenericPlatform/GenericPlatformOutputDevices.cpp:75-85</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/GenericPlatform/GenericPlatformOutputDevices.cpp:75" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">读取文件日志路径而非强转 logger，懒打开后回填真实文件名。</div>
+<pre class="code"><span class="cl"><span class="ln">72</span>	FCString::Strncpy(CachedAbsoluteFilename, Pathname, UE_ARRAY_COUNT(CachedAbsoluteFilename));</span><span class="cl"><span class="ln">73</span>}</span><span class="cl"><span class="ln">74</span> </span><span class="cl hl"><span class="ln">75</span>FString FGenericPlatformOutputDevices::GetAbsoluteLogFilename()</span><span class="cl hl"><span class="ln">76</span>{</span><span class="cl hl"><span class="ln">77</span>	FScopeLock ScopeLock(&amp;LogFilenameLock);</span><span class="cl hl"><span class="ln">78</span> </span><span class="cl hl"><span class="ln">79</span>	if (CachedAbsoluteFilename[0] == 0)</span><span class="cl hl"><span class="ln">80</span>	{</span><span class="cl hl"><span class="ln">81</span>		FCString::Strncpy(CachedAbsoluteFilename, *FPaths::ProjectLogDir(), UE_ARRAY_COUNT(CachedAbsoluteFilename));</span><span class="cl hl"><span class="ln">82</span>		FString LogFilename;</span><span class="cl hl"><span class="ln">83</span>		const bool bShouldStopOnSeparator = false;</span><span class="cl hl"><span class="ln">84</span>		if (!FParse::Value(FCommandLine::Get(), TEXT(&quot;LOG=&quot;), LogFilename, bShouldStopOnSeparator)</span><span class="cl hl"><span class="ln">85</span>			&amp;&amp; !FParse::Value(FCommandLine::Get(), TEXT(&quot;LogFileName=&quot;), LogFilename, bShouldStopOnSeparator))</span><span class="cl"><span class="ln">86</span>		{</span><span class="cl"><span class="ln">87</span>			if (FParse::Value(FCommandLine::Get(), TEXT(&quot;ABSLOG=&quot;), LogFilename, bShouldStopOnSeparator))</span><span class="cl"><span class="ln">88</span>			{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:496-509</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:496" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">打开失败时切换到 _2 等候选。</div>
+<pre class="code"><span class="cl"><span class="ln">493</span> </span><span class="cl"><span class="ln">494</span>	// If that failed, append an _2 and try again (unless we don&#x27;t want extra copies). This </span><span class="cl"><span class="ln">495</span>	// happens in the case of running a server and client on same computer for example.</span><span class="cl hl"><span class="ln">496</span>	if (!bDisableBackup &amp;&amp; !Ar)</span><span class="cl hl"><span class="ln">497</span>	{</span><span class="cl hl"><span class="ln">498</span>		FString FilenamePart = FPaths::GetBaseFilename(Filename, false) + &quot;_&quot;;</span><span class="cl hl"><span class="ln">499</span>		FString ExtensionPart = FPaths::GetExtension(Filename, true);</span><span class="cl hl"><span class="ln">500</span>		FString FinalFilename;</span><span class="cl hl"><span class="ln">501</span>		uint32 FileIndex = 2;</span><span class="cl hl"><span class="ln">502</span>		do</span><span class="cl hl"><span class="ln">503</span>		{</span><span class="cl hl"><span class="ln">504</span>			// Continue to increment indices until a valid filename is found</span><span class="cl hl"><span class="ln">505</span>			FinalFilename = FilenamePart + FString::FromInt(FileIndex++) + ExtensionPart;</span><span class="cl hl"><span class="ln">506</span>			CreateBackupCopy(*FinalFilename);</span><span class="cl hl"><span class="ln">507</span>			FCString::Strncpy(Filename, *FinalFilename, UE_ARRAY_COUNT(Filename));</span><span class="cl hl"><span class="ln">508</span>			Ar = IFileManager::Get().CreateFileWriter(*FinalFilename, WriteFlags);</span><span class="cl hl"><span class="ln">509</span>		} while (!Ar &amp;&amp; FileIndex &lt; MaxAttempts);</span><span class="cl"><span class="ln">510</span>	}</span><span class="cl"><span class="ln">511</span> </span><span class="cl"><span class="ln">512</span>	if (Ar)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:519-522</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:519" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">仅成功打开的候选触发 callback。</div>
+<pre class="code"><span class="cl"><span class="ln">516</span>		WriterArchive = Ar;</span><span class="cl"><span class="ln">517</span>		AsyncWriter = new FAsyncWriter(*WriterArchive, NameOption);</span><span class="cl"><span class="ln">518</span>		WriteByteOrderMarkToArchive(EByteOrderMark::UTF8);</span><span class="cl hl"><span class="ln">519</span>		if (OnFileOpenedFn)</span><span class="cl hl"><span class="ln">520</span>		{</span><span class="cl hl"><span class="ln">521</span>			OnFileOpenedFn(Filename);</span><span class="cl hl"><span class="ln">522</span>		}</span><span class="cl"><span class="ln">523</span> </span><span class="cl"><span class="ln">524</span>		if (!bSuppressEventTag)</span><span class="cl"><span class="ln">525</span>		{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Misc/OutputDeviceMemory.cpp:30</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Misc/OutputDeviceMemory.cpp:30" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">非主文件 sink 的公共用法；保持时间戳备份语义。</div>
+<pre class="code"><span class="cl"><span class="ln">27</span>	bSuppressEventTag = bInSuppressEventTag;</span><span class="cl"><span class="ln">28</span>#if DUMP_LOG_ON_EXIT</span><span class="cl"><span class="ln">29</span>	const FString LogFileName = FPlatformOutputDevices::GetAbsoluteLogFilename();</span><span class="cl hl"><span class="ln">30</span>	FOutputDeviceFile::CreateBackupCopy(*LogFileName);</span><span class="cl"><span class="ln">31</span>	IFileManager::Get().Delete(*LogFileName);</span><span class="cl"><span class="ln">32</span>#endif // DUMP_LOG_ON_EXIT</span><span class="cl"><span class="ln">33</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Public/Misc/Build.h:471</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Public/Misc/Build.h:471" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">Shipping 目标默认可备份，不重复加 GlobalDefinitions。</div>
+<pre class="code"><span class="cl"><span class="ln">468</span>// Controls whether shipping builds create backups of the most recent log file.</span><span class="cl"><span class="ln">469</span>// All other configurations always create backups.</span><span class="cl"><span class="ln">470</span>#ifndef PRESERVE_LOG_BACKUPS_IN_SHIPPING</span><span class="cl hl"><span class="ln">471</span>	#define PRESERVE_LOG_BACKUPS_IN_SHIPPING 1</span><span class="cl"><span class="ln">472</span>#endif</span><span class="cl"><span class="ln">473</span> </span><span class="cl"><span class="ln">474</span>#ifndef ENABLE_RHI_VALIDATION</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-rework">按新架构重做</span></h2>
+<div class="panel"><p>活跃的 XDThemis 仍需要上一轮的单槽附件。固定版应只给移动主文件日志启用 _BK，把副本是否成功和最终 writer 结果绑定；不推测文件名、也不改变公共时间戳备份。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>只打开一份日志保留配置或挑最新 *.log：可能选到当前启动、另一个进程或旧版残留；也不能让已有 _BK 消费者找到时间戳档。</li><li>复制旧插件的 UE4Game/Documents 绝对路径、或把 GetLog 强转成 FOutputDeviceFile：目标路径可能被 -abslog 或失败回退改写，且实际 sink 可以是 memory logger。</li><li>全局禁清理或在抓取崩溃时遍历目录和复制：前者影响无关日志，后者将 IO 和分配放入不确定的崩溃线程。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>保留同名宏，在移动主文件 writer 中先复制本次候选的上一轮日志，打开该候选后发布本进程成功路径；Themis 正常启动读取一次并仅使用成功附件。</p><p class="count">宏去留：保留同名宏（UE5 UBT 宏表中声明 <code>XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE = 1</code>，见 <a href="../ubt.html">UBT 方案</a>）　·　工作量：L (2-5d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Public/Misc/OutputDeviceFile.h:159</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Public/Misc/OutputDeviceFile.h:159" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">不修改旧 API 或 constructor ABI；狭义入口只能在主 logger 即将首次写时设置。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">154</span>		return true;</span><span class="cl"><span class="ln">155</span>	}</span><span class="cl"><span class="ln">156</span>	//~ End FOutputDevice Interface.</span><span class="cl"><span class="ln">157</span> </span><span class="cl"><span class="ln">158</span>	/** Creates a backup copy of a log file if it already exists */</span><span class="cl hl"><span class="ln">159</span>	static CORE_API void CreateBackupCopy(const TCHAR* Filename);</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">160</span> </span><span class="cl"><span class="ln">161</span>	/** Checks if the filename represents a backup copy of a log file */</span><span class="cl"><span class="ln">162</span>	static CORE_API bool IsBackupCopy(const TCHAR* Filename);</span><span class="cl"><span class="ln">163</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c623">复制</button></div><pre class="paste" id="c623">#if XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE &amp;&amp; (PLATFORM_ANDROID || PLATFORM_IOS)
+void EnableXDPrimaryMobileBackup() { bXDPrimaryMobileBackup = true; }
+static CORE_API FString GetXDPrimaryMobileBackupPath();
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Public/Misc/OutputDeviceFile.h:187</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Public/Misc/OutputDeviceFile.h:187" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">新增主 logger 专属开关，普通文件 logger 默认走原逻辑。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">182</span>	bool AppendIfExists;</span><span class="cl"><span class="ln">183</span>	bool Dead;</span><span class="cl"><span class="ln">184</span>	bool bCreatingWriter;</span><span class="cl"><span class="ln">185</span> </span><span class="cl"><span class="ln">186</span>	/** If true, existing files will not be backed up */</span><span class="cl hl"><span class="ln">187</span>	bool bDisableBackup;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">188</span> </span><span class="cl"><span class="ln">189</span>	/** Internal data for category inclusion. Must be declared inside CPP file as it uses a TSet&lt;FName&gt; */</span><span class="cl"><span class="ln">190</span>	struct FCategoryInclusionInternal;</span><span class="cl"><span class="ln">191</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c624">复制</button></div><pre class="paste" id="c624">#if XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE &amp;&amp; (PLATFORM_ANDROID || PLATFORM_IOS)
+bool bXDPrimaryMobileBackup = false;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:417</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:417" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">本地增加单个路径状态和单槽复制 helper；原 CreateBackupCopy、IsBackupCopy 保持原样。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">413</span>		AsyncWriter-&gt;Flush();</span><span class="cl"><span class="ln">414</span>	}</span><span class="cl"><span class="ln">415</span>}</span><span class="cl"><span class="ln">416</span> </span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">417</span>/** if the passed in file exists, makes a timestamped backup copy</span><span class="cl"><span class="ln">418</span> * @param Filename the name of the file to check</span><span class="cl"><span class="ln">419</span> */</span><span class="cl"><span class="ln">420</span>void FOutputDeviceFile::CreateBackupCopy(const TCHAR* Filename)</span><span class="cl"><span class="ln">421</span>{</span><span class="cl"><span class="ln">422</span>	IFileManager&amp; FileManager = IFileManager::Get();</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c625">复制</button></div><pre class="paste" id="c625">#if XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE &amp;&amp; (PLATFORM_ANDROID || PLATFORM_IOS)
+namespace
+{
+struct FXDPrimaryMobileLogBackup
+{
+    FCriticalSection Lock;
+    FString Path;
+};
+
+FXDPrimaryMobileLogBackup&amp; GetXDPrimaryMobileLogBackup()
+{
+    static FXDPrimaryMobileLogBackup Backup;
+    return Backup;
+}
+
+FString CopyXDPreviousMainLog(const TCHAR* Candidate)
+{
+    IFileManager&amp; Files = IFileManager::Get();
+    if (Files.FileSize(Candidate) &lt;= 0)
+    {
+        return {};
+    }
+    const FString Dest = FPaths::GetBaseFilename(Candidate, false) + TEXT(&quot;_BK&quot;)
+        + FPaths::GetExtension(Candidate, true);
+    const FDateTime PreviousTime = Files.GetTimeStamp(Candidate);
+    if (Files.Copy(*Dest, Candidate, true) != COPY_OK)
+    {
+        return {};
+    }
+    Files.SetTimeStamp(*Dest, PreviousTime);
+    return Dest;
+}
+}
+
+FString FOutputDeviceFile::GetXDPrimaryMobileBackupPath()
+{
+    auto&amp; Backup = GetXDPrimaryMobileLogBackup();
+    FScopeLock Guard(&amp;Backup.Lock);
+    return Backup.Path;
+}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 4</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:482</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:482" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">在 CreateWriter 内建立只覆盖当前候选的成功路径。初次与每个 fallback 都经同一个 lambda，因此旧候选不会混入最终结果。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">478</span>	{</span><span class="cl"><span class="ln">479</span>		FCString::Strcpy(Filename, *FPlatformOutputDevices::GetAbsoluteLogFilename());</span><span class="cl"><span class="ln">480</span>	}</span><span class="cl"><span class="ln">481</span> </span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">482</span>	// if the file already exists, create a backup as we are going to overwrite it</span><span class="cl"><span class="ln">483</span>	if (!bDisableBackup)</span><span class="cl"><span class="ln">484</span>	{</span><span class="cl"><span class="ln">485</span>		CreateBackupCopy(Filename);</span><span class="cl"><span class="ln">486</span>	}</span><span class="cl"><span class="ln">487</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c626">复制</button></div><pre class="paste" id="c626">#if XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE &amp;&amp; (PLATFORM_ANDROID || PLATFORM_IOS)
+FString CopiedBackupThisAttempt;
+const auto PrepareBackup = [this, &amp;CopiedBackupThisAttempt](const TCHAR* Candidate)
+{
+    if (bXDPrimaryMobileBackup)
+    {
+        CopiedBackupThisAttempt = CopyXDPreviousMainLog(Candidate);
+    }
+    else
+    {
+        CreateBackupCopy(Candidate);
+    }
+};
+#else
+const auto PrepareBackup = [](const TCHAR* Candidate) { CreateBackupCopy(Candidate); };
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 5</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:485</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:485" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">首候选保存结果；原 bDisableBackup 门不变。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">482</span>	// if the file already exists, create a backup as we are going to overwrite it</span><span class="cl"><span class="ln">483</span>	if (!bDisableBackup)</span><span class="cl"><span class="ln">484</span>	{</span><span class="cl hl"><span class="ln">485</span>		CreateBackupCopy(Filename);</span><span class="cl"><span class="ln">486</span>	}</span><span class="cl"><span class="ln">487</span> </span><span class="cl"><span class="ln">488</span>	// Create a silent filewriter so that it doesn&#x27;t try to log any errors since it would redirect logging back to itself through this output device</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c627">复制</button></div><pre class="paste" id="c627">PrepareBackup(Filename);</pre>
+<details open><summary>需移植的 UE4 源代码：Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:377-394（18 行）</summary><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:377-394</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:377" title="在 VS Code 中打开">VS Code ↗</a></span><pre class="code"><span class="cl"><span class="ln">377</span>#if	XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE &amp;&amp; (PLATFORM_ANDROID || PLATFORM_IOS)</span><span class="cl"><span class="ln">378</span>        FString BackupFilename = FString::Printf(TEXT(&quot;%s%s.%s&quot;), *Name, MOBILE_BACKUP_LOG_FILENAME_POSTFIX, *Extension);</span><span class="cl"><span class="ln">379</span>        //if (FileManager.FileExists(*BackupFilename))</span><span class="cl"><span class="ln">380</span>        //{</span><span class="cl"><span class="ln">381</span>            //FileManager.Delete(*BackupFilename);</span><span class="cl"><span class="ln">382</span>        //}</span><span class="cl"><span class="ln">383</span>        if (FileManager.Copy(*BackupFilename, Filename, true) == COPY_OK)</span><span class="cl"><span class="ln">384</span>        {</span><span class="cl"><span class="ln">385</span>            FileManager.SetTimeStamp(*BackupFilename, OriginalTime);</span><span class="cl"><span class="ln">386</span>        }</span><span class="cl"><span class="ln">387</span>#else</span><span class="cl"><span class="ln">388</span>        FString BackupFilename = FString::Printf(TEXT(&quot;%s%s%s.%s&quot;), *Name, BACKUP_LOG_FILENAME_POSTFIX, *OriginalTime.ToString(), *Extension);</span><span class="cl"><span class="ln">389</span>        if (FileManager.Copy(*BackupFilename, Filename, false) == COPY_OK)</span><span class="cl"><span class="ln">390</span>        {</span><span class="cl"><span class="ln">391</span>            FileManager.SetTimeStamp(*BackupFilename, OriginalTime);</span><span class="cl"><span class="ln">392</span>        }</span><span class="cl"><span class="ln">393</span>        // We use Copy + SetTimeStamp instead of Move because caller might want to append to original log file.</span><span class="cl"><span class="ln">394</span>#endif</span></pre></details>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 6</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:506</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:506" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">fallback 覆盖前一个候选的成功结果，包括失败/空源重置为空。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">503</span>		{</span><span class="cl"><span class="ln">504</span>			// Continue to increment indices until a valid filename is found</span><span class="cl"><span class="ln">505</span>			FinalFilename = FilenamePart + FString::FromInt(FileIndex++) + ExtensionPart;</span><span class="cl hl"><span class="ln">506</span>			CreateBackupCopy(*FinalFilename);</span><span class="cl"><span class="ln">507</span>			FCString::Strncpy(Filename, *FinalFilename, UE_ARRAY_COUNT(Filename));</span><span class="cl"><span class="ln">508</span>			Ar = IFileManager::Get().CreateFileWriter(*FinalFilename, WriteFlags);</span><span class="cl"><span class="ln">509</span>		} while (!Ar &amp;&amp; FileIndex &lt; MaxAttempts);</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c628">复制</button></div><pre class="paste" id="c628">PrepareBackup(*FinalFilename);</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 7</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:519</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:519" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">此处已确认 Ar 成功打开并建立 writer；若本次没有成功副本，发布空字符串而非旧路径。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">515</span> </span><span class="cl"><span class="ln">516</span>		WriterArchive = Ar;</span><span class="cl"><span class="ln">517</span>		AsyncWriter = new FAsyncWriter(*WriterArchive, NameOption);</span><span class="cl"><span class="ln">518</span>		WriteByteOrderMarkToArchive(EByteOrderMark::UTF8);</span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">519</span>		if (OnFileOpenedFn)</span><span class="cl"><span class="ln">520</span>		{</span><span class="cl"><span class="ln">521</span>			OnFileOpenedFn(Filename);</span><span class="cl"><span class="ln">522</span>		}</span><span class="cl"><span class="ln">523</span> </span><span class="cl"><span class="ln">524</span>		if (!bSuppressEventTag)</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c629">复制</button></div><pre class="paste" id="c629">#if XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE &amp;&amp; (PLATFORM_ANDROID || PLATFORM_IOS)
+if (bXDPrimaryMobileBackup)
+{
+    auto&amp; Backup = GetXDPrimaryMobileLogBackup();
+    FScopeLock Guard(&amp;Backup.Lock);
+    Backup.Path = MoveTemp(CopiedBackupThisAttempt);
+}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 8</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/GenericPlatform/GenericPlatformOutputDevices.cpp:161-164</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/GenericPlatform/GenericPlatformOutputDevices.cpp:161" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">只给 stock 平台主文件 logger 启用，然后按原时序开文件并回填主日志名。Memory sink 分支不启用。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">158</span>#else</span><span class="cl"><span class="ln">159</span>				const bool bDisableBackup = true;</span><span class="cl"><span class="ln">160</span>#endif</span><span class="cl hl"><span class="ln">161</span>				LogDevice = MakeUnique&lt;FOutputDeviceFile&gt;(nullptr, bDisableBackup, /*bAppendIfExists*/false, /*bCreateWriterLazily*/true, [](const TCHAR* AbsPathname)</span><span class="cl hl"><span class="ln">162</span>				{</span><span class="cl hl"><span class="ln">163</span>					FGenericPlatformOutputDevices::OnLogFileOpened(AbsPathname);</span><span class="cl hl"><span class="ln">164</span>				});</span><span class="cl"><span class="ln">165</span>			}</span><span class="cl"><span class="ln">166</span>		}</span><span class="cl"><span class="ln">167</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c630">复制</button></div><pre class="paste" id="c630">auto FileLog = MakeUnique&lt;FOutputDeviceFile&gt;(nullptr, bDisableBackup, false, true, [](const TCHAR* AbsPathname)
+{
+    FGenericPlatformOutputDevices::OnLogFileOpened(AbsPathname);
+});
+#if XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE &amp;&amp; (PLATFORM_ANDROID || PLATFORM_IOS)
+FileLog-&gt;EnableXDPrimaryMobileBackup();
+#endif
+LogDevice = MoveTemp(FileLog);</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 9</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Misc/FileHelper.cpp:1303-1310</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Misc/FileHelper.cpp:1303" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">不要恢复旧移动清理早退。不把 _BK 加到 stock 备份组；每个主文件 stem 只有一个槽。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">1299</span>			IFileManager::Get().FindFiles(Files, *FString::Printf(TEXT(&quot;%s*.*&quot;), *FPaths::ProjectLogDir()), true, false);</span><span class="cl"><span class="ln">1300</span> </span><span class="cl"><span class="ln">1301</span>			for (FString&amp; Filename : Files)</span><span class="cl"><span class="ln">1302</span>			{</span><span class="cl hl"><span class="ln">1303</span>				const int32 BackupPostfixIndex = Filename.Find(BACKUP_LOG_FILENAME_POSTFIX);</span><span class="cl hl"><span class="ln">1304</span> </span><span class="cl hl"><span class="ln">1305</span>				if (BackupPostfixIndex &gt;= 0)</span><span class="cl hl"><span class="ln">1306</span>				{</span><span class="cl hl"><span class="ln">1307</span>					const FString LogName = Filename.Left(BackupPostfixIndex);</span><span class="cl hl"><span class="ln">1308</span>					TArray&lt;FString&gt;&amp; FilePaths = LogToPaths.FindOrAdd(LogName);</span><span class="cl hl"><span class="ln">1309</span>					FilePaths.Add(FPaths::ProjectLogDir() / Filename);</span><span class="cl hl"><span class="ln">1310</span>				}</span><span class="cl"><span class="ln">1311</span>			}</span><span class="cl"><span class="ln">1312</span>		}</span><span class="cl"><span class="ln">1313</span> </span><span class="cl"><span class="ln">1314</span>		// delete old log files in each group</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 10</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Public/Misc/Build.h:471</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Public/Misc/Build.h:471" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">不新增全局定义。只验目标 Product/Shipping 没覆盖 0、bUseLoggingInShipping 按原约定且使用文件 sink；无文件档不写旧附件。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">467</span> </span><span class="cl"><span class="ln">468</span>// Controls whether shipping builds create backups of the most recent log file.</span><span class="cl"><span class="ln">469</span>// All other configurations always create backups.</span><span class="cl"><span class="ln">470</span>#ifndef PRESERVE_LOG_BACKUPS_IN_SHIPPING</span><span class="cl hl"><span class="ln">471</span>	#define PRESERVE_LOG_BACKUPS_IN_SHIPPING 1</span><span class="cl"><span class="ln">472</span>#endif</span><span class="cl"><span class="ln">473</span> </span><span class="cl"><span class="ln">474</span>#ifndef ENABLE_RHI_VALIDATION</span><span class="cl"><span class="ln">475</span>	#define ENABLE_RHI_VALIDATION (UE_BUILD_DEBUG || UE_BUILD_DEVELOPMENT)</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 11</span> <span class="opn">游戏工程修改</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Plugins/XDThemis/Source/XDThemis/Private/XDThemisSettings.cpp:40-60</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Plugins/XDThemis/Source/XDThemis/Private/XDThemisSettings.cpp:40" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">替换 40–60：移除危险强转和移动端重建旧目录的约定；保留 GameLogPath、CrashIniPath 各字段，移动 BK 由 Startup 写入。改动仅限现存插件文档。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">36</span>#else</span><span class="cl"><span class="ln">37</span>    BuildType = TEXT(&quot;Unknow&quot;);</span><span class="cl"><span class="ln">38</span>#endif</span><span class="cl"><span class="ln">39</span> </span><span class="cl hl"><span class="ln">40</span>    FOutputDevice* LogDevice = FGenericPlatformOutputDevices::GetLog();</span><span class="cl hl"><span class="ln">41</span>    if (LogDevice)</span><span class="cl hl"><span class="ln">42</span>    {</span><span class="cl hl"><span class="ln">43</span>        FOutputDeviceFile* LogDeviceFile = static_cast&lt;FOutputDeviceFile*&gt;(LogDevice);</span><span class="cl hl"><span class="ln">44</span>        if (LogDeviceFile)</span><span class="cl hl"><span class="ln">45</span>        {</span><span class="cl hl"><span class="ln">46</span>            FString GameLog = LogDeviceFile-&gt;GetFilename();</span><span class="cl hl"><span class="ln">47</span>            FString BKGameLog = LogDeviceFile-&gt;GetFilename();</span><span class="cl hl"><span class="ln">48</span>            BKGameLog = BKGameLog.Replace(TEXT(&quot;.log&quot;), TEXT(&quot;_BK.log&quot;));</span><span class="cl hl"><span class="ln">49</span>#if PLATFORM_IOS</span><span class="cl hl"><span class="ln">50</span>            GameLog = FString::Printf(TEXT(&quot;%s/%s/Saved/Logs/%s.log&quot;), *FString([NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) objectAtIndex:0]), *FApp::GetName(), *FApp::GetName());</span><span class="cl hl"><span class="ln">51</span>            BKGameLog = FString::Printf(TEXT(&quot;%s/%s/Saved/Logs/%s_BK.log&quot;), *FString([NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) objectAtIndex:0]), *FApp::GetName(), *FApp::GetName());</span><span class="cl hl"><span class="ln">52</span>#endif</span><span class="cl hl"><span class="ln">53</span>            GameLogPath = std::string(TCHAR_TO_UTF8(*GameLog));</span><span class="cl hl"><span class="ln">54</span>            BKGameLogPath = std::string(TCHAR_TO_UTF8(*BKGameLog));</span><span class="cl hl"><span class="ln">55</span> </span><span class="cl hl"><span class="ln">56</span>            FString CrashIniFile = FPaths::GetPath(GameLog);</span><span class="cl hl"><span class="ln">57</span>            CrashIniFile = CrashIniFile.Replace(TEXT(&quot;Logs&quot;), TEXT(&quot;Crash.ini&quot;));</span><span class="cl hl"><span class="ln">58</span>            CrashIniPath = std::string(TCHAR_TO_UTF8(*CrashIniFile));</span><span class="cl hl"><span class="ln">59</span>        }</span><span class="cl hl"><span class="ln">60</span>    }</span><span class="cl"><span class="ln">61</span>}</span><span class="cl"><span class="ln">62</span> </span><span class="cl"><span class="ln">63</span>FString UXDThemisSettings::GetBranch()</span><span class="cl"><span class="ln">64</span>{</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c631">复制</button></div><pre class="paste" id="c631">const FString GameLog = FGenericPlatformOutputDevices::GetAbsoluteLogFilename();
+GameLogPath = TCHAR_TO_UTF8(*GameLog);
+#if !(PLATFORM_ANDROID || PLATFORM_IOS)
+const FString DesktopBackup = FPaths::GetBaseFilename(GameLog, false) + TEXT(&quot;_BK&quot;)
+    + FPaths::GetExtension(GameLog, true);
+BKGameLogPath = TCHAR_TO_UTF8(*DesktopBackup);
+#endif
+const FString CrashIniFile = FPaths::GetPath(GameLog).Replace(TEXT(&quot;Logs&quot;), TEXT(&quot;Crash.ini&quot;));
+CrashIniPath = TCHAR_TO_UTF8(*CrashIniFile);</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 12</span> <span class="opn">在此行之后插入</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Plugins/XDThemis/Source/XDThemis/Private/XDThemis.cpp:6</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Plugins/XDThemis/Source/XDThemis/Private/XDThemis.cpp:6" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">准备公开的路径读取接口。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">1</span>// Copyright Epic Games, Inc. All Rights Reserved.</span><span class="cl"><span class="ln">2</span> </span><span class="cl"><span class="ln">3</span>#include &quot;XDThemis.h&quot;</span><span class="cl"><span class="ln">4</span>#include &quot;XDThemisSettings.h&quot;</span><span class="cl"><span class="ln">5</span>#include &quot;XDThemisBPLibrary.h&quot;</span><span class="cl hl"><span class="ln">6</span>#include &quot;XDCacheLog.h&quot;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">7</span> </span><span class="cl"><span class="ln">8</span>#define XD_THEMIS_CALLBACK_NO_UE_LOG 0</span><span class="cl"><span class="ln">9</span> </span><span class="cl"><span class="ln">10</span>#define LOCTEXT_NAMESPACE &quot;FXDThemisModule&quot;</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c632">复制</button></div><pre class="paste" id="c632">#if XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE &amp;&amp; (PLATFORM_ANDROID || PLATFORM_IOS)
+#include &quot;Misc/OutputDeviceFile.h&quot;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 13</span> <span class="opn">在此行之前插入</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Plugins/XDThemis/Source/XDThemis/Private/XDThemis.cpp:299</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Plugins/XDThemis/Source/XDThemis/Private/XDThemis.cpp:299" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">普通启动线程、SDK 初始化和 OOM 注册之前读取一次本进程成功记录。此处已读取 Settings 单例；其他 reinit 与 crash callback 不再改这条路径。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">295</span>            // 获取App ID</span><span class="cl"><span class="ln">296</span>            FString AppID = UXDThemisSettings::Get()-&gt;GetAppID(Area);</span><span class="cl"><span class="ln">297</span> </span><span class="cl"><span class="ln">298</span>            // 使用AppID初始化Themis SDK</span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">299</span>            FTHEMISAgent::Get()-&gt;InitSDKWithAppId(AppID);</span><span class="cl"><span class="ln">300</span> </span><span class="cl"><span class="ln">301</span>            // 以“P4分支名_渠道名_P4 cl号”格式作为Themis的自定义版本</span><span class="cl"><span class="ln">302</span>            FString DisplayedAppVersion = FString::Printf(TEXT(&quot;%s_%s_%s&quot;), *Branch, *Channel, *AppVersion);</span><span class="cl"><span class="ln">303</span>            // 设置基本自定义字段</span><span class="cl"><span class="ln">304</span>            FTHEMISAgent::Get()-&gt;AddCustomField(TEXT(&quot;version&quot;), DisplayedAppVersion);</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c633">复制</button></div><pre class="paste" id="c633">#if XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE &amp;&amp; (PLATFORM_ANDROID || PLATFORM_IOS)
+const FString BackupPath = FOutputDeviceFile::GetXDPrimaryMobileBackupPath();
+UXDThemisSettings::BKGameLogPath = TCHAR_TO_UTF8(*BackupPath);
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 14</span> <span class="opn">游戏工程修改</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Plugins/XDThemis/Source/XDThemis/Private/XDThemisBPLibrary.cpp:177-200</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Plugins/XDThemis/Source/XDThemis/Private/XDThemisBPLibrary.cpp:177" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">完整替换原函数体内容，拥有转码后的 FString，只读启动时缓存路径；打开/分配/读取失败返回空，保留 malloc 的对端所有权和原附件上限。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">173</span>}</span><span class="cl"><span class="ln">174</span> </span><span class="cl"><span class="ln">175</span>void UXDThemisBPLibrary::GetBKGameLogData(char*&amp; OutLogData, int&amp; OutLen)</span><span class="cl"><span class="ln">176</span>{</span><span class="cl hl"><span class="ln">177</span>    IPlatformFile&amp; PlatformFile = FPlatformFileManager::Get().GetPlatformFile();</span><span class="cl hl"><span class="ln">178</span> </span><span class="cl hl"><span class="ln">179</span>    const TCHAR* GameLogPath = UTF8_TO_TCHAR(UXDThemisSettings::BKGameLogPath.c_str());</span><span class="cl hl"><span class="ln">180</span>    uint8* GameLogData = (uint8*)malloc(sizeof(uint8) * THEMIS_MAX_LOG_BINARY_LENGTH);</span><span class="cl hl"><span class="ln">181</span>    memset(GameLogData, 0, THEMIS_MAX_LOG_BINARY_LENGTH * sizeof(uint8));</span><span class="cl hl"><span class="ln">182</span>    int32 GameLogLen = 0;</span><span class="cl hl"><span class="ln">183</span>    IFileHandle* GameLogHandle = PlatformFile.OpenRead(GameLogPath, true);</span><span class="cl hl"><span class="ln">184</span>    if (GameLogHandle)</span><span class="cl hl"><span class="ln">185</span>    {</span><span class="cl hl"><span class="ln">186</span>        if (GameLogHandle-&gt;Size() &gt; THEMIS_MAX_LOG_BINARY_LENGTH)</span><span class="cl hl"><span class="ln">187</span>        {</span><span class="cl hl"><span class="ln">188</span>            GameLogHandle-&gt;Seek(GameLogHandle-&gt;Size() - THEMIS_MAX_LOG_BINARY_LENGTH);</span><span class="cl hl"><span class="ln">189</span>            GameLogLen = THEMIS_MAX_LOG_BINARY_LENGTH;</span><span class="cl hl"><span class="ln">190</span>        }</span><span class="cl hl"><span class="ln">191</span>        else</span><span class="cl hl"><span class="ln">192</span>        {</span><span class="cl hl"><span class="ln">193</span>            GameLogLen = GameLogHandle-&gt;Size();</span><span class="cl hl"><span class="ln">194</span>        }</span><span class="cl omit"><span class="ln">⋯</span>（省略 2 行，可在 VS Code 中打开查看完整内容）</span><span class="cl hl"><span class="ln">197</span>    }</span><span class="cl hl"><span class="ln">198</span> </span><span class="cl hl"><span class="ln">199</span>    OutLogData = (char*)GameLogData;</span><span class="cl hl"><span class="ln">200</span>    OutLen = GameLogLen;</span><span class="cl"><span class="ln">201</span>}</span><span class="cl"><span class="ln">202</span> </span><span class="cl"><span class="ln">203</span>void UXDThemisBPLibrary::LogReport(const FString&amp; Format)</span><span class="cl"><span class="ln">204</span>{</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c634">复制</button></div><pre class="paste" id="c634">OutLogData = nullptr;
+OutLen = 0;
+const FString BackupPath = UTF8_TO_TCHAR(UXDThemisSettings::BKGameLogPath.c_str());
+if (BackupPath.IsEmpty())
+{
+    return;
+}
+
+IPlatformFile&amp; Files = FPlatformFileManager::Get().GetPlatformFile();
+IFileHandle* Handle = Files.OpenRead(*BackupPath, true);
+if (!Handle)
+{
+    return;
+}
+const int64 Size = Handle-&gt;Size();
+if (Size &gt; 0)
+{
+    const int32 ReadSize = static_cast&lt;int32&gt;(FMath::Min&lt;int64&gt;(Size, THEMIS_MAX_LOG_BINARY_LENGTH));
+    char* Data = static_cast&lt;char*&gt;(malloc(static_cast&lt;SIZE_T&gt;(ReadSize) + 1));
+    if (Data &amp;&amp; Handle-&gt;Seek(Size - ReadSize) &amp;&amp; Handle-&gt;Read(reinterpret_cast&lt;uint8*&gt;(Data), ReadSize))
+    {
+        Data[ReadSize] = &#x27;\0&#x27;;
+        OutLogData = Data;
+        OutLen = ReadSize;
+    }
+    else
+    {
+        free(Data);
+    }
+}
+delete Handle;</pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>仅成功打开且实际复制成功的当前候选可发布。首次运行、Space/permission 失败、memory sink 或探测发现仍未打开 writer 时都不附备份；不要在 crash callback 查询 logger 或扫描目录。</li><li>主日志的实际路径、配置 Crash.ini 以及 SDK 文件接口的沙盒映射要在 Android/iOS 各实测。每个实际打开的主文件 stem 保存一份；两个并存进程必须不同路径，不靠 _BK 解决并发共享文件竞争。</li><li>不要改变平台隐私开关、上传大小、SDK 回调时机或释放约定。附件数组若另经 SDK 切割，仍按同一缓存路径走。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>Android / iOS 依次启动 A、B、C，写不同旧日志标记。Themis 的上一轮附件只来自成功打开的实际 writer stem，且内容选 B 而非 C、A；对比传入 SDK 的路径和实际读取结果。</li><li>首装、空文件、复制失败但 writer 成功、主文件打开失败后正常打开 _2、文件/内存 sink、禁备份及 Shipping 各做负例。不复用旧 _BK、不破坏桌面/其他日志的时间戳或维护逻辑，崩溃分支不重新计算路径。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-fix">修订</span>　<span class="count">2026-12-02</span><div><b>发现的问题：</b><ul class="tight"><li>原草案仅根据路径猜 _BK，复制失败、主候选打开失败或内存 sink 会误带旧附件；还会把所有公共备份调用改成单槽。Shipping 原有默认值也没有钉到 Build.h。</li></ul></div><div><b>已做修订：</b><ul class="tight"><li>把 opt-in、每候选旋转结果、writer 成功后的发布和 Themis 缓存落实为独立步骤；在实际读端判空及失败，保持其余日志/清理无改动。</li></ul></div></div>
+<div class="ev"><b>第 2 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-02</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 3 个 #if 块（3 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Misc/FileHelper.cpp:888"><code>Source/Runtime/Core/Private/Misc/FileHelper.cpp</code></a></td><td>888-890</td><td><code>#if XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE &amp;&amp; (PLATFORM_ANDROID || PLATFORM_IOS)</code></td><td class="count">CL712030, CL738812</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:377"><code>Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp</code></a></td><td>377-394</td><td><code>#if XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE &amp;&amp; (PLATFORM_ANDROID || PLATFORM_IOS) | #else </code></td><td class="count">CL712030, CL580063</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp:400"><code>Source/Runtime/Core/Private/Misc/OutputDeviceFile.cpp</code></a></td><td>400-404</td><td><code>#if XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE &amp;&amp; (PLATFORM_ANDROID || PLATFORM_IOS) | #else </code></td><td class="count">CL738812, CL580063</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

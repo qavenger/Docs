@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UBT 宏系统迁移方案 · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="index.html" class="">总览</a><a href="matrix.html" class="">迁移矩阵</a><a href="pivot.html" class="">功能域 × 作者</a><a href="ubt.html" class="on">UBT 宏系统迁移</a><a href="method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><h1>UBT 宏系统本身的迁移方案</h1>
+<p class="lead">XDBuildConfiguration 是 UBT 内的构建期特性开关表。本页说明它在 UE4.26 定制引擎里的工作方式，以及 UE5.8.4 构建体系的对应位置，给出推荐方案与<b>可直接粘贴</b>的 UE5 C# 代码（宏名、默认值、类名、文件名与原版一致，只声明迁移后仍需保留的宏），以及验证清单。</p>
+<h2>1. UE4.26 定制引擎中的现状（源码级）</h2>
+<div class="grid g4"><div class="stat"><div class="n">71</div><div class="l"><code>XDRenderingFeatures</code><br>XDBuildRenderingConfiguration.cs</div></div><div class="stat"><div class="n">93</div><div class="l"><code>XDOptimizationFeatures</code><br>XDBuildOptConfiguration.cs</div></div><div class="stat"><div class="n">51</div><div class="l"><code>XDToolsFeatures</code><br>XDBuildToolsConfiguration.cs</div></div><div class="stat"><div class="n">187</div><div class="l"><code>XDFixBugFeatures</code><br>XDBuildFixBugConfiguration.cs</div></div><div class="stat"><div class="n">146</div><div class="l"><code>XDNewInterfaces</code><br>XDBuildMiscConfiguration.cs</div></div><div class="stat"><div class="n">3</div><div class="l"><code>XDFrontEndTools</code><br>XDBuildFrontEndConfiguration.cs</div></div><div class="stat"><div class="n">28</div><div class="l"><code>XDCustomizedProjectFeatures</code><br>XDBuildProjectFeaturesConfiguration.cs</div></div></div>
+<ol><li><b>声明</b>：7 个 C# 类中的 <code>public static int</code> 字段即宏（<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildConfiguration.cs:26-34</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildConfiguration.cs:26" title="在 VS Code 中打开">VS Code ↗</a></span> 列出类名）。旧式 csproj 需要逐个 <code>&lt;Compile Include&gt;</code>（<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/UnrealBuildTool.csproj:365-372</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/UnrealBuildTool.csproj:365" title="在 VS Code 中打开">VS Code ↗</a></span>）。</li><li><b>注入点</b>：<code>UEBuildTarget.SetupGlobalEnvironment</code>（<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildTarget.cs:3399</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildTarget.cs:3399" title="在 VS Code 中打开">VS Code ↗</a></span>）在平台环境初始化（<code>BuildPlatform.SetUpConfigurationEnvironment</code>，L3770）之后进入 XD 块（L3772-3813）：先从 <b>Android</b> 的 ini 读 <code>bBuildForX8664/ArmV7/Arm64</code> 生成 <code>UE_ANDROID_*_ARCH</code>（对所有平台都读、且为整个目标统一取值），再调用 <code>SetupXDNewFeaturesGlobalMacros</code>。</li><li><b>依赖检查</b>：<code>XDBuildConfiguration.CheckDependencies</code> 串联 7 个类的 <code>CheckDependencies</code>，失败抛 <code>BuildException("Check XD Features Dependencies Error !!!")</code>（<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildTarget.cs:3823-3827</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildTarget.cs:3823" title="在 VS Code 中打开">VS Code ↗</a></span>）。部分规则会<b>直接改写静态字段</b>（Shipping 下置 0、非桌面平台置 0）。</li><li><b>写入宏</b>：按类名反射所有 public static 字段，<code>Definitions.Add("名=值")</code>（<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildTarget.cs:3839-3860</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildTarget.cs:3839" title="在 VS Code 中打开">VS Code ↗</a></span>），最终进入每个模块的 <code>Definitions.*.h</code>，对引擎、插件、游戏所有模块一致可见。</li></ol>
+<div class="codehdr">UE4.26 fork · UEBuildTarget.cs · SetupXDNewFeaturesGlobalMacros（节选）</div><pre class="code"><span class="cl"><span class="ln">3817</span>		static void SetupXDNewFeaturesGlobalMacros(CppCompileEnvironment GlobalCompileEnvironment, UnrealTargetPlatform Platform, bool IsWithEditor, string Architecture)</span><span class="cl"><span class="ln">3818</span>		{</span><span class="cl"><span class="ln">3819</span>			// Check features dependencies</span><span class="cl"><span class="ln">3820</span>			Console.WriteLine();</span><span class="cl"><span class="ln">3821</span>			Console.WriteLine(&quot;************************************** Start Check XD Features Dependencies **************************************&quot;);</span><span class="cl"><span class="ln">3822</span> </span><span class="cl hl"><span class="ln">3823</span>			bool bCheckSuc = XDBuildConfiguration.CheckDependencies(GlobalCompileEnvironment.Configuration, Platform, IsWithEditor, Architecture);</span><span class="cl"><span class="ln">3824</span>			if (false == bCheckSuc)</span><span class="cl"><span class="ln">3825</span>			{</span><span class="cl"><span class="ln">3826</span>				throw new BuildException(&quot;Check XD Features Dependencies Error !!!&quot;);</span><span class="cl"><span class="ln">3827</span>			}</span><span class="cl"><span class="ln">3828</span>			else</span><span class="cl"><span class="ln">3829</span>			{</span><span class="cl"><span class="ln">3830</span>				Console.WriteLine(&quot;Check XD Features Dependencies Success.&quot;);</span><span class="cl"><span class="ln">3831</span>			}</span><span class="cl"><span class="ln">3832</span> </span><span class="cl"><span class="ln">3833</span>			Console.WriteLine(&quot;************************************** End Check XD Features Dependencies   **************************************&quot;);</span><span class="cl"><span class="ln">3834</span>			Console.WriteLine();</span><span class="cl"><span class="ln">3835</span> </span><span class="cl"><span class="ln">3836</span>			// Setup macros &amp; print all feature macros</span><span class="cl"><span class="ln">3837</span>			Console.WriteLine();</span><span class="cl"><span class="ln">3838</span>			Console.WriteLine(&quot;************************************** Start Setup XD Features Macros **************************************&quot;);</span><span class="cl omit"><span class="ln">⋯</span>（省略 19 行，可在 VS Code 中打开查看完整内容）</span><span class="cl"><span class="ln">3858</span> </span><span class="cl"><span class="ln">3859</span>					//Console.WriteLine(&quot;Setup XD Feature Macros -&gt; &quot; + Definition);</span><span class="cl"><span class="ln">3860</span>				}</span><span class="cl"><span class="ln">3861</span>			}			</span><span class="cl"><span class="ln">3862</span>			Console.WriteLine(&quot;************************************** End Setup XD Features Macros   **************************************&quot;);</span><span class="cl"><span class="ln">3863</span>			Console.WriteLine();</span><span class="cl"><span class="ln">3864</span>		}</span><span class="cl"><span class="ln">3865</span>		// XD - Custom Features Global Definitions - End</span></pre>
+<h3>现状中的隐患（迁移时顺手修掉）</h3><ul class="tight"><li><b>静态字段被改写</b>：<code>SetupDependencies</code>/<code>CheckDependencies</code> 直接给静态字段赋 0（如 <span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:787</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:787" title="在 VS Code 中打开">VS Code ↗</a></span>、<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:349</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:349" title="在 VS Code 中打开">VS Code ↗</a></span>）。同一个 UBT 进程连续构建多个目标（例如一次命令同时构建 Android 与 Win64，或 Shipping 后接 Development）时，前一个目标改掉的值会“泄漏”到后一个目标。</li><li><b>UE_ANDROID_*_ARCH 的取值方式</b>：对所有平台都读取 Android ini，且 if/else 链只看“键是否存在”；同一目标同时打 arm64 + x86_64 时两种架构拿到同一个值。UE5 已按架构分别下发 <code>-DPLATFORM_ANDROID_ARM64=1</code> / <code>-DPLATFORM_ANDROID_X64=1</code>（<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Platform/Android/AndroidToolChain.cs:564</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/Platform/Android/AndroidToolChain.cs:564" title="在 VS Code 中打开">VS Code ↗</a></span>、<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Platform/Android/AndroidToolChain.cs:570</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/Platform/Android/AndroidToolChain.cs:570" title="在 VS Code 中打开">VS Code ↗</a></span>）。</li><li><b>C++ 宏不会自动进入 Shader</b>：shader 只能看到 C++ 侧显式 <code>SetDefine(TEXT("XD_..."))</code> 的值。37 个宏在 .usf/.ush 中出现，其中 22 个有桥接；其余多为注释标记，标记之间的 shader 代码是<b>无条件生效</b>的——关掉 C++ 宏并不会回退 shader 行为。另有一处异常：<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Shaders/Private/BasePassPixelShader.usf:13</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Shaders/Private/BasePassPixelShader.usf:13" title="在 VS Code 中打开">VS Code ↗</a></span> 把 <code>XD_TOOL_ADDITIVE_BLEND_MATERIAL_ADD_ALPHA_COLOR_MULTIPLIER</code> 硬定义为 0，C++ 侧为 1 但 shader 分支从未生效。</li><li><b>C# 侧的 XD_ 标记不是开关</b>：UBT/UAT 的 C# 代码看不到 C++ 宏，<code>UEDeployIOS.cs</code>、<code>UEDeployAndroid.cs</code>、<code>MacToolChain.cs</code> 等处的 <code>// XD_..._begin</code> 只是注释，改动是无条件的。</li></ul>
+<h2>2. UE5.8.4 构建体系中与宏表相关的事实</h2><table><thead><tr><th>#</th><th>事实</th><th>位置</th><th>对迁移的影响</th></tr></thead><tbody>
+<tr><td>1</td><td>UBT 是 SDK 风格项目（net10.0），目录下所有 *.cs 默认参与编译</td><td><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/UnrealBuildTool.csproj:1</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/UnrealBuildTool.csproj:1" title="在 VS Code 中打开">VS Code ↗</a></span><br><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/Shared/UnrealEngine.csproj.props:32</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/Shared/UnrealEngine.csproj.props:32" title="在 VS Code 中打开">VS Code ↗</a></span></td><td>新增的 XDBuild*.cs 放进 <code>Configuration/XDBuildConfiguration/</code> 即可，<b>不需要</b>像 UE4 那样改 csproj</td></tr>
+<tr><td>2</td><td>UBT 开启 Nullable；Development 构建不跑分析器、不把警告当错误</td><td><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/UnrealBuildTool.csproj:10</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/UnrealBuildTool.csproj:10" title="在 VS Code 中打开">VS Code ↗</a></span><br><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/Shared/UnrealEngine.csproj.props:37</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/Shared/UnrealEngine.csproj.props:37" title="在 VS Code 中打开">VS Code ↗</a></span></td><td>代码需写成 null 安全（如 <code>Field.GetValue(null)!</code>）；不会因分析器规则阻断构建</td></tr>
+<tr><td>3</td><td><code>Tools.DotNETCommon</code> 命名空间已不存在，日志走 <code>EpicGames.Core.Log.Logger</code>（ILogger）</td><td><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/Shared/EpicGames.Core/Logging/Log.cs:121</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/Shared/EpicGames.Core/Logging/Log.cs:121" title="在 VS Code 中打开">VS Code ↗</a></span></td><td>原文件的 <code>using Tools.DotNETCommon;</code> 必须删除/替换，否则编译失败</td></tr>
+<tr><td>4</td><td><code>SetupGlobalEnvironment</code> 没有 Logger 参数；末尾仍是 <code>BuildPlatform.SetUpConfigurationEnvironment</code></td><td><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildTarget.cs:6167</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildTarget.cs:6167" title="在 VS Code 中打开">VS Code ↗</a></span><br><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildTarget.cs:6748</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildTarget.cs:6748" title="在 VS Code 中打开">VS Code ↗</a></span></td><td>注入点与 UE4 一一对应：插在 6748 行之后；日志用静态 <code>Log.Logger</code></td></tr>
+<tr><td>5</td><td><code>TargetRules.GlobalDefinitions</code> 带 <code>[RequiresUniqueBuildEnvironment]</code></td><td><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/Rules/TargetRules.cs:2776</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/Configuration/Rules/TargetRules.cs:2776" title="在 VS Code 中打开">VS Code ↗</a></span></td><td>在 *.Target.cs 里加全局宏会让共享构建环境的 Editor 目标在 <code>ValidateSharedEnvironment</code> 报错</td></tr>
+<tr><td>6</td><td>共享环境校验：目标改了带该属性的字段就抛 BuildException</td><td><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildTarget.cs:1508-1516</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildTarget.cs:1508" title="在 VS Code 中打开">VS Code ↗</a></span></td><td>“方案 B（Target.cs）”要求 Editor 改成 Unique 构建环境（整引擎重新编进项目 Intermediate），代价过高</td></tr>
+<tr><td>7</td><td><code>ProjectDefinitions</code> 只对 <code>!bTreatAsEngineModule</code> 的模块生效</td><td><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildModuleCPP.cs:2836-2839</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildModuleCPP.cs:2836" title="在 VS Code 中打开">VS Code ↗</a></span></td><td>无法承载引擎侧的宏（绝大多数 XD 宏在引擎模块中使用）</td></tr>
+<tr><td>8</td><td>UBT 程序集比 Makefile 新时，Makefile 失效并重新生成</td><td><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/System/TargetMakefile.cs:732-740</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/System/TargetMakefile.cs:732" title="在 VS Code 中打开">VS Code ↗</a></span></td><td>改宏值 → UBT 重编 → 所有 Definitions.*.h 重新生成 → 依赖模块重编（与 UE4 一致）</td></tr>
+<tr><td>9</td><td>每模块定义写入 <code>Definitions.&lt;Module&gt;.h</code>；共享 PCH 另有 <code>SharedDefinitions.*.h</code></td><td><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildModuleCPP.cs:2260</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildModuleCPP.cs:2260" title="在 VS Code 中打开">VS Code ↗</a></span><br><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildModuleCPP.cs:1737</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildModuleCPP.cs:1737" title="在 VS Code 中打开">VS Code ↗</a></span></td><td>验证时到 Intermediate 中对应文件里 rg 宏名</td></tr>
+<tr><td>10</td><td><code>CppConfiguration</code> 仍为 Debug/Development/Shipping，Test 映射为 Shipping</td><td><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/System/CppCompileEnvironment.cs:17</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/System/CppCompileEnvironment.cs:17" title="在 VS Code 中打开">VS Code ↗</a></span><br><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildTarget.cs:6762-6763</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildTarget.cs:6762" title="在 VS Code 中打开">VS Code ↗</a></span></td><td>“Shipping 下自动置 0”的规则语义不变（同样覆盖 Test）</td></tr>
+<tr><td>11</td><td><code>UnrealTargetPlatform.IsInGroup</code> / <code>UnrealPlatformGroup.Desktop</code> 仍可用</td><td><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildTarget.cs:241</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildTarget.cs:241" title="在 VS Code 中打开">VS Code ↗</a></span><br><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildTarget.cs:592</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildTarget.cs:592" title="在 VS Code 中打开">VS Code ↗</a></span></td><td>非桌面平台自动置 0 的规则可直接表达</td></tr>
+<tr><td>12</td><td><code>ReadOnlyTargetRules.bBuildEditor</code> = <code>Type == Editor || bCompileAgainstEditor</code></td><td><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/Rules/ReadOnlyTargetRules.cs:173</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/Configuration/Rules/ReadOnlyTargetRules.cs:173" title="在 VS Code 中打开">VS Code ↗</a></span></td><td>沿用 UE4 的 IsWithEditor 参数</td></tr>
+<tr><td>13</td><td><code>BuildException(string Format, params object?[] Arguments)</code> 位于 EpicGames.Build，命名空间仍为 UnrealBuildTool</td><td><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/Shared/EpicGames.Build/Exceptions/BuildException.cs:42</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/Shared/EpicGames.Build/Exceptions/BuildException.cs:42" title="在 VS Code 中打开">VS Code ↗</a></span></td><td>依赖检查失败时继续用 BuildException 中止构建</td></tr>
+<tr><td>14</td><td>Android 按架构下发 <code>PLATFORM_ANDROID_ARM64</code> / <code>PLATFORM_ANDROID_X64</code></td><td><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Platform/Android/AndroidToolChain.cs:564</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/Platform/Android/AndroidToolChain.cs:564" title="在 VS Code 中打开">VS Code ↗</a></span><br><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Platform/Android/AndroidToolChain.cs:570</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/Platform/Android/AndroidToolChain.cs:570" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>UE_ANDROID_X8664_ARCH</code> 改用 <code>PLATFORM_ANDROID_X64</code>，不再需要读 ini</td></tr>
+</tbody></table>
+<div class="codehdr">UE5.8.4 · TargetRules.cs · GlobalDefinitions 需要独立构建环境</div><pre class="code"><span class="cl"><span class="ln">2772</span> </span><span class="cl"><span class="ln">2773</span>		/// &lt;summary&gt;</span><span class="cl"><span class="ln">2774</span>		/// Macros to define globally across the whole target.</span><span class="cl"><span class="ln">2775</span>		/// &lt;/summary&gt;</span><span class="cl hl"><span class="ln">2776</span>		[RequiresUniqueBuildEnvironment]</span><span class="cl"><span class="ln">2777</span>		[CommandLine(&quot;-Define:&quot;)]</span><span class="cl hl"><span class="ln">2778</span>		public List&lt;string&gt; GlobalDefinitions { get; } = [];</span><span class="cl"><span class="ln">2779</span> </span><span class="cl"><span class="ln">2780</span>		/// &lt;summary&gt;</span><span class="cl"><span class="ln">2781</span>		/// Macros to define across all macros in the project.</span><span class="cl"><span class="ln">2782</span>		/// &lt;/summary&gt;</span><span class="cl"><span class="ln">2783</span>		[CommandLine(&quot;-ProjectDefine:&quot;)]</span><span class="cl"><span class="ln">2784</span>		public List&lt;string&gt; ProjectDefinitions { get; } = [];</span></pre>
+<h2>3. 方案比选</h2><table><thead><tr><th>方案</th><th>做法</th><th>结论</th></tr></thead><tbody><tr><td><b>A. UBT 内置宏表（推荐）</b></td><td>把 XDBuildConfiguration 搬进 UE5 UBT，同一位置注入全局定义；按目标计算依赖规则，不改静态字段。</td><td>与 UE4 行为一致（所有目标、所有模块可见，宏名/值不变）；不触发共享构建环境校验；UBT 自动编译新文件。代价：改值需重编 UBT 与依赖模块（与 UE4 相同）。</td></tr><tr><td>B. *.Target.cs 的 GlobalDefinitions</td><td>在 TorchLight 的 Target.cs 中 <code>GlobalDefinitions.Add("XD_...=1")</code>。</td><td><b>不可行</b>：<code>GlobalDefinitions</code> 带 <code>[RequiresUniqueBuildEnvironment]</code>，共享环境的 Editor 目标会被拒绝；改 Unique 等于让每个项目各编一份引擎。</td></tr><tr><td>C. ProjectDefinitions</td><td><code>ProjectDefinitions.Add(...)</code></td><td><b>不适用</b>：只作用于非引擎模块，XD 宏绝大多数在引擎模块里。</td></tr><tr><td>D. BuildConfiguration.xml / <code>[XmlConfigFile]</code></td><td>把宏值做成 XML 可覆盖的配置项。</td><td><b>不推荐作为默认机制</b>：值随机器/用户目录变化 → 不同机器 Definitions.h 不同、DDC/Shader 不一致、构建农场不可复现。最多用于本地调试开关。</td></tr><tr><td>E. 去宏化</td><td>把行为开关改成 CVar / ini / DeviceProfile / 插件。</td><td>逐宏决定（见各宏“处置”）：已在逐宏方案中把能运行期化的开关改走上游接口或配置，宏表只保留必须编译期裁剪的部分。</td></tr></tbody></table>
+<h2>4. 落地步骤（方案 A，可直接粘贴）</h2>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">新建目录与 8 个文件</span><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/</code></span></div><div class="note">文件名、类名与 UE4 完全一致；只包含 <b>macro_fate = keep</b> 的宏（见第 5 节），默认值取自逐宏迁移方案。SDK 风格 csproj 会自动编译，无需修改 <code>UnrealBuildTool.csproj</code>。</div></div>
+<details><summary><code>XDBuildConfiguration.cs</code>（148 行）</summary><div class="codehdr">可复制代码 <button class="copy btn" data-target="ubt_XDBuildConfiguration_cs">复制</button></div><pre class="paste" id="ubt_XDBuildConfiguration_cs">// Copyright 2020 X.D. Network, Inc. All Rights Reserved.
+
+/*============================================================================
+	XDBuildConfiguration.cs  (UE5.8 port)
+
+	Author: 	Ran Qing Sen
+	Co-Author:	All Engine Team Members
+
+	Desc: 	XD engine team&#x27;s features configurations.
+			Every public static int field of the classes in ConfigurationClasses becomes a
+			global &quot;NAME=VALUE&quot; definition for every module of every target (same as UE4.26).
+  ============================================================================*/
+
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using EpicGames.Core;
+using Microsoft.Extensions.Logging;
+
+namespace UnrealBuildTool
+{
+	/// &lt;summary&gt;
+	/// Global macro settings for XD new features.
+	/// &lt;/summary&gt;
+	static class XDBuildConfiguration
+	{
+		/// &lt;summary&gt;
+		/// Feature classes. The order is the order of the definitions in Definitions.*.h — keep it stable to avoid needless rebuilds.
+		/// &lt;/summary&gt;
+		static readonly Type[] ConfigurationClasses =
+		{
+			typeof(XDRenderingFeatures),
+			typeof(XDOptimizationFeatures),
+			typeof(XDToolsFeatures),
+			typeof(XDFixBugFeatures),
+			typeof(XDNewInterfaces),
+			typeof(XDFrontEndTools),
+			typeof(XDCustomizedProjectFeatures),
+		};
+
+		/// &lt;summary&gt;
+		/// Per-target evaluation context. Rules read and adjust values here instead of mutating the static fields,
+		/// so several targets built by one UBT process cannot leak values into each other.
+		/// &lt;/summary&gt;
+		internal sealed class Context
+		{
+			public readonly CppConfiguration Configuration;
+			public readonly UnrealTargetPlatform Platform;
+			public readonly bool bIsWithEditor;
+			public readonly List&lt;string&gt; Errors = new List&lt;string&gt;();
+			readonly Dictionary&lt;string, int&gt; Values = new Dictionary&lt;string, int&gt;(StringComparer.Ordinal);
+			readonly List&lt;string&gt; Order = new List&lt;string&gt;();
+
+			public Context(CppConfiguration InConfiguration, UnrealTargetPlatform InPlatform, bool bInIsWithEditor)
+			{
+				Configuration = InConfiguration;
+				Platform = InPlatform;
+				bIsWithEditor = bInIsWithEditor;
+			}
+
+			public void Declare(string Name, int Value)
+			{
+				if (Values.ContainsKey(Name))
+				{
+					throw new BuildException(&quot;XD Feature ERROR: macro {0} is declared twice&quot;, Name);
+				}
+				Order.Add(Name);
+				Values.Add(Name, Value);
+			}
+
+			public int Get(string Name)
+			{
+				int Value;
+				if (!Values.TryGetValue(Name, out Value))
+				{
+					throw new BuildException(&quot;XD Feature ERROR: macro {0} is not declared&quot;, Name);
+				}
+				return Value;
+			}
+
+			public void Set(string Name, int Value, string Reason)
+			{
+				if (Get(Name) != Value)
+				{
+					Log.Logger.LogInformation(&quot;XD Feature Dependency Log:\tSet {Name} = {Value}. Reason: {Reason}&quot;, Name, Value, Reason);
+					Values[Name] = Value;
+				}
+			}
+
+			public void Require(bool bCondition, string ErrorTxt)
+			{
+				if (!bCondition)
+				{
+					Log.Logger.LogError(&quot;XD Feature Dependency Error:\t{ErrorTxt}&quot;, ErrorTxt);
+					Errors.Add(ErrorTxt);
+				}
+			}
+
+			public IEnumerable&lt;string&gt; GetDefinitions()
+			{
+				foreach (string Name in Order)
+				{
+					yield return Name + &quot;=&quot; + Values[Name];
+				}
+			}
+		}
+
+		/// &lt;summary&gt;
+		/// Called from UEBuildTarget.SetupGlobalEnvironment, after BuildPlatform.SetUpConfigurationEnvironment (same spot as UE4.26).
+		/// &lt;/summary&gt;
+		public static void SetupGlobalMacros(CppCompileEnvironment GlobalCompileEnvironment, UnrealTargetPlatform Platform, bool bIsWithEditor)
+		{
+			Context Ctx = new Context(GlobalCompileEnvironment.Configuration, Platform, bIsWithEditor);
+			foreach (Type FeatureType in ConfigurationClasses)
+			{
+				foreach (FieldInfo Field in FeatureType.GetFields(BindingFlags.Public | BindingFlags.Static))
+				{
+					if (Field.FieldType == typeof(int))
+					{
+						Ctx.Declare(Field.Name, (int)Field.GetValue(null)!);
+					}
+				}
+			}
+
+			XDRenderingFeatures.CheckDependencies(Ctx);
+			XDOptimizationFeatures.CheckDependencies(Ctx);
+			XDToolsFeatures.CheckDependencies(Ctx);
+			XDFixBugFeatures.CheckDependencies(Ctx);
+			XDNewInterfaces.CheckDependencies(Ctx);
+			XDFrontEndTools.CheckDependencies(Ctx);
+			XDCustomizedProjectFeatures.CheckDependencies(Ctx);
+
+			if (Ctx.Errors.Count &gt; 0)
+			{
+				throw new BuildException(&quot;Check XD Features Dependencies Error !!!\n{0}&quot;, String.Join(&quot;\n&quot;, Ctx.Errors));
+			}
+
+			int NumDefinitions = 0;
+			foreach (string Definition in Ctx.GetDefinitions())
+			{
+				GlobalCompileEnvironment.Definitions.Add(Definition);
+				++NumDefinitions;
+			}
+			Log.Logger.LogInformation(&quot;XD Features: {NumDefinitions} global definitions added ({Platform} {Configuration})&quot;, NumDefinitions, Platform, GlobalCompileEnvironment.Configuration);
+		}
+	}
+}
+</pre></details>
+<details><summary><code>XDBuildRenderingConfiguration.cs</code>（129 行）</summary><div class="codehdr">可复制代码 <button class="copy btn" data-target="ubt_XDBuildRenderingConfiguration_cs">复制</button></div><pre class="paste" id="ubt_XDBuildRenderingConfiguration_cs">// Copyright 2020 X.D. Network, Inc. All Rights Reserved.
+
+/*============================================================================
+	XDBuildRenderingConfiguration.cs  (UE5.8 port, generated from the UE4.26 fork table)
+
+	Author: 	Ran Qing Sen
+	Co-Author:	All Engine Team Members
+
+	Desc: 	XD engine team&#x27;s Rendering related feature macros.
+			Only macros that survive the UE5 migration are declared here; names and
+			default values are identical to the UE4.26 fork.
+  ============================================================================*/
+
+namespace UnrealBuildTool
+{
+	class XDRenderingFeatures
+	{
+		/* ----------------------------------------------- Ran Qingsen ----------------------------------------------- */
+		// Custom shading model that exposes system render feature in Material Editor
+		public static int XD_RENDERING_CUSTOM_UNLIT = 1;
+
+		// Custom shading model that exposes system render feature in Material Editor
+		public static int XD_RENDERING_CUSTOM_UNLIT_FOG = 1;
+
+		/* ----------------------------------------------- Liu Xingkui ----------------------------------------------- */
+		// Add NativeStencil Support In Material
+		// Ported to PC deferred shading by DU Peng.
+		// Depends on:
+		//   XD_RENDERING_BASEPASS_RENDERING_PRIORITY
+		//   XD_RENDERING_BASEPASS_OPAQUE_REVERSE_BLEND_NO_DEPTH_WRITE
+		public static int XD_RENDERING_NATIVESTENCIL_SUPPORT_MATERIAL = 1;
+
+		// Extent PC platform&#x27;s stencil functions, main features:
+		// 1. Allow stencil test &amp; write in pre-depth pass,
+		// 2. Allow stencil test &amp; disable stencil write in base pass and translucency pass.
+		public static int XD_PC_RENDERING_NATIVESTENCIL_SUPPORT_MATERIAL = 1;
+
+		// Support BasePass(Opaque and Mask) Additional Render Order
+		public static int XD_RENDERING_BASEPASS_RENDERING_PRIORITY = 1;
+
+		// Support Opaque Blend Mode: SrcFactor Zero And DST One, and Disable Depth Write
+		public static int XD_RENDERING_BASEPASS_OPAQUE_REVERSE_BLEND_NO_DEPTH_WRITE = 1;
+
+		// Allow user to specify the reflection capture (Mobile Only)
+		public static int XD_RENDERING_MOBILE_USE_SPECIFIED_REFLECTION_CAPTURE = 1;
+
+		/* ----------------------------------------------- Gong Bailiang ----------------------------------------------- */
+		// Support TranslucentPass Additional Render Order per MeshBatch
+		// Currently only support Mobile Renderer, TODO: SM5 level multiple renderers support
+		public static int XD_RENDERING_PER_MESHBATCH_TRANSLUCENTPASS_RENDERING_PRIORITY = 1;
+
+		// Make use of the smooth-normal to render outline
+		// REF https://xindong.atlassian.net/wiki/spaces/ENUE4/pages/715296053
+		// XD_RENDERING_SMOOTH_OUTLINE_OPT rely on XD_RENDERING_STATIC_MESH_SMOOTH_NORMAL&amp;XD_RENDERING_SKELETAL_MESH_SMOOTH_NORMAL
+		public static int XD_RENDERING_SMOOTH_OUTLINE_OPT = 1;
+
+		// Add configable switch on light and shadow-casting object to control whether this light source should affect the object
+		// Authored by and submitted on behalf of Guo, Dengji
+		public static int XD_RENDERING_PC_PER_LIGHT_PER_OBJECT_SHADOW_PROJECTION_CONTROL = 1;
+
+		/* ----------------------------------------------- Zhao Shuainan ----------------------------------------------- */
+		// support mobile outline
+		public static int XD_RENDERING_OUTLINE = 1;
+
+		// Support outline write depth
+		public static int XD_RENDERING_OUTLINE_WRITE_DEPTH = 1;
+
+		/* ----------------------------------------------- Han Shubin ----------------------------------------------- */
+		// Support material disable color write.
+		public static int XD_RENDERING_DISABLE_COLOR_WRITE = 1;
+
+		// Support material disable color write for PC in pre depth pass.
+		public static int XD_RENDERING_PC_DISABLE_COLOR_WRITE = 1;
+
+		// Deferred custom unlit shading model that exposes system render feature in Material Editor
+		public static int XD_PC_RENDERING_CUSTOM_UNLIT = 1;
+
+		/* ----------------------------------------------- Guo Dengji ----------------------------------------------- */
+		// Used to controll max particle&#x27;s luminance (work with XD_RENDEING_ADJUST_PARTICLE_LUMINANCE_AND_ALPHA)
+		public static int XD_RENDERING_ADJUST_BLOOM_MIN_RGB_VALUE = 1;
+
+		// Add a new shading model(Tochlight ToonLit)
+		public static int XD_RENDERING_TOON_LIT_SHADING_MODEL = 1;
+
+		// Add a engine remap texture
+		public static int XD_RENDERING_TOON_LIT_ADD_RAMP_TEXTURE = 1;
+
+		/* ----------------------------------------------- Peng Tiancheng ----------------------------------------------- */
+		// Support Outline Pass write VelocityRT
+		public static int XD_PC_RENDERING_OUTLINEPASS_VELOCITY = 1;
+
+		// OIT support
+		public static int XD_OIT_SORTKEY = 1;
+
+		// Bloom Clamp
+		public static int XD_BLOOM_CLAMP = 1;
+
+		// CascadeRadiance
+		public static int XD_CASCADE_RADIANCE = 1;
+
+		public static int XD_EXTRA_SSSHADOW_CHANNEL_FOR_CUSTOMUNLIT = 1;
+
+		public static int XD_TRANSLUCENCY_AFTER_TAA = 1;
+
+		public static int XD_DISTORT_TRANSLUCENCY = 1;
+
+		public static int XD_RENDERING_CUSTOM_GI = 1;
+
+		/// &lt;summary&gt;
+		/// Dependency rules and per-target automatic values (evaluated per target, static fields are never mutated)
+		/// &lt;/summary&gt;
+		public static void CheckDependencies(XDBuildConfiguration.Context Ctx)
+		{
+			// UE4.26: XDBuildRenderingConfiguration.cs:306
+			Ctx.Require(!(Ctx.Get(nameof(XD_RENDERING_OUTLINE_WRITE_DEPTH)) == 1 &amp;&amp; Ctx.Get(nameof(XD_RENDERING_OUTLINE)) != 1),
+				&quot;XD_RENDERING_OUTLINE_WRITE_DEPTH == 1 , but XD_RENDERING_OUTLINE != 1&quot;);
+			// UE4.26: XDBuildRenderingConfiguration.cs:312
+			Ctx.Require(!(Ctx.Get(nameof(XD_RENDERING_CUSTOM_UNLIT_FOG)) == 1 &amp;&amp; Ctx.Get(nameof(XD_RENDERING_CUSTOM_UNLIT)) != 1),
+				&quot;XD_RENDERING_CUSTOM_UNLIT_FOG == 1 , but XD_RENDERING_CUSTOM_UNLIT != 1&quot;);
+			// UE4.26: XDBuildRenderingConfiguration.cs:324
+			Ctx.Require(!(Ctx.Get(nameof(XD_RENDERING_SMOOTH_OUTLINE_OPT)) == 1 &amp;&amp; Ctx.Get(nameof(XD_RENDERING_OUTLINE)) != 1),
+				&quot;XD_RENDERING_SMOOTH_OUTLINE_OPT == 1 , but XD_RENDERING_OUTLINE != 1&quot;);
+			// UE4.26: XDBuildRenderingConfiguration.cs:330
+			Ctx.Require(!(Ctx.Get(nameof(XD_PC_RENDERING_NATIVESTENCIL_SUPPORT_MATERIAL)) == 1 &amp;&amp; Ctx.Get(nameof(XD_RENDERING_NATIVESTENCIL_SUPPORT_MATERIAL)) != 1),
+				&quot;XD_PC_RENDERING_NATIVESTENCIL_SUPPORT_MATERIAL == 1 , but XD_RENDERING_NATIVESTENCIL_SUPPORT_MATERIAL != 1&quot;);
+		}
+	}
+}
+</pre></details>
+<details><summary><code>XDBuildOptConfiguration.cs</code>（43 行）</summary><div class="codehdr">可复制代码 <button class="copy btn" data-target="ubt_XDBuildOptConfiguration_cs">复制</button></div><pre class="paste" id="ubt_XDBuildOptConfiguration_cs">// Copyright 2020 X.D. Network, Inc. All Rights Reserved.
+
+/*============================================================================
+	XDBuildOptConfiguration.cs  (UE5.8 port, generated from the UE4.26 fork table)
+
+	Author: 	Ran Qing Sen
+	Co-Author:	All Engine Team Members
+
+	Desc: 	XD engine team&#x27;s Optimization related feature macros.
+			Only macros that survive the UE5 migration are declared here; names and
+			default values are identical to the UE4.26 fork.
+  ============================================================================*/
+
+namespace UnrealBuildTool
+{
+	class XDOptimizationFeatures
+	{
+		/* ----------------------------------------------- Ran Qingsen ----------------------------------------------- */
+		// Oppo device may lost fps when read cpu temperature from file (disable now)
+		public static int XD_OPT_DISABLE_READ_CPU_TEMPERATURE = 1;
+
+		// IOS always zip metal source code, we don&#x27;t need this always, so provide console variable to skip this step in shipping&amp;test build
+		// https://xindong.atlassian.net/browse/TORCHLIGHT-128032 this issue can be reference, but not use to fix the bug
+		public static int XD_OPT_IOS_CONFIG_CREATE_DEBUG_METAL_LIB = 1;
+
+		/* ----------------------------------------------- Wang Xiaobo ----------------------------------------------- */
+		// Provide Low level tick task
+		public static int XD_OPT_CUSTOM_CONCURRENT_SLATE_TASK = 1;
+
+		/* ----------------------------------------------- Lu Xun ----------------------------------------------- */
+		// Foliage(ISM) samples LightMap and ShadowMap by instance instead of pixel;
+		public static int XD_OPT_FOLIAGE_BAKE_LIGHTMAP_AND_SHADOWMAP_INTO_INSTANCE_BUFFER = 1;
+
+		/// &lt;summary&gt;
+		/// Dependency rules and per-target automatic values (evaluated per target, static fields are never mutated)
+		/// &lt;/summary&gt;
+		public static void CheckDependencies(XDBuildConfiguration.Context Ctx)
+		{
+			// no rule
+		}
+	}
+}
+</pre></details>
+<details><summary><code>XDBuildToolsConfiguration.cs</code>（48 行）</summary><div class="codehdr">可复制代码 <button class="copy btn" data-target="ubt_XDBuildToolsConfiguration_cs">复制</button></div><pre class="paste" id="ubt_XDBuildToolsConfiguration_cs">// Copyright 2020 X.D. Network, Inc. All Rights Reserved.
+
+/*============================================================================
+	XDBuildToolsConfiguration.cs  (UE5.8 port, generated from the UE4.26 fork table)
+
+	Author: 	Ran Qing Sen
+	Co-Author:	All Engine Team Members
+
+	Desc: 	XD engine team&#x27;s Tools related feature macros.
+			Only macros that survive the UE5 migration are declared here; names and
+			default values are identical to the UE4.26 fork.
+  ============================================================================*/
+
+namespace UnrealBuildTool
+{
+	class XDToolsFeatures
+	{
+		/* ----------------------------------------------- Ran Qingsen ----------------------------------------------- */
+		// Only backup one log file (special usage for backtrace)
+		public static int XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE = 1;
+
+		// Log the texture settings when cook texture
+		public static int XD_TOOL_LOG_COOK_TEXTURE_GROUP_SETTINGS = 1;
+
+		// When run &#x27;slate.showBatch 1&#x27; command, we also render LayerId for debug batches
+		public static int XD_TOOL_SLATE_SHOW_LAYER_ID_WHEN_DEBUG_BATCH = 0;
+
+		/* ----------------------------------------------- Han Shubin ----------------------------------------------- */
+		// Set Particle Collision disable as default.
+		public static int XD_TOOL_PARTICLE_COLLISION_DISABLE_AS_DEFAULT = 1;
+
+		// Notify some material wrong usage for checking tool.
+		public static int XD_TOOL_NOTIFY_WRONG_MATERIAL_USAGE = 1;
+
+		/* ----------------------------------------------- Que Xiuchen ----------------------------------------------- */
+		// Add id map to landscape editing and rendering
+		public static int XD_LANDSCAPE_ADVANCE_PAINTING_TOOL = 0;
+
+		/// &lt;summary&gt;
+		/// Dependency rules and per-target automatic values (evaluated per target, static fields are never mutated)
+		/// &lt;/summary&gt;
+		public static void CheckDependencies(XDBuildConfiguration.Context Ctx)
+		{
+			// no rule
+		}
+	}
+}
+</pre></details>
+<details><summary><code>XDBuildFixBugConfiguration.cs</code>（220 行）</summary><div class="codehdr">可复制代码 <button class="copy btn" data-target="ubt_XDBuildFixBugConfiguration_cs">复制</button></div><pre class="paste" id="ubt_XDBuildFixBugConfiguration_cs">// Copyright 2020 X.D. Network, Inc. All Rights Reserved.
+
+/*============================================================================
+	XDBuildFixBugConfiguration.cs  (UE5.8 port, generated from the UE4.26 fork table)
+
+	Author: 	Ran Qing Sen
+	Co-Author:	All Engine Team Members
+
+	Desc: 	XD engine team&#x27;s FixBug related feature macros.
+			Only macros that survive the UE5 migration are declared here; names and
+			default values are identical to the UE4.26 fork.
+  ============================================================================*/
+
+namespace UnrealBuildTool
+{
+	class XDFixBugFeatures
+	{
+		/* ----------------------------------------------- Ran Qingsen ----------------------------------------------- */
+		// Avoid alloc 0 memory, temporay test code here
+		public static int XD_TMP_FIX_MALLOC_ZERO_ISSUE = 0;
+
+		// crash at acess &quot;SpriteCategoryVisibility&quot; index out of array
+		public static int XD_BUG_FIX_SpriteCategoryVisibility_OUT_OF_INDEX = 1;
+
+		// Caused by &quot;In ShaderDrawDebug Pass, when r.screenpercentage used color&amp;depth rt differ (pop-up error msg box)&quot;
+		public static int XD_BUG_FIX_EDITOR_POSTPROCESS_STILL_RUN_IN_GAME_MODE = 1;
+
+		// [IOSDeviceMappings] don&#x27;t match correctly.
+		public static int XD_BUG_FIX_IOS_DEVICE_MAPPING_ERROR_MATCH = 1;
+
+		// If TextBlock&amp;ShapedTextBlock widgets use outline effect, LayerId++
+		public static int XD_FIX_BUG_TEXT_BLOCK_ERROR_LAYER_ID_WHEN_USING_OUTLINE = 1;
+
+		// Try to fix slate&#x27;s invalid texture pointer&#x27;s bug
+		// https://xindong.atlassian.net/browse/UE4-4846
+		public static int XD_TRY_FIX_BUG_SLATE_INVALID_TEXTURE_PTR = 1;
+
+		// Avoid negative InnerLoopTime value in FHttpThread::Run() function, the bug found in etheria project
+		public static int XD_FIX_BUG_HTTP_THREAD_INVALID_SLEEP_TIME = 1;
+
+		// REF https://xindong.atlassian.net/browse/TORCHLIGHT-115990
+		public static int XD_FIX_BUG_ZERO_MATRIX_CAUSE_CRASH_WHEN_COCOLLECT_DYNAMIC_MESH = 1;
+
+		// ANDROID MountOBB crash issue (https://xindong.atlassian.net/browse/UE4-5298)
+		public static int XD_FIX_BUG_ANDROID_MOUNT_OBB_FAIL = 1;
+
+		// When zlib .metal file &amp; the file is empty, ue will crash(array out of index)
+		public static int XD_FIX_BUG_LOG_ERROR_METAL_FILE_NAME_WHEN_COMPRESS_FAIL = 1;
+
+		/* ----------------------------------------------- Zhao Shuainan ----------------------------------------------- */
+		// Fix a crash when import sprite sheets.
+		public static int XD_BUG_FIX_PAPER2D_COMMANDLET_IMPORT_ISSUE = 1;
+
+		// Flush log when metal Trigger assertion
+		public static int XD_BUG_FIX_METAL_CRASH_FLUSH_LOG = 1;
+
+		// Prevent the crash due to the failure of the link during the pre-compilation stage.
+		public static int XD_BUG_FIX_OPENGL_SHADERS_RELINK_FAILD = 1;
+
+		public static int XD_BUG_FIX_INDRECTIVE_LIGHT_DATA_OF_PARTICLE_FAIL = 1;
+
+		// FIX Emitter RT count error.
+		public static int XD_FIX_BUG_PARTICLE_EMITTER_STAT_COUNT_FAIL = 1;
+
+		/* ----------------------------------------------- Han Shubin ----------------------------------------------- */
+		// Prevent wrong skeletal LOD NumVertices because it dosen&#x27;t write this value to DDC.
+		public static int XD_BUG_FIX_WRONG_LOD_VERTICES_NUM_DDC = 1;
+
+		/* ----------------------------------------------- Gong Bailiang ----------------------------------------------- */
+		// Fix and reinforce a situation where tangled pointer may be introduced when initializing psc
+		public static int XD_BUG_FIX_PARTICLE_INIT_TANGLED_EMITTER_INSTANCE_POINTER = 1;
+
+		/* ----------------------------------------------- Liu Xingkui ----------------------------------------------- */
+		// There has artifacts when using vulkan tile fast clear on some platforms (e.g. HUAWEI Mate 20)
+		public static int XD_BUG_FIX_VULKAN_TILE_FAST_CLEAR_ARTIFACT = 1;
+
+		/* ----------------------------------------------- Wang Xiaobo ----------------------------------------------- */
+		// Fix iOS Lost Log in Test Build ...
+		public static int XD_BUGFIX_IOS_LOSTLOG = 1;
+
+		// Fix FontCache&#x27;s Crash and Memory leak ...
+		public static int XD_BUG_FIX_FONT_CACHE_MEM_LEAK = 1;
+
+		/* ----------------------------------------------- Lu Xun ----------------------------------------------- */
+		// When UE4 parses the file data obtained from the p4 fstat command and builds the cache, the keys of StateCache that record paths should be case senitive.
+		// https://confluence.xindong.com/pages/viewpage.action?pageId=319604811
+		public static int XD_BUG_FIX_P4_SOURCE_CONTROL_PATH_CASE_SENSITIVITY = 1;
+
+		// Generate determined DerivedDataCache of Material Shader Map(MATSM)
+		public static int XD_BUG_FIX_GENERATE_DETERMINED_MATSM_DDC = 1;
+
+		// Generate determined stable.upipelinecache
+		// Jira: https://xindong.atlassian.net/browse/UE4-3865
+		public static int XD_BUG_FIX_COOK_DETERMINED_PSO = 1;
+
+		// Considering FOV when compute ScreenSzie for streaming.
+		// Besides, we fixed up some degree to radius error when use FMath::Tan(float)
+		// Jira: https://xindong.atlassian.net/browse/UE4-3640
+		public static int XD_BUG_FIX_CONSIDERING_FOV_FOR_TEXTURE_STREAMING = 1;
+
+		// Support iterative shader library cooking for native shader library platform (i.e. Metal)
+		// Jira: https://xindong.atlassian.net/browse/UE4-3692
+		public static int XD_BUG_FIX_SUPPORT_ITERATIVE_SHADER_LIBRARY_COOKING_FOR_NATIVE_SHADER_LIBRARY_PLATFORM = 1;
+
+		// TextureStreaming uses current world time to decide when to update textures.
+		// However, the MulitWorld plugin pauses background world by stopping world ticking (e.g. opening bag level),
+		// which is not consistent with UWorld::IsPaused(), causing StreamingManager gets the time of background world and confusing texture streaming behavior.
+		// Jira: https://xindong.atlassian.net/browse/UE4-4169
+		public static int XD_BUG_FIX_GET_CURRENT_WORLD_TIME_FOR_TEXTURE_STREAMING = 1;
+
+		// XD: SButton only fires OnClicked for non touch events while it is hovered, and the hovered state
+		// is only restored by a pointer move route. Any bogus OnMouseLeave therefore latches the button as
+		// unclickable until the mouse is moved again, even though the pointer is still on the button.
+		// Fall back to a live geometry test like the touch path already does, so that a lost hover cannot
+		// lose a click. Independent of the switches above (it is the last line of defence).
+		public static int XD_BUG_FIX_SBUTTON_LOST_CLICK_WHEN_HOVER_STALE = 1;
+
+		// The emitter location = EmitterToSimulation * SimulationToWorld.
+		// If bUseLocalSpace == true,  EmitterToSimulation = EmitterToComponent, SimulationToWorld = ComponentToWorld. GT compute particles in SimulationWorld, then transform to WorldSpace in RT.
+		// If bUseLocalSpace == false, EmitterToSimulation = EmitterToComponent * ComponentToWorld, SimulationToWorld = Identity, i.e. GT compute particles in WorldSpace.
+		// EmitterToSimulation should consider rotation and scale.
+		// Jira: https://xindong.atlassian.net/browse/UE4-4709
+		// Clamp nearly a zero value to a small value to prevent abnormal result of matrix inversion operations in particle systems.
+		// Jira: https://xindong.atlassian.net/browse/TORCHLIGHT-224009
+		public static int XD_BUG_FIX_CONSIDER_ROTATION_AND_SCALE_IN_EMITTER_SIMULATION_WORLD = 1;
+
+		// It is recommended not to use Program Binary Cache in MuMuEmulator.
+		// Jira: https://xindong.atlassian.net/browse/UE4-5871
+		// Jira: https://xindong.atlassian.net/browse/UE4-6109
+		public static int XD_BUG_FIX_DISABLE_PROGRAM_BINARY_IN_MUMU_EMULATOR = 1;
+
+		public static int XD_BUG_FIX_ERROR_RIBBON_DYNAMIC_DATA_REQUIRED_QUERY_RETURN_VALUE = 1;
+
+		// Do not render unbuilt instances. Because there is no chance to create their uniform buffers/vertex buffers at this point.
+		// Jira: https://xindong.atlassian.net/browse/UE4-6437
+		public static int XD_BUG_FIX_DO_NOT_RENDER_UNBUILT_INSTANCES = 0;
+
+		// For a beam particle source module, to get a valid ParticleData, we need to call GetParticleDirect with ParticleIndices[LastSelectedParticleIndex] instead of with LastSelectedParticleIndex itself directly.
+		// Jira: https://xindong.atlassian.net/browse/UE4-6419
+		public static int XD_BUG_FIX_GET_VALID_PARTICLE_DATA = 1;
+
+		// Jira: https://xindong.atlassian.net/browse/UE4-6512
+		public static int XD_BUG_FIX_DISABLE_PSC_TICK_WHEN_GETS_NULL_WORLD = 1;
+
+		// FParticleBeamTrailVertexFactory returns pointer without change reference count
+		public static int XD_BUG_FIX_PARTICLE_BEAM_TRAIL_VERTEX_FACTORY_RETURN_POINTER = 1;
+
+		// Do not add PSC to ParticleSystemWorldManager when world is tearing down.
+		// Jira: https://xindong.atlassian.net/browse/UE4-7072
+		public static int XD_BUG_FIX_DO_NOT_ADD_PSC_TO_MANAGER_WHEN_WORLD_TEARING_DOWN = 1;
+
+		// Prevent async preload from overwriting an evicted program that PSO pre-compilation already linked,
+		// which causes the BSS&#x27;s LinkedProgram to become orphaned and triggers ensure failure in LRU Touch().
+		// Jira: https://xindong.atlassian.net/browse/TORCHLIGHT-256098
+		// Doc: https://xindong.atlassian.net/wiki/spaces/EN/pages/2349400171/PSO+LRU+ensure
+		public static int XD_BUG_FIX_LRU_ASYNC_PRELOAD_OVERWRITE_EVICTED = 1;
+
+		// Async lazy-load font faces can be shaped while still pending. The incomplete glyph sequence was
+		// cached as a stable result, so text stayed missing after the face finished loading.
+		// Doc: https://xd.feishu.cn/wiki/J21cwKkjniJEn5kgzNKc9FfYneh
+		// UE5 ref: https://github.com/EpicGames/UnrealEngine/commit/6e3ceb3cef25f001b514d82e6a7950036ca5d24b
+		public static int XD_BUG_FIX_SLATE_ASYNC_LOADING_FONT_MISSING_TEXT = 1;
+
+		// Diagnostics for the missing-text issue above. That bug is silent (text is simply absent, nothing
+		// crashes and nothing exits), so nobody can report it and no existing report path catches it. The
+		// probes record the symptom (a layout that skipped painting, or text that measured zero width /
+		// zero sized) together with its cause (a codepoint with no glyph because the face is loading, the
+		// load failed, or the font does not cover the character) plus the lazy font load timeline.
+		// Output is rate limited and de-duplicated; counters and a summary are available through
+		// &quot;Slate.TextDiag.Dump&quot;. Set to 0 to compile the probes out.
+		public static int XD_BUG_FIX_SLATE_MISSING_TEXT_DIAG = 1;
+
+		// Sub-pixel glyph advances and float letter spacing. LetterSpacing * Size / 1000 was an int division, so small
+		// tracking values (e.g. 2% at size 30 = 0.6px) collapsed to 0 and could never be seen in UMG. FShapedGlyphEntry
+		// advances/offsets become float, FreeType 16.16 and HarfBuzz 26.6 positions are kept un-rounded, and measurement
+		// rounds once per step instead of per glyph.
+		// NOTE: This changes the layout width of ALL Slate text (every glyph advance keeps its fraction), not only text
+		// with a letter spacing set. Existing UIs with letter spacing become wider/narrower; small spacing also disables
+		// standard ligatures (liga). Needs a full UI visual regression pass.
+		// Jira: https://xindong.atlassian.net/browse/TORCHLIGHT-283471
+		public static int XD_BUG_FIX_SLATE_SUBPIXEL_GLYPH_ADVANCE = 1;
+
+		/* ----------------------------------------------- Du Peng ----------------------------------------------- */
+		// https://xindong.atlassian.net/browse/UE4-2139
+		// vkAcquireNextImageKHR might return VK_TIMEOUT, possibly due to older drivers.
+		public static int XD_BUG_FIX_VKACQUIRENEXTIMAGE_TIMEOUT = 1;
+
+		// https://xindong.atlassian.net/browse/UE4-2038
+		// Even if a UCanvasRenderTarget2D had not been drawn to, it still needs to be transitioned into SRV.
+		public static int XD_BUG_FIX_UNDRAWN_CANVASRT_SRV = 1;
+
+		/* ----------------------------------------------- Yu Hang ----------------------------------------------- */
+		// As UE4.26, FShaderCodeLibrary::CreatePatchLibrary always return true. We have to check the actual output directory to determine if any patch shader is generated.
+		// If LogShaderLibrary output any error during FShaderCodeLibrary::CreatePatchLibrary, then it applies an error has occured.
+		// Otherwise, there is no actual patch shader generated because UE4 cannot find any difference between two .ushaderbytecode.
+		// This is not a desired behavior because user of FShaderCodeLibrary::CreatePatchLibrary cannot really tell immediate an error occured,
+		// We add an bool flag as an in/out parameter to indicate an error occured during generating a patch shader
+		public static int XD_BUG_FIX_PATCH_SHADER_LIB_ADDITIONAL_ERROR_BOOL_FLAG = 1;
+
+		// Fix Avf Media Player TaskQeue used after free in Apple delegate
+		public static int XD_BUG_FIX_AVF_TASK_QUEUE = 1;
+
+		// https://xindong.atlassian.net/browse/UE4-6497
+		// Fix IsGarbageCollectionWaiting nullptr error
+		public static int XD_BUG_FIX_GC_SYNCOBJ = 1;
+
+		// https://xindong.atlassian.net/browse/UE4-7250
+		// Fix mumu cannot produce gl back buffer sample (i.e. off screen rendering)
+		public static int XD_BUG_FIX_MUMU_GL_BACK_BUFFER_SAMPLE = 1;
+
+		/// &lt;summary&gt;
+		/// Dependency rules and per-target automatic values (evaluated per target, static fields are never mutated)
+		/// &lt;/summary&gt;
+		public static void CheckDependencies(XDBuildConfiguration.Context Ctx)
+		{
+			// no rule
+		}
+	}
+}
+</pre></details>
+<details><summary><code>XDBuildMiscConfiguration.cs</code>（128 行）</summary><div class="codehdr">可复制代码 <button class="copy btn" data-target="ubt_XDBuildMiscConfiguration_cs">复制</button></div><pre class="paste" id="ubt_XDBuildMiscConfiguration_cs">// Copyright 2020 X.D. Network, Inc. All Rights Reserved.
+
+/*============================================================================
+	XDBuildMiscConfiguration.cs  (UE5.8 port, generated from the UE4.26 fork table)
+
+	Author: 	Ran Qing Sen
+	Co-Author:	All Engine Team Members
+
+	Desc: 	XD engine team&#x27;s Misc related feature macros.
+			Only macros that survive the UE5 migration are declared here; names and
+			default values are identical to the UE4.26 fork.
+  ============================================================================*/
+
+namespace UnrealBuildTool
+{
+	class XDNewInterfaces
+	{
+		/* ----------------------------------------------- Ran Qingsen ----------------------------------------------- */
+		// When App exit by itself, backtrace don&#x27;t get a crash signal, so can&#x27;t record the logs. instead we use abort now.
+		public static int XD_MISC_ANDROID_EXIT_WITH_ABORT_METHOD = 1;
+
+		// Disable or Enable Skeletal-Mesh&#x27;s Physical Effect
+		public static int XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS = 1;
+
+		// In order to profiling engine loop data, add more profiling markers
+		public static int XD_MISC_ADD_MORE_SCOPE_MARKER_IN_LOOP = 1;
+
+		// Log &quot;Initialising Body : Scale3D is (nearly) zero&quot; component&#x27;s name in dev mode
+		public static int XD_MISC_DEBUG_BODY_INSTANCE_NAMES_INCLUDE_DEV = 1;
+
+		// Prevent project team&#x27;s design developers from spending a lot of time to compile shaders
+		public static int XD_MISC_NO_SHADER_COMPILER_WHEN_MATERIAL_UPDATED = 1;
+
+		// iOS home indicator auto hidden not suitable for game. disable it by default.
+		public static int XD_MISC_APPLE_HOME_INDICATOR_NO_AUTO_HIDDEN = 1;
+
+		// Add a new interface (SetbNewSpawnedParticleSkipOwnerVisilibityCheck) to skip owner visibility check when spawn particle instance
+		// https://xindong.atlassian.net/browse/TORCHLIGHT-61407
+		public static int XD_MISC_SUPPORT_SKIP_OWNER_VISIBILITY_CHECK_WHEN_SPAWN_PARTICLE_INSTANCE = 1;
+
+		// https://xindong.atlassian.net/browse/UE4-3559
+		// Iterate all static-mesh actors and check same position or not
+		public static int XD_MISC_MAP_CHECK_ADJUST_STATIC_MESH_ACTOR_SAME_POSITION_METHOD = 1;
+
+		// Add some logs to track particle related memory corrupt bug
+		public static int XD_MISC_DEBUG_PARTICLE_MEM_ERROR = 1;
+
+		// Add some performance mark for particle
+		public static int XD_MISC_DEBUG_PARTICLE_PERF = 0;
+
+		// Add low level memory delegates
+		public static int XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE = 1;
+
+		/* ----------------------------------------------- Gong Bailiang ----------------------------------------------- */
+		// Adding modification points to UnrealEngine&#x27;s original PSO control flow, expecting project to takeover.
+		// Nothing will change if this macro is set to 1 but no binding is made to related delegates.
+		// Current available delegates:
+		// - (can be found in CoreDelegates file):
+		// -- FSimpleMulticastDelegate FCoreDelegates::PSOTakeover_ReDefinePSOBatchBehaviorOnPrevEngineLoopInit;
+		// -- FSimpleMulticastDelegate FCoreDelegates::PSOTakeover_ReDefinePSOBatchBehaviorOnPostEngineLoopInit;
+		// -- FSimpleMulticastDelegate FCoreDelegates::PSOTakeover_OnLaunchAndroidCheckPSOPrecompile;
+		// - (can be found in ShaderPipeline file):
+		// -- FSimpleMulticastDelegate FShaderPipelineCache::PSOTakeover_ReDefineAndroidForceRestart;
+		public static int XD_EXT_USE_PSO_PROJECT_TAKEOVER_POINTS = 1;
+
+		// Force program binary cache file to be generated on local storage (not on sd card) on Android platform
+		// Fixed a bug where on some phones App will crash due to invalid pbc. JIRA: https://jira.xindong.com/browse/UE4-2196
+		public static int XD_EXT_ANDROID_FORCE_PBC_RELOCATION = 1;
+
+		// Provide a functionality/timing when particles are spawned by AnimNotify. Could be utilized on game side
+		public static int XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY = 1;
+
+		// Reduce the amount of runtime log in shipping builds
+		public static int XD_MISC_LOG_REDUCTION = 1;
+
+		// Add one parameter version of the original OnAsyncLoadingFlush for debugging
+		public static int XD_EXT_ASYNC_LOAD_FLUSH_DELEGATE = 1;
+
+		// Add diagnostic log before ShaderCompileWorker crashes on missing uniform buffer map entry
+		// Helps identify which shader include file is not collected by GetAllVirtualShaderSourcePaths
+		public static int XD_MISC_ADD_SHADER_COMPILE_LOG = 1;
+
+		/* ----------------------------------------------- Zhao Shuainan ----------------------------------------------- */
+		// Support GPU timestamp query on Qualcomm chip mobile phones
+		public static int XD_MISC_VULKANGPU_TIMESTAMP_QUERY = 0;
+
+		// Add an interface to get log verbosity.
+		public static int XD_MISC_ADD_INTERFACE_TO_GET_LOG_VERBOSITY = 1;
+
+		// Set default anime montage blend time to zero.
+		public static int XD_MISC_ZERO_DEFAULT_BLEND_TIME = 1;
+
+		/* ----------------------------------------------- Lu Xun ----------------------------------------------- */
+		public static int XD_EXT_OUTPUT_SHADER_LINK_HASH = 0;
+
+		// Support fixed list width for combo box.
+		// Jira: https://xindong.atlassian.net/browse/UE4-5581
+		public static int XD_EXT_SLATE_FIX_COMBO_BOX_LIST_WIDTH = 1;
+
+		// Support symmetric safe zone
+		// Jira: https://xindong.atlassian.net/browse/UE4-6438
+		public static int XD_EXT_SLATE_SYMMETRIC_SAFE_ZONE = 1;
+
+		// Support to exclude particle emitters from platform (mobile or desktop).
+		// Jira:https://xindong.atlassian.net/browse/UE4-6822
+		public static int XD_EXT_EXCLUDE_EMITTERS_FROM_PLATFORM = 1;
+
+		// Separate memory caused by PSO precompilation from runtime PSO memory in LLM.
+		// Jira: https://xindong.atlassian.net/browse/TORCHLIGHT-251367
+		public static int XD_MISC_PSO_PRECOMPILE_LLM_TAG = 1;
+
+		/* ----------------------------------------------- Wang Xiaobo ----------------------------------------------- */
+		// ...
+		public static int XD_MISC_ALLOW_REQUEST_UI_UPDATE_DELEGATE_IN_CPP = 1;
+
+		// allow get hardware cursors on pc
+		public static int XD_PC_MISC_GET_HW_CURSORS = 1;
+
+		/// &lt;summary&gt;
+		/// Dependency rules and per-target automatic values (evaluated per target, static fields are never mutated)
+		/// &lt;/summary&gt;
+		public static void CheckDependencies(XDBuildConfiguration.Context Ctx)
+		{
+			// no rule
+		}
+	}
+}
+</pre></details>
+<details><summary><code>XDBuildFrontEndConfiguration.cs</code>（30 行）</summary><div class="codehdr">可复制代码 <button class="copy btn" data-target="ubt_XDBuildFrontEndConfiguration_cs">复制</button></div><pre class="paste" id="ubt_XDBuildFrontEndConfiguration_cs">// Copyright 2020 X.D. Network, Inc. All Rights Reserved.
+
+/*============================================================================
+	XDBuildFrontEndConfiguration.cs  (UE5.8 port, generated from the UE4.26 fork table)
+
+	Author: 	Ran Qing Sen
+	Co-Author:	All Engine Team Members
+
+	Desc: 	XD engine team&#x27;s FrontEnd tools related feature macros.
+			Only macros that survive the UE5 migration are declared here; names and
+			default values are identical to the UE4.26 fork.
+  ============================================================================*/
+
+namespace UnrealBuildTool
+{
+	class XDFrontEndTools
+	{
+		/* ----------------------------------------------- Yuan Bing ----------------------------------------------- */
+		public static int XD_TL_SlateVectorArtData_AddNewCreateMethod = 1;
+
+		/// &lt;summary&gt;
+		/// Dependency rules and per-target automatic values (evaluated per target, static fields are never mutated)
+		/// &lt;/summary&gt;
+		public static void CheckDependencies(XDBuildConfiguration.Context Ctx)
+		{
+			// no rule
+		}
+	}
+}
+</pre></details>
+<details><summary><code>XDBuildProjectFeaturesConfiguration.cs</code>（44 行）</summary><div class="codehdr">可复制代码 <button class="copy btn" data-target="ubt_XDBuildProjectFeaturesConfiguration_cs">复制</button></div><pre class="paste" id="ubt_XDBuildProjectFeaturesConfiguration_cs">// Copyright 2020 X.D. Network, Inc. All Rights Reserved.
+
+/*============================================================================
+	XDBuildProjectFeaturesConfiguration.cs  (UE5.8 port, generated from the UE4.26 fork table)
+
+	Author: 	Ran Qing Sen
+	Co-Author:	All Engine Team Members
+
+	Desc: 	The game project&#x27;s developers can add feature macros to this file.
+			Only macros that survive the UE5 migration are declared here; names and
+			default values are identical to the UE4.26 fork.
+  ============================================================================*/
+
+namespace UnrealBuildTool
+{
+	class XDCustomizedProjectFeatures
+	{
+		/* ----------------------------------------------- Cheng Zhijun ----------------------------------------------- */
+		public static int XD_TORCHLIGHT_IMPORTSCENECONVERT_FORCEFRONTXAXIS = 1;
+
+		/* ----------------------------------------------- Lan Xi ----------------------------------------------- */
+		public static int XD_TORCHLIGHT_WIDGET_CUSTOMIZE_TITLE_BAR = 1;
+
+		/* ----------------------------------------------- Zhou Shuang ----------------------------------------------- */
+		// In order to customize gameviewportclient&#x27;s hanndle command behavior
+		public static int XD_TORCHLIGHT_GAMEVIEWPORT_ALLOW_OVERRIDE_COMMAND_HANDLE = 1;
+
+		/* ----------------------------------------------- Lin Hengze ----------------------------------------------- */
+		public static int XD_TORCHLIGHT_MARGIN_HDUI_SCALE = 1;
+
+		/* ----------------------------------------------- dinghanyu ----------------------------------------------- */
+		// 控制原生 Screen-space Widget Component 是否在 ScreenLayer 中通过 SDPIScaler 跟随全局 UI Scale。
+		public static int XD_TORCHLIGHT_WIDGET_COMPONENT_SCREEN_LAYER_UI_SCALE = 1; // Submitted by dinghanyu
+
+		/// &lt;summary&gt;
+		/// Dependency rules and per-target automatic values (evaluated per target, static fields are never mutated)
+		/// &lt;/summary&gt;
+		public static void CheckDependencies(XDBuildConfiguration.Context Ctx)
+		{
+			// no rule
+		}
+	}
+}
+</pre></details>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">在此行之后插入</span><span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildTarget.cs:6748</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Programs/UnrealBuildTool/Configuration/UEBuildTarget.cs:6748" title="在 VS Code 中打开">VS Code ↗</a></span></div><div class="note">位置与 UE4（L3770 之后）一一对应：平台环境初始化完成后、<code>SetupGlobalEnvironment</code> 结束前。</div><div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">6741</span> </span><span class="cl"><span class="ln">6742</span>				string EnabledValue = Rules.StaticAllocator == (StaticAllocatorType)i ? &quot;=1&quot; : &quot;=0&quot;;</span><span class="cl"><span class="ln">6743</span>				GlobalCompileEnvironment.Definitions.Add(Mapping[i] + EnabledValue);</span><span class="cl"><span class="ln">6744</span>			}</span><span class="cl"><span class="ln">6745</span> </span><span class="cl"><span class="ln">6746</span>			// Initialize the compile and link environments for the platform, configuration, and project.</span><span class="cl"><span class="ln">6747</span>			BuildPlatform.SetUpEnvironment(Rules, GlobalCompileEnvironment, GlobalLinkEnvironment);</span><span class="cl hl"><span class="ln">6748</span>			BuildPlatform.SetUpConfigurationEnvironment(Rules, GlobalCompileEnvironment, GlobalLinkEnvironment);</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">6749</span>		}</span><span class="cl"><span class="ln">6750</span> </span><span class="cl"><span class="ln">6751</span>		public static CppConfiguration GetCppConfiguration(UnrealTargetConfiguration Configuration)</span><span class="cl"><span class="ln">6752</span>		{</span><span class="cl"><span class="ln">6753</span>			switch (Configuration)</span></pre><div class="codehdr">可复制代码 <button class="copy btn" data-target="ubt_patch">复制</button></div><pre class="paste" id="ubt_patch">			// XD - Custom Features Global Definitions - Begin
+			XDBuildConfiguration.SetupGlobalMacros(GlobalCompileEnvironment, Platform, Rules.bBuildEditor);
+			// XD - Custom Features Global Definitions - End</pre></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">替换 UE_ANDROID_*_ARCH</span></div><div class="note">UE4 的 <code>UE_ANDROID_X8664_ARCH</code> / <code>UE_ANDROID_ARM64_ARCH</code> / <code>UE_ANDROID_ARMV7_ARCH</code> 不迁移：代码中的 <code>UE_ANDROID_X8664_ARCH</code> 改为 <code>PLATFORM_ANDROID_X64</code>（UE5 只支持 arm64 与 x64，ARMv7 已移除）。相关宏的逐条方案里已按此改写。若一次性迁移代价大，可在过渡期把下面一行加入共享头（如 <code>Runtime/Core/Public/Android/AndroidPlatform.h</code>）后再逐步替换：</div><pre class="paste" id="ubt_android">#ifndef UE_ANDROID_X8664_ARCH
+#define UE_ANDROID_X8664_ARCH (PLATFORM_ANDROID && PLATFORM_ANDROID_X64)
+#endif</pre><button class="copy btn" data-target="ubt_android">复制</button></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 4</span> <span class="opn">Shader 桥接</span></div><div class="note">保留且在 shader 中真正用作开关的宏，必须在 UE5 对应的 <code>ModifyCompilationEnvironment</code> 或 <code>GlobalBeginCompileShader</code>（<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/ShaderCompiler/ShaderCompiler.cpp:3275</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/ShaderCompiler/ShaderCompiler.cpp:3275" title="在 VS Code 中打开">VS Code ↗</a></span>）里 <code>SetDefine</code>，并在共享 .ush 中写 <code>#ifndef XD_X / #define XD_X 0 / #endif</code> 兜底；逐宏方案中已列出具体落点（见第 6 节表格）。</div></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 5</span> <span class="opn">构建并验证</span></div><ul class="tight"><li><code>Engine/Build/BatchFiles/BuildUBT.bat</code>（或任意一次编译）后 UBT 自动重编；构建日志出现 <code>XD Features: N global definitions added (Win64 Development)</code>。</li><li><code>rg -n "XD_RENDERING_" &lt;Intermediate&gt;/Build/Win64/x64/UnrealEditor/Development/Engine/Definitions.Engine.h</code> 能看到保留宏及其值。</li><li>Shipping 构建日志出现 <code>Set XD_BUG_FIX_VKACQUIRENEXTIMAGE_TIMEOUT_TESTING = 0</code> 一类的自动改值日志（仅对保留的宏）；Android/iOS 构建中非桌面自动置 0 的宏值为 0，而同一进程随后的 Win64 目标值仍为 1。</li><li>故意把一条依赖宏改坏（如前置宏置 0）→ 构建以 <code>Check XD Features Dependencies Error !!!</code> 失败并列出全部冲突。</li><li>“双构建”回归：默认值构建 + 关闭某个保留宏的构建都能编过，用于确认 <code>#else</code> 分支在 UE5 上也是可编译的。</li></ul></div>
+<h3>当前快照的 UBT C# 编译验证</h3>
+<p class="count">当前基线与保留宏组合尚无编译结果；不沿用旧快照的验证。</p>
+<h2>5. UE5 宏表：保留的同名宏（114 个）</h2>
+<p class="lead">当前有 579/579 条通过结果校验。本表仅列其中明确保留的宏；待调研条目不等于删除，当前生成的宏表不能用于整包迁移。</p>
+<table><thead><tr><th>配置类</th><th>保留</th><th>不再声明</th><th>保留的宏（= 值）</th></tr></thead><tbody>
+<tr><td><code>XDRenderingFeatures</code></td><td>26</td><td>45</td><td><a class="mono" href="macros/XD_RENDERING_CUSTOM_UNLIT.html">XD_RENDERING_CUSTOM_UNLIT</a>=1 <a class="mono" href="macros/XD_RENDERING_CUSTOM_UNLIT_FOG.html">XD_RENDERING_CUSTOM_UNLIT_FOG</a>=1 <a class="mono" href="macros/XD_RENDERING_NATIVESTENCIL_SUPPORT_MATERIAL.html">XD_RENDERING_NATIVESTENCIL_SUPPORT_MATERIAL</a>=1 <a class="mono" href="macros/XD_PC_RENDERING_NATIVESTENCIL_SUPPORT_MATERIAL.html">XD_PC_RENDERING_NATIVESTENCIL_SUPPORT_MATERIAL</a>=1 <a class="mono" href="macros/XD_RENDERING_BASEPASS_RENDERING_PRIORITY.html">XD_RENDERING_BASEPASS_RENDERING_PRIORITY</a>=1 <a class="mono" href="macros/XD_RENDERING_BASEPASS_OPAQUE_REVERSE_BLEND_NO_DEPTH_WRITE.html">XD_RENDERING_BASEPASS_OPAQUE_REVERSE_BLEND_NO_DEPTH_WRITE</a>=1 <a class="mono" href="macros/XD_RENDERING_MOBILE_USE_SPECIFIED_REFLECTION_CAPTURE.html">XD_RENDERING_MOBILE_USE_SPECIFIED_REFLECTION_CAPTURE</a>=1 <a class="mono" href="macros/XD_RENDERING_PER_MESHBATCH_TRANSLUCENTPASS_RENDERING_PRIORITY.html">XD_RENDERING_PER_MESHBATCH_TRANSLUCENTPASS_RENDERING_PRIORITY</a>=1 <a class="mono" href="macros/XD_RENDERING_SMOOTH_OUTLINE_OPT.html">XD_RENDERING_SMOOTH_OUTLINE_OPT</a>=1 <a class="mono" href="macros/XD_RENDERING_PC_PER_LIGHT_PER_OBJECT_SHADOW_PROJECTION_CONTROL.html">XD_RENDERING_PC_PER_LIGHT_PER_OBJECT_SHADOW_PROJECTION_CONTROL</a>=1 <a class="mono" href="macros/XD_RENDERING_OUTLINE.html">XD_RENDERING_OUTLINE</a>=1 <a class="mono" href="macros/XD_RENDERING_OUTLINE_WRITE_DEPTH.html">XD_RENDERING_OUTLINE_WRITE_DEPTH</a>=1 <a class="mono" href="macros/XD_RENDERING_DISABLE_COLOR_WRITE.html">XD_RENDERING_DISABLE_COLOR_WRITE</a>=1 <a class="mono" href="macros/XD_RENDERING_PC_DISABLE_COLOR_WRITE.html">XD_RENDERING_PC_DISABLE_COLOR_WRITE</a>=1 <a class="mono" href="macros/XD_PC_RENDERING_CUSTOM_UNLIT.html">XD_PC_RENDERING_CUSTOM_UNLIT</a>=1 <a class="mono" href="macros/XD_RENDERING_ADJUST_BLOOM_MIN_RGB_VALUE.html">XD_RENDERING_ADJUST_BLOOM_MIN_RGB_VALUE</a>=1 <a class="mono" href="macros/XD_RENDERING_TOON_LIT_SHADING_MODEL.html">XD_RENDERING_TOON_LIT_SHADING_MODEL</a>=1 <a class="mono" href="macros/XD_RENDERING_TOON_LIT_ADD_RAMP_TEXTURE.html">XD_RENDERING_TOON_LIT_ADD_RAMP_TEXTURE</a>=1 <a class="mono" href="macros/XD_PC_RENDERING_OUTLINEPASS_VELOCITY.html">XD_PC_RENDERING_OUTLINEPASS_VELOCITY</a>=1 <a class="mono" href="macros/XD_OIT_SORTKEY.html">XD_OIT_SORTKEY</a>=1 <a class="mono" href="macros/XD_BLOOM_CLAMP.html">XD_BLOOM_CLAMP</a>=1 <a class="mono" href="macros/XD_CASCADE_RADIANCE.html">XD_CASCADE_RADIANCE</a>=1 <a class="mono" href="macros/XD_EXTRA_SSSHADOW_CHANNEL_FOR_CUSTOMUNLIT.html">XD_EXTRA_SSSHADOW_CHANNEL_FOR_CUSTOMUNLIT</a>=1 <a class="mono" href="macros/XD_TRANSLUCENCY_AFTER_TAA.html">XD_TRANSLUCENCY_AFTER_TAA</a>=1 <a class="mono" href="macros/XD_DISTORT_TRANSLUCENCY.html">XD_DISTORT_TRANSLUCENCY</a>=1 <a class="mono" href="macros/XD_RENDERING_CUSTOM_GI.html">XD_RENDERING_CUSTOM_GI</a>=1</td></tr>
+<tr><td><code>XDOptimizationFeatures</code></td><td>4</td><td>89</td><td><a class="mono" href="macros/XD_OPT_DISABLE_READ_CPU_TEMPERATURE.html">XD_OPT_DISABLE_READ_CPU_TEMPERATURE</a>=1 <a class="mono" href="macros/XD_OPT_IOS_CONFIG_CREATE_DEBUG_METAL_LIB.html">XD_OPT_IOS_CONFIG_CREATE_DEBUG_METAL_LIB</a>=1 <a class="mono" href="macros/XD_OPT_CUSTOM_CONCURRENT_SLATE_TASK.html">XD_OPT_CUSTOM_CONCURRENT_SLATE_TASK</a>=1 <a class="mono" href="macros/XD_OPT_FOLIAGE_BAKE_LIGHTMAP_AND_SHADOWMAP_INTO_INSTANCE_BUFFER.html">XD_OPT_FOLIAGE_BAKE_LIGHTMAP_AND_SHADOWMAP_INTO_INSTANCE_BUFFER</a>=1</td></tr>
+<tr><td><code>XDToolsFeatures</code></td><td>6</td><td>45</td><td><a class="mono" href="macros/XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE.html">XD_TOOL_ONLY_BACKUP_ONE_FILE_FOR_BACKTRACE</a>=1 <a class="mono" href="macros/XD_TOOL_LOG_COOK_TEXTURE_GROUP_SETTINGS.html">XD_TOOL_LOG_COOK_TEXTURE_GROUP_SETTINGS</a>=1 <a class="mono" href="macros/XD_TOOL_SLATE_SHOW_LAYER_ID_WHEN_DEBUG_BATCH.html">XD_TOOL_SLATE_SHOW_LAYER_ID_WHEN_DEBUG_BATCH</a>=0 <a class="mono" href="macros/XD_TOOL_PARTICLE_COLLISION_DISABLE_AS_DEFAULT.html">XD_TOOL_PARTICLE_COLLISION_DISABLE_AS_DEFAULT</a>=1 <a class="mono" href="macros/XD_TOOL_NOTIFY_WRONG_MATERIAL_USAGE.html">XD_TOOL_NOTIFY_WRONG_MATERIAL_USAGE</a>=1 <a class="mono" href="macros/XD_LANDSCAPE_ADVANCE_PAINTING_TOOL.html">XD_LANDSCAPE_ADVANCE_PAINTING_TOOL</a>=0</td></tr>
+<tr><td><code>XDFixBugFeatures</code></td><td>45</td><td>142</td><td><a class="mono" href="macros/XD_TMP_FIX_MALLOC_ZERO_ISSUE.html">XD_TMP_FIX_MALLOC_ZERO_ISSUE</a>=0 <a class="mono" href="macros/XD_BUG_FIX_SpriteCategoryVisibility_OUT_OF_INDEX.html">XD_BUG_FIX_SpriteCategoryVisibility_OUT_OF_INDEX</a>=1 <a class="mono" href="macros/XD_BUG_FIX_EDITOR_POSTPROCESS_STILL_RUN_IN_GAME_MODE.html">XD_BUG_FIX_EDITOR_POSTPROCESS_STILL_RUN_IN_GAME_MODE</a>=1 <a class="mono" href="macros/XD_BUG_FIX_IOS_DEVICE_MAPPING_ERROR_MATCH.html">XD_BUG_FIX_IOS_DEVICE_MAPPING_ERROR_MATCH</a>=1 <a class="mono" href="macros/XD_FIX_BUG_TEXT_BLOCK_ERROR_LAYER_ID_WHEN_USING_OUTLINE.html">XD_FIX_BUG_TEXT_BLOCK_ERROR_LAYER_ID_WHEN_USING_OUTLINE</a>=1 <a class="mono" href="macros/XD_TRY_FIX_BUG_SLATE_INVALID_TEXTURE_PTR.html">XD_TRY_FIX_BUG_SLATE_INVALID_TEXTURE_PTR</a>=1 <a class="mono" href="macros/XD_FIX_BUG_HTTP_THREAD_INVALID_SLEEP_TIME.html">XD_FIX_BUG_HTTP_THREAD_INVALID_SLEEP_TIME</a>=1 <a class="mono" href="macros/XD_FIX_BUG_ZERO_MATRIX_CAUSE_CRASH_WHEN_COCOLLECT_DYNAMIC_MESH.html">XD_FIX_BUG_ZERO_MATRIX_CAUSE_CRASH_WHEN_COCOLLECT_DYNAMIC_MESH</a>=1 <a class="mono" href="macros/XD_FIX_BUG_ANDROID_MOUNT_OBB_FAIL.html">XD_FIX_BUG_ANDROID_MOUNT_OBB_FAIL</a>=1 <a class="mono" href="macros/XD_FIX_BUG_LOG_ERROR_METAL_FILE_NAME_WHEN_COMPRESS_FAIL.html">XD_FIX_BUG_LOG_ERROR_METAL_FILE_NAME_WHEN_COMPRESS_FAIL</a>=1 <a class="mono" href="macros/XD_BUG_FIX_PAPER2D_COMMANDLET_IMPORT_ISSUE.html">XD_BUG_FIX_PAPER2D_COMMANDLET_IMPORT_ISSUE</a>=1 <a class="mono" href="macros/XD_BUG_FIX_METAL_CRASH_FLUSH_LOG.html">XD_BUG_FIX_METAL_CRASH_FLUSH_LOG</a>=1 <a class="mono" href="macros/XD_BUG_FIX_OPENGL_SHADERS_RELINK_FAILD.html">XD_BUG_FIX_OPENGL_SHADERS_RELINK_FAILD</a>=1 <a class="mono" href="macros/XD_BUG_FIX_INDRECTIVE_LIGHT_DATA_OF_PARTICLE_FAIL.html">XD_BUG_FIX_INDRECTIVE_LIGHT_DATA_OF_PARTICLE_FAIL</a>=1 <a class="mono" href="macros/XD_FIX_BUG_PARTICLE_EMITTER_STAT_COUNT_FAIL.html">XD_FIX_BUG_PARTICLE_EMITTER_STAT_COUNT_FAIL</a>=1 <a class="mono" href="macros/XD_BUG_FIX_WRONG_LOD_VERTICES_NUM_DDC.html">XD_BUG_FIX_WRONG_LOD_VERTICES_NUM_DDC</a>=1 <a class="mono" href="macros/XD_BUG_FIX_PARTICLE_INIT_TANGLED_EMITTER_INSTANCE_POINTER.html">XD_BUG_FIX_PARTICLE_INIT_TANGLED_EMITTER_INSTANCE_POINTER</a>=1 <a class="mono" href="macros/XD_BUG_FIX_VULKAN_TILE_FAST_CLEAR_ARTIFACT.html">XD_BUG_FIX_VULKAN_TILE_FAST_CLEAR_ARTIFACT</a>=1 <a class="mono" href="macros/XD_BUGFIX_IOS_LOSTLOG.html">XD_BUGFIX_IOS_LOSTLOG</a>=1 <a class="mono" href="macros/XD_BUG_FIX_FONT_CACHE_MEM_LEAK.html">XD_BUG_FIX_FONT_CACHE_MEM_LEAK</a>=1 <a class="mono" href="macros/XD_BUG_FIX_P4_SOURCE_CONTROL_PATH_CASE_SENSITIVITY.html">XD_BUG_FIX_P4_SOURCE_CONTROL_PATH_CASE_SENSITIVITY</a>=1 <a class="mono" href="macros/XD_BUG_FIX_GENERATE_DETERMINED_MATSM_DDC.html">XD_BUG_FIX_GENERATE_DETERMINED_MATSM_DDC</a>=1 <a class="mono" href="macros/XD_BUG_FIX_COOK_DETERMINED_PSO.html">XD_BUG_FIX_COOK_DETERMINED_PSO</a>=1 <a class="mono" href="macros/XD_BUG_FIX_CONSIDERING_FOV_FOR_TEXTURE_STREAMING.html">XD_BUG_FIX_CONSIDERING_FOV_FOR_TEXTURE_STREAMING</a>=1 <a class="mono" href="macros/XD_BUG_FIX_SUPPORT_ITERATIVE_SHADER_LIBRARY_COOKING_FOR_NATIVE_SHADER_LIBRARY_PLATFORM.html">XD_BUG_FIX_SUPPORT_ITERATIVE_SHADER_LIBRARY_COOKING_FOR_NATIVE_SHADER_LIBRARY_PLATFORM</a>=1 <a class="mono" href="macros/XD_BUG_FIX_GET_CURRENT_WORLD_TIME_FOR_TEXTURE_STREAMING.html">XD_BUG_FIX_GET_CURRENT_WORLD_TIME_FOR_TEXTURE_STREAMING</a>=1 <a class="mono" href="macros/XD_BUG_FIX_SBUTTON_LOST_CLICK_WHEN_HOVER_STALE.html">XD_BUG_FIX_SBUTTON_LOST_CLICK_WHEN_HOVER_STALE</a>=1 <a class="mono" href="macros/XD_BUG_FIX_CONSIDER_ROTATION_AND_SCALE_IN_EMITTER_SIMULATION_WORLD.html">XD_BUG_FIX_CONSIDER_ROTATION_AND_SCALE_IN_EMITTER_SIMULATION_WORLD</a>=1 <a class="mono" href="macros/XD_BUG_FIX_DISABLE_PROGRAM_BINARY_IN_MUMU_EMULATOR.html">XD_BUG_FIX_DISABLE_PROGRAM_BINARY_IN_MUMU_EMULATOR</a>=1 <a class="mono" href="macros/XD_BUG_FIX_ERROR_RIBBON_DYNAMIC_DATA_REQUIRED_QUERY_RETURN_VALUE.html">XD_BUG_FIX_ERROR_RIBBON_DYNAMIC_DATA_REQUIRED_QUERY_RETURN_VALUE</a>=1 <a class="mono" href="macros/XD_BUG_FIX_DO_NOT_RENDER_UNBUILT_INSTANCES.html">XD_BUG_FIX_DO_NOT_RENDER_UNBUILT_INSTANCES</a>=0 <a class="mono" href="macros/XD_BUG_FIX_GET_VALID_PARTICLE_DATA.html">XD_BUG_FIX_GET_VALID_PARTICLE_DATA</a>=1 <a class="mono" href="macros/XD_BUG_FIX_DISABLE_PSC_TICK_WHEN_GETS_NULL_WORLD.html">XD_BUG_FIX_DISABLE_PSC_TICK_WHEN_GETS_NULL_WORLD</a>=1 <a class="mono" href="macros/XD_BUG_FIX_PARTICLE_BEAM_TRAIL_VERTEX_FACTORY_RETURN_POINTER.html">XD_BUG_FIX_PARTICLE_BEAM_TRAIL_VERTEX_FACTORY_RETURN_POINTER</a>=1 <a class="mono" href="macros/XD_BUG_FIX_DO_NOT_ADD_PSC_TO_MANAGER_WHEN_WORLD_TEARING_DOWN.html">XD_BUG_FIX_DO_NOT_ADD_PSC_TO_MANAGER_WHEN_WORLD_TEARING_DOWN</a>=1 <a class="mono" href="macros/XD_BUG_FIX_LRU_ASYNC_PRELOAD_OVERWRITE_EVICTED.html">XD_BUG_FIX_LRU_ASYNC_PRELOAD_OVERWRITE_EVICTED</a>=1 <a class="mono" href="macros/XD_BUG_FIX_SLATE_ASYNC_LOADING_FONT_MISSING_TEXT.html">XD_BUG_FIX_SLATE_ASYNC_LOADING_FONT_MISSING_TEXT</a>=1 <a class="mono" href="macros/XD_BUG_FIX_SLATE_MISSING_TEXT_DIAG.html">XD_BUG_FIX_SLATE_MISSING_TEXT_DIAG</a>=1 <a class="mono" href="macros/XD_BUG_FIX_SLATE_SUBPIXEL_GLYPH_ADVANCE.html">XD_BUG_FIX_SLATE_SUBPIXEL_GLYPH_ADVANCE</a>=1 <a class="mono" href="macros/XD_BUG_FIX_VKACQUIRENEXTIMAGE_TIMEOUT.html">XD_BUG_FIX_VKACQUIRENEXTIMAGE_TIMEOUT</a>=1 <a class="mono" href="macros/XD_BUG_FIX_UNDRAWN_CANVASRT_SRV.html">XD_BUG_FIX_UNDRAWN_CANVASRT_SRV</a>=1 <a class="mono" href="macros/XD_BUG_FIX_PATCH_SHADER_LIB_ADDITIONAL_ERROR_BOOL_FLAG.html">XD_BUG_FIX_PATCH_SHADER_LIB_ADDITIONAL_ERROR_BOOL_FLAG</a>=1 <a class="mono" href="macros/XD_BUG_FIX_AVF_TASK_QUEUE.html">XD_BUG_FIX_AVF_TASK_QUEUE</a>=1 <a class="mono" href="macros/XD_BUG_FIX_GC_SYNCOBJ.html">XD_BUG_FIX_GC_SYNCOBJ</a>=1 <a class="mono" href="macros/XD_BUG_FIX_MUMU_GL_BACK_BUFFER_SAMPLE.html">XD_BUG_FIX_MUMU_GL_BACK_BUFFER_SAMPLE</a>=1</td></tr>
+<tr><td><code>XDNewInterfaces</code></td><td>27</td><td>119</td><td><a class="mono" href="macros/XD_MISC_ANDROID_EXIT_WITH_ABORT_METHOD.html">XD_MISC_ANDROID_EXIT_WITH_ABORT_METHOD</a>=1 <a class="mono" href="macros/XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS.html">XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS</a>=1 <a class="mono" href="macros/XD_MISC_ADD_MORE_SCOPE_MARKER_IN_LOOP.html">XD_MISC_ADD_MORE_SCOPE_MARKER_IN_LOOP</a>=1 <a class="mono" href="macros/XD_MISC_DEBUG_BODY_INSTANCE_NAMES_INCLUDE_DEV.html">XD_MISC_DEBUG_BODY_INSTANCE_NAMES_INCLUDE_DEV</a>=1 <a class="mono" href="macros/XD_MISC_NO_SHADER_COMPILER_WHEN_MATERIAL_UPDATED.html">XD_MISC_NO_SHADER_COMPILER_WHEN_MATERIAL_UPDATED</a>=1 <a class="mono" href="macros/XD_MISC_APPLE_HOME_INDICATOR_NO_AUTO_HIDDEN.html">XD_MISC_APPLE_HOME_INDICATOR_NO_AUTO_HIDDEN</a>=1 <a class="mono" href="macros/XD_MISC_SUPPORT_SKIP_OWNER_VISIBILITY_CHECK_WHEN_SPAWN_PARTICLE_INSTANCE.html">XD_MISC_SUPPORT_SKIP_OWNER_VISIBILITY_CHECK_WHEN_SPAWN_PARTICLE_INSTANCE</a>=1 <a class="mono" href="macros/XD_MISC_MAP_CHECK_ADJUST_STATIC_MESH_ACTOR_SAME_POSITION_METHOD.html">XD_MISC_MAP_CHECK_ADJUST_STATIC_MESH_ACTOR_SAME_POSITION_METHOD</a>=1 <a class="mono" href="macros/XD_MISC_DEBUG_PARTICLE_MEM_ERROR.html">XD_MISC_DEBUG_PARTICLE_MEM_ERROR</a>=1 <a class="mono" href="macros/XD_MISC_DEBUG_PARTICLE_PERF.html">XD_MISC_DEBUG_PARTICLE_PERF</a>=0 <a class="mono" href="macros/XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE.html">XD_EXT_ADD_ON_LOW_MEMORY_DELEGATE</a>=1 <a class="mono" href="macros/XD_EXT_USE_PSO_PROJECT_TAKEOVER_POINTS.html">XD_EXT_USE_PSO_PROJECT_TAKEOVER_POINTS</a>=1 <a class="mono" href="macros/XD_EXT_ANDROID_FORCE_PBC_RELOCATION.html">XD_EXT_ANDROID_FORCE_PBC_RELOCATION</a>=1 <a class="mono" href="macros/XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY.html">XD_EXT_BROADCAST_PARTICLE_SPAWN_IN_ANIMNOTIFY</a>=1 <a class="mono" href="macros/XD_MISC_LOG_REDUCTION.html">XD_MISC_LOG_REDUCTION</a>=1 <a class="mono" href="macros/XD_EXT_ASYNC_LOAD_FLUSH_DELEGATE.html">XD_EXT_ASYNC_LOAD_FLUSH_DELEGATE</a>=1 <a class="mono" href="macros/XD_MISC_ADD_SHADER_COMPILE_LOG.html">XD_MISC_ADD_SHADER_COMPILE_LOG</a>=1 <a class="mono" href="macros/XD_MISC_VULKANGPU_TIMESTAMP_QUERY.html">XD_MISC_VULKANGPU_TIMESTAMP_QUERY</a>=0 <a class="mono" href="macros/XD_MISC_ADD_INTERFACE_TO_GET_LOG_VERBOSITY.html">XD_MISC_ADD_INTERFACE_TO_GET_LOG_VERBOSITY</a>=1 <a class="mono" href="macros/XD_MISC_ZERO_DEFAULT_BLEND_TIME.html">XD_MISC_ZERO_DEFAULT_BLEND_TIME</a>=1 <a class="mono" href="macros/XD_EXT_OUTPUT_SHADER_LINK_HASH.html">XD_EXT_OUTPUT_SHADER_LINK_HASH</a>=0 <a class="mono" href="macros/XD_EXT_SLATE_FIX_COMBO_BOX_LIST_WIDTH.html">XD_EXT_SLATE_FIX_COMBO_BOX_LIST_WIDTH</a>=1 <a class="mono" href="macros/XD_EXT_SLATE_SYMMETRIC_SAFE_ZONE.html">XD_EXT_SLATE_SYMMETRIC_SAFE_ZONE</a>=1 <a class="mono" href="macros/XD_EXT_EXCLUDE_EMITTERS_FROM_PLATFORM.html">XD_EXT_EXCLUDE_EMITTERS_FROM_PLATFORM</a>=1 <a class="mono" href="macros/XD_MISC_PSO_PRECOMPILE_LLM_TAG.html">XD_MISC_PSO_PRECOMPILE_LLM_TAG</a>=1 <a class="mono" href="macros/XD_MISC_ALLOW_REQUEST_UI_UPDATE_DELEGATE_IN_CPP.html">XD_MISC_ALLOW_REQUEST_UI_UPDATE_DELEGATE_IN_CPP</a>=1 <a class="mono" href="macros/XD_PC_MISC_GET_HW_CURSORS.html">XD_PC_MISC_GET_HW_CURSORS</a>=1</td></tr>
+<tr><td><code>XDFrontEndTools</code></td><td>1</td><td>2</td><td><a class="mono" href="macros/XD_TL_SlateVectorArtData_AddNewCreateMethod.html">XD_TL_SlateVectorArtData_AddNewCreateMethod</a>=1</td></tr>
+<tr><td><code>XDCustomizedProjectFeatures</code></td><td>5</td><td>23</td><td><a class="mono" href="macros/XD_TORCHLIGHT_IMPORTSCENECONVERT_FORCEFRONTXAXIS.html">XD_TORCHLIGHT_IMPORTSCENECONVERT_FORCEFRONTXAXIS</a>=1 <a class="mono" href="macros/XD_TORCHLIGHT_WIDGET_CUSTOMIZE_TITLE_BAR.html">XD_TORCHLIGHT_WIDGET_CUSTOMIZE_TITLE_BAR</a>=1 <a class="mono" href="macros/XD_TORCHLIGHT_GAMEVIEWPORT_ALLOW_OVERRIDE_COMMAND_HANDLE.html">XD_TORCHLIGHT_GAMEVIEWPORT_ALLOW_OVERRIDE_COMMAND_HANDLE</a>=1 <a class="mono" href="macros/XD_TORCHLIGHT_MARGIN_HDUI_SCALE.html">XD_TORCHLIGHT_MARGIN_HDUI_SCALE</a>=1 <a class="mono" href="macros/XD_TORCHLIGHT_WIDGET_COMPONENT_SCREEN_LAYER_UI_SCALE.html">XD_TORCHLIGHT_WIDGET_COMPONENT_SCREEN_LAYER_UI_SCALE</a>=1</td></tr>
+</tbody></table>
+<h2>6. 依赖规则与自动改值的迁移</h2><table><thead><tr><th>UE4 位置</th><th>规则</th><th>UE5 处理</th></tr></thead><tbody>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:306</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:306" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>XD_RENDERING_OUTLINE_WRITE_DEPTH == 1 需要 XD_RENDERING_OUTLINE == 1</code></td><td><span class="chip u-fixed">迁移</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:312</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:312" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>XD_RENDERING_CUSTOM_UNLIT_FOG == 1 需要 XD_RENDERING_CUSTOM_UNLIT == 1</code></td><td><span class="chip u-fixed">迁移</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:318</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:318" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>XD_RENDERING_ALLOW_TRANSLUCENCY_OBJ_CAST_CSM_SHADOW == 1 需要 XD_RENDERING_CUSTOM_UNLIT == 1</code></td><td><span class="chip u-na">随宏删除</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:324</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:324" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>XD_RENDERING_SMOOTH_OUTLINE_OPT == 1 需要 XD_RENDERING_OUTLINE == 1</code></td><td><span class="chip u-fixed">迁移</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:330</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:330" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>XD_PC_RENDERING_NATIVESTENCIL_SUPPORT_MATERIAL == 1 需要 XD_RENDERING_NATIVESTENCIL_SUPPORT_MATERIAL == 1</code></td><td><span class="chip u-fixed">迁移</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:336</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:336" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>XD_RENDERING_AUTO_GENERATE_PER_MESHBATCH_TRANSLUCENTPASS_RENDERING_PRIORITY == 1 需要 XD_RENDERING_PER_MESHBATCH_TRANSLUCENTPASS_RENDERING_PRIORITY == 1</code></td><td><span class="chip u-na">随宏删除</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:342</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:342" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>XD_RENDERING_MOBILE_IOS_DEPTH_FETCH 必须为 1</code></td><td><span class="chip u-na">随宏删除</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:347</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:347" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>Shipping/Test 配置下自动置 XD_OPTIMIZATION_WWISE_PERF_GC_ISSUE_DEBUG = 0</code></td><td><span class="chip u-na">随宏删除</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:352</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:352" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>Shipping/Test 配置下自动置 XD_OPT_PARTICLE_FAST_POOLS_PRINT_DEBUG_LOGS = 0</code></td><td><span class="chip u-na">随宏删除</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:378</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:378" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>XD_OPTIMIZATION_WWISE_PERF_GC_ISSUE_DEBUG == 1 需要 XD_OPTIMIZATION_WWISE_PERF_GC_ISSUE == 1</code></td><td><span class="chip u-na">随宏删除</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:384</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:384" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>XD_OPT_PARTICLE_FAST_POOLS_PRINT_DEBUG_LOGS == 1 需要 XD_OPT_PARTICLE_FAST_POOLS_ADD_EXTRA_CONTROLL == 1</code></td><td><span class="chip u-na">随宏删除</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:390</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:390" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>XD_OPT_PARTICLE_INSTANCING_DEBUG == 1 需要 XD_OPT_PARTICLE_INSTANCING == 1</code></td><td><span class="chip u-na">随宏删除</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:396</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildOptConfiguration.cs:396" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>XD_OPT_PARTICLE_COMPONENT_INTERFACE == 1 需要 XD_OPT_DUMMY_PARTICLE_SYSTEM_COMPONENT == 1</code></td><td><span class="chip u-na">随宏删除</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildToolsConfiguration.cs:215</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildToolsConfiguration.cs:215" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>XD_TOOL_ADD_SAVE_DELEGATES_FOR_EDITOR 必须为 1</code></td><td><span class="chip u-na">随宏删除</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildToolsConfiguration.cs:221</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildToolsConfiguration.cs:221" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>XD_TOOL_DUMP_XD_CONSOLE_VARIABLES 必须为 1</code></td><td><span class="chip u-na">随宏删除</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildToolsConfiguration.cs:227</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildToolsConfiguration.cs:227" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>XD_TOOL_GENERATE_PARTICLE_ID == 1 需要 XD_OPT_PARTICLE_INSTANCING == 1</code></td><td><span class="chip u-na">随宏删除</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:766</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:766" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>XD_BUG_FIX_ADD_SPAWNABLE_TO_TARRAY_NOT_SYNC_IN_SEQUENCER == 1 需要 XD_BUG_FIX_ADD_TARRAY_ELEMENT_FAILED_IN_DETAIL_PANEL == 1</code></td><td><span class="chip u-na">随宏删除</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:772</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:772" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>XD_BUG_FIX_MOUSE_LEAVE_WIDGETS_WHEN_CLICK_FASTLY_MARK_LAYOUT == 1 需要 XD_BUG_FIX_MOUSE_LEAVE_WIDGETS_WHEN_CLICK_FASTLY_REFRESH_LAYOUT == 1</code></td><td><span class="chip u-na">随宏删除</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:778</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:778" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>XD_BUG_FIX_MOUSE_LEAVE_WIDGETS_WHEN_CLICK_FASTLY_DEBUG == 1 需要 XD_BUG_FIX_MOUSE_LEAVE_WIDGETS_WHEN_CLICK_FASTLY_REFRESH_LAYOUT == 1</code></td><td><span class="chip u-na">随宏删除</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:787</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:787" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>Shipping/Test 配置下自动置 XD_BUG_FIX_VKACQUIRENEXTIMAGE_TIMEOUT_TESTING = 0</code></td><td><span class="chip u-na">随宏删除</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:522</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:522" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>XD_MISC_CONSOLE_VARIABLES 必须为 1</code></td><td><span class="chip u-na">随宏删除</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:529</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:529" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>XD_MISC_PC_RUN_WITH_GAME_LAUNCHER == 1 需要 XD_MISC_PC_ONLY_ALLOW_LAUNCH_ONE_GAME_INSTANCE == 1</code></td><td><span class="chip u-na">随宏删除</span></td></tr>
+<tr><td><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:536</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:536" title="在 VS Code 中打开">VS Code ↗</a></span></td><td><code>XD_MISC_MEMREPORT_TIMER == 1 需要 XD_MISC_COLLECT_PARTICLE_MEM_FROM_STAT == 1</code></td><td><span class="chip u-na">随宏删除</span></td></tr>
+</tbody></table>
+<h3>保留宏中的 Shader 侧使用（13）</h3><table><thead><tr><th>宏</th><th>出现的 shader 文件</th><th>UE4 的 SetDefine 桥接</th></tr></thead><tbody>
+<tr><td><a class="mono" href="macros/XD_LANDSCAPE_ADVANCE_PAINTING_TOOL.html">XD_LANDSCAPE_ADVANCE_PAINTING_TOOL</a></td><td><code>Shaders/Private/AdvancedPaintCopyTexture.usf</code></td><td><span class="chip u-absent">无（shader 中为注释标记 / 无条件代码）</span></td></tr>
+<tr><td><a class="mono" href="macros/XD_OPT_FOLIAGE_BAKE_LIGHTMAP_AND_SHADOWMAP_INTO_INSTANCE_BUFFER.html">XD_OPT_FOLIAGE_BAKE_LIGHTMAP_AND_SHADOWMAP_INTO_INSTANCE_BUFFER</a></td><td><code>Shaders/Private/BasePassCommon.ush</code><br><code>Shaders/Private/BasePassPixelShader.usf</code><br><code>Shaders/Private/CustomUnlitPassPixelShader.usf</code><br><code>Shaders/Private/LightMapDensityShader.usf</code><br><code>Shaders/Private/LightmapCommon.ush</code><br><code>Shaders/Private/LocalVertexFactory.ush</code></td><td><code>Source/Runtime/Engine/Private/InstancedStaticMesh.cpp:1688</code></td></tr>
+<tr><td><a class="mono" href="macros/XD_PC_RENDERING_CUSTOM_UNLIT.html">XD_PC_RENDERING_CUSTOM_UNLIT</a></td><td><code>Shaders/Private/BasePassCommon.ush</code><br><code>Shaders/Private/DynamicLightingCommon.ush</code><br><code>Shaders/Private/LightGridCommon.ush</code><br><code>Shaders/Private/MaterialTemplate.ush</code><br><code>Shaders/Private/ReflectionEnvironmentShared.ush</code></td><td><span class="chip u-absent">无（shader 中为注释标记 / 无条件代码）</span></td></tr>
+<tr><td><a class="mono" href="macros/XD_PC_RENDERING_OUTLINEPASS_VELOCITY.html">XD_PC_RENDERING_OUTLINEPASS_VELOCITY</a></td><td><code>Shaders/Private/OutlinePixelShader.usf</code><br><code>Shaders/Private/OutlineVertexShader.usf</code></td><td><code>Source/Runtime/Renderer/Private/OutlinePassRendering.h:123</code><br><code>Source/Runtime/Renderer/Private/OutlinePassRendering.h:74</code></td></tr>
+<tr><td><a class="mono" href="macros/XD_RENDERING_ADJUST_BLOOM_MIN_RGB_VALUE.html">XD_RENDERING_ADJUST_BLOOM_MIN_RGB_VALUE</a></td><td><code>Shaders/Private/PostProcessBloom.usf</code></td><td><span class="chip u-absent">无（shader 中为注释标记 / 无条件代码）</span></td></tr>
+<tr><td><a class="mono" href="macros/XD_RENDERING_CUSTOM_GI.html">XD_RENDERING_CUSTOM_GI</a></td><td><code>Shaders/Private/MaterialTemplate.ush</code></td><td><span class="chip u-absent">无（shader 中为注释标记 / 无条件代码）</span></td></tr>
+<tr><td><a class="mono" href="macros/XD_RENDERING_CUSTOM_UNLIT.html">XD_RENDERING_CUSTOM_UNLIT</a></td><td><code>Shaders/Private/CustomUnlitCommon.ush</code><br><code>Shaders/Private/MaterialTemplate.ush</code><br><code>Shaders/Private/MobileBasePassCustomUnlitPixelShader.usf</code><br><code>Shaders/Private/MobileBasePassCustomUnlitVertexShader.usf</code><br><code>Shaders/Private/ShadingCommon.ush</code></td><td><span class="chip u-absent">无（shader 中为注释标记 / 无条件代码）</span></td></tr>
+<tr><td><a class="mono" href="macros/XD_RENDERING_CUSTOM_UNLIT_FOG.html">XD_RENDERING_CUSTOM_UNLIT_FOG</a></td><td><code>Shaders/Private/MaterialTemplate.ush</code></td><td><span class="chip u-absent">无（shader 中为注释标记 / 无条件代码）</span></td></tr>
+<tr><td><a class="mono" href="macros/XD_RENDERING_OUTLINE.html">XD_RENDERING_OUTLINE</a></td><td><code>Shaders/Private/MaterialTemplate.ush</code><br><code>Shaders/Private/OutlinePixelShader.usf</code><br><code>Shaders/Private/OutlineVertexShader.usf</code></td><td><span class="chip u-absent">无（shader 中为注释标记 / 无条件代码）</span></td></tr>
+<tr><td><a class="mono" href="macros/XD_RENDERING_SMOOTH_OUTLINE_OPT.html">XD_RENDERING_SMOOTH_OUTLINE_OPT</a></td><td><code>Shaders/Private/GpuSkinVertexFactory.ush</code><br><code>Shaders/Private/LocalVertexFactory.ush</code><br><code>Shaders/Private/OutlineVertexShader.usf</code></td><td><code>Source/Runtime/Engine/Private/GPUSkinVertexFactory.cpp:421</code><br><code>Source/Runtime/Engine/Private/GPUSkinVertexFactory.cpp:423</code><br><code>Source/Runtime/Engine/Private/GPUSkinVertexFactory.cpp:763</code><br><code>Source/Runtime/Engine/Private/GPUSkinVertexFactory.cpp:765</code><br><code>Source/Runtime/Engine/Private/GeometryCollectionRendering.cpp:43</code><br><code>Source/Runtime/Engine/Private/InstancedStaticMesh.cpp:1679</code></td></tr>
+<tr><td><a class="mono" href="macros/XD_RENDERING_TOON_LIT_SHADING_MODEL.html">XD_RENDERING_TOON_LIT_SHADING_MODEL</a></td><td><code>Shaders/Private/BasePassCommon.ush</code><br><code>Shaders/Private/BasePassPixelShader.usf</code><br><code>Shaders/Private/ClusteredDeferredShadingPixelShader.usf</code><br><code>Shaders/Private/DeferredLightPixelShaders.usf</code><br><code>Shaders/Private/DeferredLightingCommon.ush</code><br><code>Shaders/Private/DeferredShadingCommon.ush</code></td><td><code>Source/Runtime/Engine/Private/Materials/HLSLMaterialTranslator.cpp:1420</code></td></tr>
+<tr><td><a class="mono" href="macros/XD_TOOL_SLATE_SHOW_LAYER_ID_WHEN_DEBUG_BATCH.html">XD_TOOL_SLATE_SHOW_LAYER_ID_WHEN_DEBUG_BATCH</a></td><td><code>Shaders/Private/SlateElementPixelShader.usf</code></td><td><code>Source/Runtime/SlateRHIRenderer/Private/SlateShaders.h:286</code><br><code>Source/Runtime/SlateRHIRenderer/Private/SlateShaders.h:318</code></td></tr>
+<tr><td><a class="mono" href="macros/XD_TRANSLUCENCY_AFTER_TAA.html">XD_TRANSLUCENCY_AFTER_TAA</a></td><td><code>Shaders/Private/ComposeSeparateTranslucency.usf</code></td><td><span class="chip u-absent">无（shader 中为注释标记 / 无条件代码）</span></td></tr>
+</tbody></table>
+<h2>7. 宏表之外的 XD UBT/C# 改动（需单独评估）</h2><ul class="tight"><li><b>ActionGraph MD5 增量检查</b>（标记 <code>XD_ACTIONGRAPH_MD5_OUTDATE_CHECK</code>，不在宏表中）：<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/System/ActionGraph.cs:21</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/System/ActionGraph.cs:21" title="在 VS Code 中打开">VS Code ↗</a></span>、命令行开关 <span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/UnrealBuildTool.cs:409-415</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/UnrealBuildTool.cs:409" title="在 VS Code 中打开">VS Code ↗</a></span>。UE5 的 Action 执行器已重写（Executors/、UBA），该优化无法直接移植，建议先测量 UE5 自身的增量速度再决定。</li><li><b>Xcode / iOS / Android 部署脚本</b>：<code>MacToolChain.cs</code>、<code>IOSToolChain.cs</code>、<code>IOSExports.cs</code>、<code>UEDeployIOS.cs</code>、<code>UEDeployAndroid.cs</code>、<code>UnrealPluginLanguage.cs</code> 中带 XD 标记的改动是无条件的 C# 修改，对应宏（如 <code>XD_MISC_XCODE_SUPPORT_15</code>、<code>XD_MISC_XCODE27_SCENELIFE_CYCLE</code>、<code>XD_MISC_SUPPORT_GOOGLE_PACKAGE_SUBMIT</code>）的逐宏方案中已说明各自去留；未入宏表的标记（如 <code>XD_AND_SDK_33</code>、<code>XD_MISC_CONFIG_GOOGLE_GMS</code>、<code>XD_MISC_XCODE_SUPPORT_16</code>）需按 UE5 的 SDK 版本单独复核。</li></ul>
+<h2>8. 常见陷阱</h2><ul class="tight"><li><b>改名</b>：迁移期间不要把宏改名（例如加前缀）。数百处 <code>#if XD_...</code>、游戏工程引用与 shader 桥接都依赖原名，改名会让未同步的分支静默变成 0。</li><li><b>把 #else 当“原版”</b>：不少宏的 <code>#else</code> 分支在 UE4.26 上就已失修；宏表保留后要用“双构建”保证两条分支都能在 UE5 编过，否则关宏这条回退路径是假的。</li><li><b>宏值随平台/编辑器变化</b>：值写进 <code>Definitions.h</code>，按平台/编辑器改值会导致 Editor 与 Game 的引擎模块各编一份；必须按平台区分的，按第 6 节的“自动改值”规则在 UBT 里统一处理，并记录在规则表中。</li><li><b>不要在 UE5 UBT 里继续 <code>using Tools.DotNETCommon</code></b>，也不要用 <code>Type.GetType("UnrealBuildTool." + 名字)</code> 的字符串反射，直接用 <code>typeof()</code>，改类名时编译器能报错。</li><li><b>Shader 两条链路</b>：C++ 宏与 shader define 必须同时迁移，只迁一侧会出现“代码走新分支、shader 走旧分支”的问题；shader 中以注释标记包裹的代码是无条件的。</li><li><b>序列化/资产字段不要用宏包</b>：新增 UPROPERTY、材质属性、资产结构等，宏关掉会导致资产不兼容；迁移时用 CustomVersion 控制兼容读取，宏只控制行为。</li></ul>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="assets/app.js"></script></body></html>

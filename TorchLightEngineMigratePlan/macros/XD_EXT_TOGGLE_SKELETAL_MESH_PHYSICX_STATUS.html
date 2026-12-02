@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">骨骼物理模拟的成对暂停与恢复</p>
+<p><span class="chip d-rework">处置：按新架构重做</span> <span class="chip u-partial">UE5：部分覆盖</span> <span class="chip f-keep">保留同名宏 = 1</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">动画 / 物理 / 骨骼网格</span> <span class="chip">根因：项目需求的能力缺口</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:56</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:56" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDNewInterfaces</code> = <b>1</b></div>
+<div>作者</div><div>Ran Qingsen</div>
+<div>定义提交</div><div class="mono">CL826064 · 2022-03-18 · xd_ue4_engine / swarm-91c55f45-d7d5-fd7d-7fe5-28ea95f3394c<br><span class="count">[RQS][XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS] 为SkeletalMeshComponent添加控制Physical Asset 开启和关闭的接口</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Disable or Enable Skeletal-Mesh&#x27;s Physical Effect</pre></div>
+<div>引用规模</div><div>引擎 3 个 #if 块 / 7 行 / 2 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">项目需求的能力缺口</span></h2>
+<div class="panel"><p><b>为什么存在：</b>CL826064 给 SkeletalMeshComponent 暴露暂停/恢复物理资产模拟的 BP 函数。项目要恢复暂停前在模拟的那一组骨骼，不能把所有 Body（含原本 kinematic）都打开。查游戏 C++/Lua 未见文本调用，无法排除已有 BP 图。</p><p><b>改动机制：</b>非条件 UFUNCTION DisablePhysicsAnim/EnablePhysicsAnim，宏保护 FBodyInstance* 集合和函数体。Disable 只关 bSimulatePhysics=true 的实例并记指针；Enable 扫当前 Bodies 恢复集合命中，清掉快照。不是销毁 PhysicsAsset、切换碰撞或关闭 AnimGraph RigidBody；跨物理重建不安全。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:56</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:56" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">开关保护快照和实现，不保护反射节点。</div>
+<pre class="code"><span class="cl"><span class="ln">53</span>		public static int XD_MISC_FATAL_ERROR_PRINT_FILE_NAME_IN_SHIPPING_MODE = 1;</span><span class="cl"><span class="ln">54</span> </span><span class="cl"><span class="ln">55</span>        // Disable or Enable Skeletal-Mesh&#x27;s Physical Effect</span><span class="cl hl"><span class="ln">56</span>        public static int XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS = 1;</span><span class="cl"><span class="ln">57</span> </span><span class="cl"><span class="ln">58</span>        // In order to profiling engine loop data, add more profiling markers</span><span class="cl"><span class="ln">59</span>        public static int XD_MISC_ADD_MORE_SCOPE_MARKER_IN_LOOP = 1;</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL826064</span>
+<div class="note">提交描述是给 SkeletalMeshComponent 添加 Physical Asset 启停接口。</div>
+<div class="mono count">CL826064 · xd_ue4_engine · 2022-03-18 · swarm-91c55f45-d7d5-fd7d-7fe5-28ea95f3394c<br>[RQS][XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS] 为SkeletalMeshComponent添加控制Physical Asset 开启和关闭的接口</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Classes/Components/SkeletalMeshComponent.h:382-386</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Classes/Components/SkeletalMeshComponent.h:382" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">反射 API，:386 对应 Enable，两者不在 #if 内。</div>
+<pre class="code"><span class="cl"><span class="ln">379</span>// XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS -- Begin</span><span class="cl"><span class="ln">380</span>    /** Disable all the physics animation for this component */</span><span class="cl"><span class="ln">381</span>    UFUNCTION(BlueprintCallable, Category = &quot;Components|SkeletalMesh&quot;)</span><span class="cl hl"><span class="ln">382</span>    void DisablePhysicsAnim();</span><span class="cl hl"><span class="ln">383</span> </span><span class="cl hl"><span class="ln">384</span>    /** Enable all the physics animation for this component */</span><span class="cl hl"><span class="ln">385</span>    UFUNCTION(BlueprintCallable, Category = &quot;Components|SkeletalMesh&quot;)</span><span class="cl hl"><span class="ln">386</span>    void EnablePhysicsAnim();</span><span class="cl"><span class="ln">387</span>// XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS -- End</span><span class="cl"><span class="ln">388</span> </span><span class="cl"><span class="ln">389</span>	/** Toggles whether the post process blueprint will run for this component */</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Classes/Components/SkeletalMeshComponent.h:374</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Classes/Components/SkeletalMeshComponent.h:374" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">旧快照键是裸指针。</div>
+<pre class="code"><span class="cl"><span class="ln">371</span> </span><span class="cl"><span class="ln">372</span>#if XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS</span><span class="cl"><span class="ln">373</span>protected:</span><span class="cl hl"><span class="ln">374</span>    TSet&lt;FBodyInstance*&gt; CachedDisabledBodyInstances;</span><span class="cl"><span class="ln">375</span>#endif</span><span class="cl"><span class="ln">376</span> </span><span class="cl"><span class="ln">377</span>public:</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Private/Components/SkeletalMeshComponent.cpp:3028-3049</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Components/SkeletalMeshComponent.cpp:3028" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">遍历既有正在模拟的 body，记录并关闭。</div>
+<pre class="code"><span class="cl"><span class="ln">3025</span>}</span><span class="cl"><span class="ln">3026</span> </span><span class="cl"><span class="ln">3027</span>// XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS -- Begin</span><span class="cl hl"><span class="ln">3028</span>void USkeletalMeshComponent::DisablePhysicsAnim()</span><span class="cl hl"><span class="ln">3029</span>{</span><span class="cl hl"><span class="ln">3030</span>#if XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS</span><span class="cl hl"><span class="ln">3031</span>    // Avoid disable twice (Disable And Enable must be paired)</span><span class="cl hl"><span class="ln">3032</span>    if (CachedDisabledBodyInstances.Num() &gt; 0)</span><span class="cl hl"><span class="ln">3033</span>        return;</span><span class="cl hl"><span class="ln">3034</span> </span><span class="cl hl"><span class="ln">3035</span>    // Reset simulation state of body instances so we dont actually simulate after recreating the physics state</span><span class="cl hl"><span class="ln">3036</span>    for (int32 BodyIdx = 0; BodyIdx &lt; this-&gt;Bodies.Num(); ++BodyIdx)</span><span class="cl hl"><span class="ln">3037</span>    {</span><span class="cl hl"><span class="ln">3038</span>        if (FBodyInstance* BodyInst = this-&gt;Bodies[BodyIdx])</span><span class="cl hl"><span class="ln">3039</span>        {</span><span class="cl hl"><span class="ln">3040</span>            if (BodyInst-&gt;bSimulatePhysics)</span><span class="cl hl"><span class="ln">3041</span>            {</span><span class="cl hl"><span class="ln">3042</span>                BodyInst-&gt;SetInstanceSimulatePhysics(false);</span><span class="cl hl"><span class="ln">3043</span> </span><span class="cl hl"><span class="ln">3044</span>                CachedDisabledBodyInstances.Add(BodyInst);</span><span class="cl hl"><span class="ln">3045</span>            }</span><span class="cl hl"><span class="ln">3046</span>        }</span><span class="cl hl"><span class="ln">3047</span>    }</span><span class="cl hl"><span class="ln">3048</span>#endif</span><span class="cl hl"><span class="ln">3049</span>}</span><span class="cl"><span class="ln">3050</span> </span><span class="cl"><span class="ln">3051</span>void USkeletalMeshComponent::EnablePhysicsAnim()</span><span class="cl"><span class="ln">3052</span>{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Private/Components/SkeletalMeshComponent.cpp:3051-3072</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Components/SkeletalMeshComponent.cpp:3051" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">只恢复指针当前仍匹配的 body。</div>
+<pre class="code"><span class="cl"><span class="ln">3048</span>#endif</span><span class="cl"><span class="ln">3049</span>}</span><span class="cl"><span class="ln">3050</span> </span><span class="cl hl"><span class="ln">3051</span>void USkeletalMeshComponent::EnablePhysicsAnim()</span><span class="cl hl"><span class="ln">3052</span>{</span><span class="cl hl"><span class="ln">3053</span>#if XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS</span><span class="cl hl"><span class="ln">3054</span>    // Avoid disable twice (Disable And Enable must be paired)</span><span class="cl hl"><span class="ln">3055</span>    if (CachedDisabledBodyInstances.Num() == 0)</span><span class="cl hl"><span class="ln">3056</span>        return;</span><span class="cl hl"><span class="ln">3057</span> </span><span class="cl hl"><span class="ln">3058</span>    // Reset simulation state of body instances so we dont actually simulate after recreating the physics state</span><span class="cl hl"><span class="ln">3059</span>    for (int32 BodyIdx = 0; BodyIdx &lt; this-&gt;Bodies.Num(); ++BodyIdx)</span><span class="cl hl"><span class="ln">3060</span>    {</span><span class="cl hl"><span class="ln">3061</span>        if (FBodyInstance* BodyInst = this-&gt;Bodies[BodyIdx])</span><span class="cl hl"><span class="ln">3062</span>        {</span><span class="cl hl"><span class="ln">3063</span>            if (CachedDisabledBodyInstances.Contains(BodyInst))</span><span class="cl hl"><span class="ln">3064</span>            {</span><span class="cl hl"><span class="ln">3065</span>                BodyInst-&gt;SetInstanceSimulatePhysics(true);</span><span class="cl hl"><span class="ln">3066</span>            }</span><span class="cl hl"><span class="ln">3067</span>        }</span><span class="cl hl"><span class="ln">3068</span>    }</span><span class="cl hl"><span class="ln">3069</span> </span><span class="cl hl"><span class="ln">3070</span>    // Emtpy Cached BodyInstances</span><span class="cl hl"><span class="ln">3071</span>    CachedDisabledBodyInstances.Empty();</span><span class="cl hl"><span class="ln">3072</span>#endif</span><span class="cl"><span class="ln">3073</span>}</span><span class="cl"><span class="ln">3074</span>// XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS -- End</span><span class="cl"><span class="ln">3075</span> </span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-partial">部分覆盖</span></h2>
+<div class="panel"><p>5.8.4 有按骨骼更新模拟的 Chaos API，但不替项目保存成对选择，也没有旧 Blueprint 节点。物理状态可异步创建/销毁，SetPhysicsAsset 可直接重建 bodies；指针快照会失效。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Classes/Components/SkeletalMeshComponent.h:2380</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Classes/Components/SkeletalMeshComponent.h:2380" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">现有整套骨骼物理 API 的公共落点。</div>
+<pre class="code"><span class="cl"><span class="ln">2377</span> </span><span class="cl"><span class="ln">2378</span>	/** Set a single bone to be simulated (or not) */</span><span class="cl"><span class="ln">2379</span>	UFUNCTION(BlueprintCallable, Category=&quot;Physics&quot;)</span><span class="cl hl"><span class="ln">2380</span>	ENGINE_API void SetBodySimulatePhysics(const FName&amp; InBoneName, bool bSimulate);</span><span class="cl"><span class="ln">2381</span> </span><span class="cl"><span class="ln">2382</span>	/** Allows you to reset bodies Simulate state based on where bUsePhysics is set to true in the BodySetup. */</span><span class="cl"><span class="ln">2383</span>	UFUNCTION(BlueprintCallable, Category=&quot;Physics&quot;)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/SkeletalMeshComponentPhysics.cpp:1536-1551</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/SkeletalMeshComponentPhysics.cpp:1536" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">当前逐骨骼切换；保留 attachment 并更新 root/end tick/cloth tick。</div>
+<pre class="code"><span class="cl"><span class="ln">1533</span>	}</span><span class="cl"><span class="ln">1534</span>}</span><span class="cl"><span class="ln">1535</span> </span><span class="cl hl"><span class="ln">1536</span>void USkeletalMeshComponent::SetBodySimulatePhysics(const FName&amp; InBoneName, bool bSimulate)</span><span class="cl hl"><span class="ln">1537</span>{</span><span class="cl hl"><span class="ln">1538</span>	FBodyInstance* BI = GetBodyInstance(InBoneName);</span><span class="cl hl"><span class="ln">1539</span>	if (BI)</span><span class="cl hl"><span class="ln">1540</span>	{</span><span class="cl hl"><span class="ln">1541</span>		BI-&gt;SetInstanceSimulatePhysics(bSimulate, false, true);</span><span class="cl hl"><span class="ln">1542</span> </span><span class="cl hl"><span class="ln">1543</span>		if (IsSimulatingPhysics())</span><span class="cl hl"><span class="ln">1544</span>		{</span><span class="cl hl"><span class="ln">1545</span>			SetRootBodyIndex(RootBodyData.BodyIndex);	//Update the root body data cache in case animation has moved root body relative to root joint</span><span class="cl hl"><span class="ln">1546</span>		}</span><span class="cl hl"><span class="ln">1547</span> </span><span class="cl hl"><span class="ln">1548</span>		UpdateEndPhysicsTickRegisteredState();</span><span class="cl hl"><span class="ln">1549</span>		UpdateClothTickRegisteredState();</span><span class="cl hl"><span class="ln">1550</span>	}</span><span class="cl hl"><span class="ln">1551</span>}</span><span class="cl"><span class="ln">1552</span> </span><span class="cl"><span class="ln">1553</span>void USkeletalMeshComponent::SetAllMotorsAngularPositionDrive(bool bEnableSwingDrive, bool bEnableTwistDrive, bool bSkipCustomPhysicsType)</span><span class="cl"><span class="ln">1554</span>{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/SkeletalMeshComponentPhysics.cpp:1186</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/SkeletalMeshComponentPhysics.cpp:1186" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">TermArticulated 区分 GT 准备/普通释放与异步 payload 消费；只对当前 GT 状态清快照。</div>
+<pre class="code"><span class="cl"><span class="ln">1183</span>	const bool bAsyncPayloadAlreadyPrepared = !AsyncDestroyPhysicsStatePayload.IsEmpty() || !AsyncDestroyConstraintsPayload.IsEmpty() || AggregatePayload.IsValid();</span><span class="cl"><span class="ln">1184</span>	const bool bPrepareAsyncPayload = bIsAsyncDestroyPhysicsStateRunning &amp;&amp; bIsGameThread &amp;&amp; !bAsyncPayloadAlreadyPrepared;</span><span class="cl"><span class="ln">1185</span>	const bool bUseAsyncPayload = (bIsAsyncDestroyPhysicsStateRunning &amp;&amp; !bIsGameThread) || bAsyncPayloadAlreadyPrepared;</span><span class="cl hl"><span class="ln">1186</span>	check(!bPrepareAsyncPayload || !bUseAsyncPayload);</span><span class="cl"><span class="ln">1187</span> </span><span class="cl"><span class="ln">1188</span>	if (!bUseAsyncPayload)</span><span class="cl"><span class="ln">1189</span>	{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/SkeletalMeshComponentPhysics.cpp:1356</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/SkeletalMeshComponentPhysics.cpp:1356" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">异步 destroy 的 GT 准备时和同步 destroy 都终结当前物理状态；:1371 的工作段可以再调用 TermArticulated。</div>
+<pre class="code"><span class="cl"><span class="ln">1353</span>	// Update per-frame physics quantization registration</span><span class="cl"><span class="ln">1354</span>	UE::PhysicsReplicationQuantization::NotifyComponentPhysicsState(this, /*bRegister*/false);</span><span class="cl"><span class="ln">1355</span> </span><span class="cl hl"><span class="ln">1356</span>	DestroyPhysicsStateInternal();</span><span class="cl"><span class="ln">1357</span> </span><span class="cl"><span class="ln">1358</span>	Super::OnAsyncDestroyPhysicsStateBegin_GameThread(OutRootedObjects);</span><span class="cl"><span class="ln">1359</span>}</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/SkeletalMeshComponentPhysics.cpp:2497</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/SkeletalMeshComponentPhysics.cpp:2497" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">SetPhysicsAsset 更换时会直接走这个销毁入口，不能只盯 OnUnregister。</div>
+<pre class="code"><span class="cl"><span class="ln">2494</span>	if(bForceReInit || InPhysicsAsset != GetPhysicsAsset())</span><span class="cl"><span class="ln">2495</span>	{</span><span class="cl"><span class="ln">2496</span>		// SkelComp had a physics instance, then terminate it.</span><span class="cl hl"><span class="ln">2497</span>		TermArticulated();</span><span class="cl"><span class="ln">2498</span> </span><span class="cl"><span class="ln">2499</span>		// Need to update scene proxy, because it keeps a ref to the PhysicsAsset.</span><span class="cl"><span class="ln">2500</span>		Super::SetPhysicsAsset(InPhysicsAsset, bForceReInit);</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Classes/Components/SkeletalMeshComponent.h:2017</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Classes/Components/SkeletalMeshComponent.h:2017" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">恢复时按 BoneName 查当前 body，禁用 welded parent 替换。</div>
+<pre class="code"><span class="cl"><span class="ln">2014</span>	ENGINE_API virtual class UBodySetup* GetBodySetup() override;</span><span class="cl"><span class="ln">2015</span>	ENGINE_API virtual bool CanEditSimulatePhysics() override;</span><span class="cl"><span class="ln">2016</span>	ENGINE_API virtual bool IsSimulatingPhysics(FName BoneName = NAME_None) const override;</span><span class="cl hl"><span class="ln">2017</span>	ENGINE_API virtual FBodyInstance* GetBodyInstance(FName BoneName = NAME_None, bool bGetWelded = true, int32 Index = INDEX_NONE) const override;</span><span class="cl"><span class="ln">2018</span>	ENGINE_API virtual void UpdatePhysicsToRBChannels() override;</span><span class="cl"><span class="ln">2019</span>	ENGINE_API virtual void SetAllPhysicsAngularVelocityInRadians(FVector const&amp; NewVel, bool bAddToCurrent = false) override;</span><span class="cl"><span class="ln">2020</span>	ENGINE_API virtual void SetAllPhysicsPosition(FVector NewPos) override;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/PhysicsEngine/BodyInstance.cpp:2669</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/PhysicsEngine/BodyInstance.cpp:2669" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">参数 2、3 控制 blend 与 attachment。</div>
+<pre class="code"><span class="cl"><span class="ln">2666</span>	</span><span class="cl"><span class="ln">2667</span>}</span><span class="cl"><span class="ln">2668</span> </span><span class="cl hl"><span class="ln">2669</span>void FBodyInstance::SetInstanceSimulatePhysics(bool bSimulate, bool bMaintainPhysicsBlending, bool bPreserveExistingAttachment)</span><span class="cl"><span class="ln">2670</span>{</span><span class="cl"><span class="ln">2671</span>	if (bSimulate)</span><span class="cl"><span class="ln">2672</span>	{</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-rework">按新架构重做</span></h2>
+<div class="panel"><p>按兼容旧 K2 节点先安排同名 thin wrapper，再以当前物理状态的骨名快照实现。只在确认资产无节点/迁换完成后移除此接口。不是恢复旧 PhysX 指针逻辑。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>Disable→SetAllBodiesSimulatePhysics(false)，Enable→true 会把原本由动画驱动的一组骨骼变成 dynamic。SetSimulatePhysics/切碰撞会影响另外的组件状态。</li><li>只把 TSet&lt;FBodyInstance*&gt; 改骨名而不在重建清快照，给新 PhysicsAsset 选中同名骨骼仍误恢复；OnUnregister 不是 SetPhysicsAsset 的唯一重建入口。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>保留原名的 BP 可见桥；仅当前已建成的 Chaos bodies 可成对暂停恢复。按 bone name 保存有效 body；换资产/销毁使快照失效。产品需要跨重建持续暂停时，由项目显式重新发起暂停，不自动迁旧快照。</p><p class="count">宏去留：保留同名宏（UE5 UBT 宏表中声明 <code>XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS = 1</code>，见 <a href="../ubt.html">UBT 方案</a>）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Classes/Components/SkeletalMeshComponent.h:2380</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Classes/Components/SkeletalMeshComponent.h:2380" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">UFUNCTION 保留原 owner/name，不嵌入普通 XD #if；宏只控制纯 C++ 字段和实现。测试宏关时仅作为构建对照，已用节点的目标为 1。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">2375</span>	UFUNCTION(BlueprintCallable, Category=&quot;Physics&quot;)</span><span class="cl"><span class="ln">2376</span>	ENGINE_API void SetAllBodiesBelowSimulatePhysics(const FName&amp; InBoneName, bool bNewSimulate, bool bIncludeSelf = true );</span><span class="cl"><span class="ln">2377</span> </span><span class="cl"><span class="ln">2378</span>	/** Set a single bone to be simulated (or not) */</span><span class="cl"><span class="ln">2379</span>	UFUNCTION(BlueprintCallable, Category=&quot;Physics&quot;)</span><span class="cl hl"><span class="ln">2380</span>	ENGINE_API void SetBodySimulatePhysics(const FName&amp; InBoneName, bool bSimulate);</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">2381</span> </span><span class="cl"><span class="ln">2382</span>	/** Allows you to reset bodies Simulate state based on where bUsePhysics is set to true in the BodySetup. */</span><span class="cl"><span class="ln">2383</span>	UFUNCTION(BlueprintCallable, Category=&quot;Physics&quot;)</span><span class="cl"><span class="ln">2384</span>	ENGINE_API void ResetAllBodiesSimulatePhysics();</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c200">复制</button></div><pre class="paste" id="c200">
+	UFUNCTION(BlueprintCallable, Category=&quot;Components|SkeletalMesh&quot;)
+	ENGINE_API void DisablePhysicsAnim();
+
+	UFUNCTION(BlueprintCallable, Category=&quot;Components|SkeletalMesh&quot;)
+	ENGINE_API void EnablePhysicsAnim();
+
+#if XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS
+private:
+	TSet&lt;FName&gt; PhysicsAnimDisabledBoneNames;
+public:
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/SkeletalMeshComponentPhysics.cpp:1536-1551</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/SkeletalMeshComponentPhysics.cpp:1536" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">沿 :1541 的 Chaos 切换参数保留 attachment，沿 :1543–1549 刷 root 与注册。旧默认恢复可能 detach，需单测项目依赖。只读自己 body，不让 GetBodyInstance 默认为焊接父体。保留旧 bMaintainPhysicsBlending=false，不承诺恢复速度或任意自定义混合权重。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">1532</span>		UpdateClothTickRegisteredState();</span><span class="cl"><span class="ln">1533</span>	}</span><span class="cl"><span class="ln">1534</span>}</span><span class="cl"><span class="ln">1535</span> </span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">1536</span>void USkeletalMeshComponent::SetBodySimulatePhysics(const FName&amp; InBoneName, bool bSimulate)</span><span class="cl"><span class="ln">1537</span>{</span><span class="cl"><span class="ln">1538</span>	FBodyInstance* BI = GetBodyInstance(InBoneName);</span><span class="cl"><span class="ln">1539</span>	if (BI)</span><span class="cl"><span class="ln">1540</span>	{</span><span class="cl"><span class="ln">1541</span>		BI-&gt;SetInstanceSimulatePhysics(bSimulate, false, true);</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c201">复制</button></div><pre class="paste" id="c201">void USkeletalMeshComponent::DisablePhysicsAnim()
+{
+#if XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS
+	check(IsInGameThread());
+	if (!IsPhysicsStateCreated() || IsAsyncCreatePhysicsStateRunning() || IsAsyncDestroyPhysicsStateRunning() || !PhysicsAnimDisabledBoneNames.IsEmpty())
+	{
+		return;
+	}
+	const UPhysicsAsset* PhysicsAsset = GetPhysicsAsset();
+	if (!PhysicsAsset || PhysicsAsset-&gt;SkeletalBodySetups.Num() != Bodies.Num())
+	{
+		return;
+	}
+	for (int32 BodyIndex = 0; BodyIndex &lt; Bodies.Num(); ++BodyIndex)
+	{
+		FBodyInstance* Body = Bodies[BodyIndex];
+		const USkeletalBodySetup* BodySetup = PhysicsAsset-&gt;SkeletalBodySetups[BodyIndex];
+		if (BodySetup &amp;&amp; !BodySetup-&gt;BoneName.IsNone() &amp;&amp; Body &amp;&amp; Body-&gt;IsValidBodyInstance() &amp;&amp; Body-&gt;bSimulatePhysics)
+		{
+			PhysicsAnimDisabledBoneNames.Add(BodySetup-&gt;BoneName);
+			Body-&gt;SetInstanceSimulatePhysics(false, false, true);
+		}
+	}
+	UpdateEndPhysicsTickRegisteredState();
+	UpdateClothTickRegisteredState();
+#endif
+}
+
+void USkeletalMeshComponent::EnablePhysicsAnim()
+{
+#if XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS
+	check(IsInGameThread());
+	if (!IsPhysicsStateCreated() || IsAsyncCreatePhysicsStateRunning() || IsAsyncDestroyPhysicsStateRunning() || PhysicsAnimDisabledBoneNames.IsEmpty())
+	{
+		return;
+	}
+	for (const FName BoneName : PhysicsAnimDisabledBoneNames)
+	{
+		if (FBodyInstance* Body = GetBodyInstance(BoneName, false); Body &amp;&amp; Body-&gt;IsValidBodyInstance())
+		{
+			Body-&gt;SetInstanceSimulatePhysics(true, false, true);
+		}
+	}
+	PhysicsAnimDisabledBoneNames.Reset();
+	if (IsSimulatingPhysics())
+	{
+		SetRootBodyIndex(RootBodyData.BodyIndex);
+	}
+	UpdateEndPhysicsTickRegisteredState();
+	UpdateClothTickRegisteredState();
+#endif
+}
+</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/SkeletalMeshComponentPhysics.cpp:1186</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/SkeletalMeshComponentPhysics.cpp:1186" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">在 GT 主 Bodies 终结前清快照，而不是在 worker 从 payload 消费时动组件状态。同步重建、异步 GT 准备及 SetPhysicsAsset 直调统一覆盖。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">1181</span>	const bool bIsAsyncDestroyPhysicsStateRunning = IsAsyncDestroyPhysicsStateRunning();</span><span class="cl"><span class="ln">1182</span>	// A prepared destroy payload discriminates the consume pass from the prepare pass. The consume pass runs either on a worker or, under bWaitForCompletion, synchronously on the game thread, so thread identity alone cannot tell the passes apart.</span><span class="cl"><span class="ln">1183</span>	const bool bAsyncPayloadAlreadyPrepared = !AsyncDestroyPhysicsStatePayload.IsEmpty() || !AsyncDestroyConstraintsPayload.IsEmpty() || AggregatePayload.IsValid();</span><span class="cl"><span class="ln">1184</span>	const bool bPrepareAsyncPayload = bIsAsyncDestroyPhysicsStateRunning &amp;&amp; bIsGameThread &amp;&amp; !bAsyncPayloadAlreadyPrepared;</span><span class="cl"><span class="ln">1185</span>	const bool bUseAsyncPayload = (bIsAsyncDestroyPhysicsStateRunning &amp;&amp; !bIsGameThread) || bAsyncPayloadAlreadyPrepared;</span><span class="cl hl"><span class="ln">1186</span>	check(!bPrepareAsyncPayload || !bUseAsyncPayload);</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">1187</span> </span><span class="cl"><span class="ln">1188</span>	if (!bUseAsyncPayload)</span><span class="cl"><span class="ln">1189</span>	{</span><span class="cl"><span class="ln">1190</span>		ResetRootBodyIndex();</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c202">复制</button></div><pre class="paste" id="c202">#if XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS
+	if (bIsGameThread &amp;&amp; !bUseAsyncPayload)
+	{
+		PhysicsAnimDisabledBoneNames.Reset();
+	}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 4</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/SkeletalMeshComponentPhysics.cpp:1356</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/SkeletalMeshComponentPhysics.cpp:1356" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">发起切换的 BP/代码必须等物理状态创建完成；创建/销毁进行中调用是 no-op，不排队去操作下一代物理体。项目同一暂停窗口只允许一个状态所有者。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">1352</span> </span><span class="cl"><span class="ln">1353</span>	// Update per-frame physics quantization registration</span><span class="cl"><span class="ln">1354</span>	UE::PhysicsReplicationQuantization::NotifyComponentPhysicsState(this, /*bRegister*/false);</span><span class="cl"><span class="ln">1355</span> </span><span class="cl hl"><span class="ln">1356</span>	DestroyPhysicsStateInternal();</span><span class="cl"><span class="ln">1357</span> </span><span class="cl"><span class="ln">1358</span>	Super::OnAsyncDestroyPhysicsStateBegin_GameThread(OutRootedObjects);</span><span class="cl"><span class="ln">1359</span>}</span><span class="cl"><span class="ln">1360</span> </span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>不能拿 Text 搜索没命中当作 K2 接口不存在；UE4 用编辑器加载含引用的 Blueprint、导出 CallFunction member，再在目标蓝图重编验证。</li><li>保持附着是与旧 UE4 一处明确差异且符合上游 :1541；需要 detach 的消费者应在项目调用点显式处理。无效体和 TermBodiesBelow 后不能恢复并复活；不碰碰撞 profile 或 AnimGraph 即时物理。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>同一 PhysicsAsset 备 Simulated、Kinematic、Default 三类骨骼，暂停两次再恢复两次，记录初始/返回 bSimulatePhysics、播放姿态与 attachment；非初始 simulated 骨骼必须不变。</li><li>暂停→SetPhysicsAsset 或重注册（同步及异步状态路径）→恢复不影响新代，项目需继续 pause 时在新 state ready 后重新调用。验证拆骨/世界卸载、root/cloth tick 与 BP 编译，retain 宏取 0/1 分别能编过。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-01</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 3 个 #if 块（2 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Classes/Components/SkeletalMeshComponent.h:372"><code>Source/Runtime/Engine/Classes/Components/SkeletalMeshComponent.h</code></a></td><td>372-375</td><td><code>#if XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS</code></td><td class="count">CL826064</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Components/SkeletalMeshComponent.cpp:3030"><code>Source/Runtime/Engine/Private/Components/SkeletalMeshComponent.cpp</code></a></td><td>3030-3048</td><td><code>#if XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS</code></td><td class="count">CL826064</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/Components/SkeletalMeshComponent.cpp:3053"><code>Source/Runtime/Engine/Private/Components/SkeletalMeshComponent.cpp</code></a></td><td>3053-3072</td><td><code>#if XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS</code></td><td class="count">CL826064</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

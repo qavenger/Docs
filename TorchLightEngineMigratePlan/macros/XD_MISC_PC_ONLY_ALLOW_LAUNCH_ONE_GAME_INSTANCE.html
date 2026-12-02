@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_MISC_PC_ONLY_ALLOW_LAUNCH_ONE_GAME_INSTANCE · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_MISC_PC_ONLY_ALLOW_LAUNCH_ONE_GAME_INSTANCE</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">Windows 游戏客户端单实例启动</p>
+<p><span class="chip d-rework">处置：按新架构重做</span> <span class="chip u-partial">UE5：部分覆盖</span> <span class="chip f-drop">不再声明</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">Windows 平台</span> <span class="chip">根因：产品/运营/合规策略</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:74</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:74" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDNewInterfaces</code> = <b>1</b></div>
+<div>作者</div><div>Ran Qingsen</div>
+<div>定义提交</div><div class="mono">CL997263 · 2022-07-20 · xd_ue4_engine / swarm-07146055-f964-f6ae-e240-1478f63b6527<br><span class="count">[RQS] 添加功能 1. Game只能启动单实例 2. 检查注册表中GameLauncher的路径，如果Launcher存在，那么启动Launcher</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Prevent launch more than one game instance on PC</pre></div>
+<div>依赖规则 / 自动改值</div><div><ul class="tight"><li><code>Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:529: if (XDNewInterfaces.XD_MISC_PC_RUN_WITH_GAME_LAUNCHER == 1 &amp;&amp; XDNewInterfaces.XD_MISC_PC_ONLY_ALLOW_LAUNCH_ONE_GAME_INSTANCE == 0)</code></li><li><code>Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:531: XDBuildConfiguration.PrintFeatureDependencyError(&quot;XD_MISC_PC_RUN_WITH_GAME_LAUNCHER = 1, but XD_MISC_PC_ONLY_ALLOW_LAUNCH_ONE_GAME_INSTANCE = 0&quot;);</code></li></ul></div>
+<div>引用规模</div><div>引擎 0 个 #if 块 / 1 行 / 1 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">产品/运营/合规策略</span></h2>
+<div class="panel"><p><b>为什么存在：</b>CL997263 的定义注释要求 PC 同时只启动一个游戏。UE4 本来有的引擎首实例检测没有拒绝第二产品客户端，因此另建产品锁。</p><p><b>改动机制：</b>!WITH_EDITOR 下，实际 Windows Game 在主入口之前原子创建产品命名 Mutex；已经存在或创建失败则早退。正常/异常退出和重导 Launcher 都释放。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:74</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:74" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原 UBT 定义。</div>
+<pre class="code"><span class="cl"><span class="ln">71</span>        public static int XD_MISC_NO_SHADER_COMPILER_WHEN_MATERIAL_UPDATED = 1;</span><span class="cl"><span class="ln">72</span> </span><span class="cl"><span class="ln">73</span>        // Prevent launch more than one game instance on PC</span><span class="cl hl"><span class="ln">74</span>        public static int XD_MISC_PC_ONLY_ALLOW_LAUNCH_ONE_GAME_INSTANCE = 1;</span><span class="cl"><span class="ln">75</span> </span><span class="cl"><span class="ln">76</span>        // Only game launcher can start game</span><span class="cl"><span class="ln">77</span>        public static int XD_MISC_PC_RUN_WITH_GAME_LAUNCHER = 1;</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL997263</span>
+<div class="note">启动功能；具体要求见定义注释。</div>
+<div class="mono count">CL997263 · xd_ue4_engine · 2022-07-20 · swarm-07146055-f964-f6ae-e240-1478f63b6527<br>[RQS] 添加功能 1. Game只能启动单实例 2. 检查注册表中GameLauncher的路径，如果Launcher存在，那么启动Launcher</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Launch/Private/Windows/LaunchWindows.cpp:49-64</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Launch/Private/Windows/LaunchWindows.cpp:49" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原子建立产品互斥。</div>
+<pre class="code"><span class="cl"><span class="ln">46</span>        TCHAR MutexName[MAX_SPRINTF] = TEXT(&quot;&quot;);</span><span class="cl"><span class="ln">47</span>        FCString::Strcpy(MutexName, MAX_SPRINTF, TEXT(&quot;TorchlightGame_DE46C15E-T19D-5679F-A07C-51B65HIWEWEO&quot;));</span><span class="cl"><span class="ln">48</span> </span><span class="cl hl"><span class="ln">49</span>        GNamedMutex = CreateMutex(NULL, true, MutexName);</span><span class="cl hl"><span class="ln">50</span>        if (GNamedMutex &amp;&amp; GetLastError() != ERROR_ALREADY_EXISTS)</span><span class="cl hl"><span class="ln">51</span>        {</span><span class="cl hl"><span class="ln">52</span>            // We&#x27;re the first instance!</span><span class="cl hl"><span class="ln">53</span>            bIsFirstInstance = true;</span><span class="cl hl"><span class="ln">54</span>        }</span><span class="cl hl"><span class="ln">55</span>        else</span><span class="cl hl"><span class="ln">56</span>        {</span><span class="cl hl"><span class="ln">57</span>            // Still need to release it in this case, because it gave us a valid copy</span><span class="cl hl"><span class="ln">58</span>            ReleaseNamedMutex();</span><span class="cl hl"><span class="ln">59</span> </span><span class="cl hl"><span class="ln">60</span>            // There is already another instance of the game running.</span><span class="cl hl"><span class="ln">61</span>            bIsFirstInstance = false;</span><span class="cl hl"><span class="ln">62</span>        }</span><span class="cl hl"><span class="ln">63</span> </span><span class="cl hl"><span class="ln">64</span>        return bIsFirstInstance;</span><span class="cl"><span class="ln">65</span>    }</span><span class="cl"><span class="ln">66</span>};</span><span class="cl"><span class="ln">67</span>#endif // PC_ONLY_ALLOW_LAUNCH_ONE_GAME_INSTANCE</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Launch/Private/Windows/LaunchWindows.cpp:347-359</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Launch/Private/Windows/LaunchWindows.cpp:347" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">第二次不进主入口；重导释放。</div>
+<pre class="code"><span class="cl"><span class="ln">344</span>#endif</span><span class="cl"><span class="ln">345</span> </span><span class="cl"><span class="ln">346</span>#if PC_ONLY_ALLOW_LAUNCH_ONE_GAME_INSTANCE</span><span class="cl hl"><span class="ln">347</span>    bool IsFirstInstance = XDNewFeature::MakeNamedMutex();</span><span class="cl hl"><span class="ln">348</span>    if (!IsFirstInstance)</span><span class="cl hl"><span class="ln">349</span>    {</span><span class="cl hl"><span class="ln">350</span>        //FPlatformMisc::MessageBoxExt(EAppMsgType::Ok, TEXT(&quot;Game already opened&quot;), TEXT(&quot;Tips&quot;));</span><span class="cl hl"><span class="ln">351</span>        return 0;</span><span class="cl hl"><span class="ln">352</span>    }</span><span class="cl hl"><span class="ln">353</span>#endif // PC_ONLY_ALLOW_LAUNCH_ONE_GAME_INSTANCE</span><span class="cl hl"><span class="ln">354</span> </span><span class="cl hl"><span class="ln">355</span>#if PC_START_WITH_GAME_LAUNCHER</span><span class="cl hl"><span class="ln">356</span>    if (!FParse::Param(CmdLine, TEXT(&quot;SkipGameLauncher&quot;)))</span><span class="cl hl"><span class="ln">357</span>    {</span><span class="cl hl"><span class="ln">358</span>        XDNewFeature::StartGameLauncher();</span><span class="cl hl"><span class="ln">359</span>        XDNewFeature::ReleaseNamedMutex();</span><span class="cl"><span class="ln">360</span> </span><span class="cl"><span class="ln">361</span>        return 0;</span><span class="cl"><span class="ln">362</span>    }</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-partial">部分覆盖</span></h2>
+<div class="panel"><p>UE5 IsFirstInstance 主要协商 shader cache 等共享资源，不是项目单实例拒绝策略。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Windows/WindowsPlatformProcess.cpp:2649-2661</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Windows/WindowsPlatformProcess.cpp:2649" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">通用首实例机制。</div>
+<pre class="code"><span class="cl"><span class="ln">2646</span>	SetThreadName(TEXT(&quot;GameThread&quot;));</span><span class="cl"><span class="ln">2647</span>}</span><span class="cl"><span class="ln">2648</span> </span><span class="cl hl"><span class="ln">2649</span>bool FWindowsPlatformProcess::IsFirstInstance()</span><span class="cl hl"><span class="ln">2650</span>{</span><span class="cl hl"><span class="ln">2651</span>	// Named mutex we use to figure out whether we are the first instance of the game running. This is needed to e.g.</span><span class="cl hl"><span class="ln">2652</span>	// make sure there is no contention when trying to save the shader cache.</span><span class="cl hl"><span class="ln">2653</span>	static bool bIsFirstInstance = WindowsPlatformProcess::MakeNamedMutex(FCommandLine::Get());</span><span class="cl hl"><span class="ln">2654</span>	return bIsFirstInstance;</span><span class="cl hl"><span class="ln">2655</span>}</span><span class="cl hl"><span class="ln">2656</span> </span><span class="cl hl"><span class="ln">2657</span>void FWindowsPlatformProcess::CeaseBeingFirstInstance()</span><span class="cl hl"><span class="ln">2658</span>{</span><span class="cl hl"><span class="ln">2659</span>	// Release the mutex in the error case to ensure subsequent runs don&#x27;t find it.</span><span class="cl hl"><span class="ln">2660</span>	WindowsPlatformProcess::ReleaseNamedMutex();</span><span class="cl hl"><span class="ln">2661</span>}</span><span class="cl"><span class="ln">2662</span> </span><span class="cl"><span class="ln">2663</span>bool FWindowsPlatformProcess::TryGetMemoryUsage(FProcHandle&amp; ProcessHandle, FPlatformProcessMemoryStats&amp; OutStats)</span><span class="cl"><span class="ln">2664</span>{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Launch/Private/Windows/LaunchWindows.cpp:185-202</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Launch/Private/Windows/LaunchWindows.cpp:185" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">实际启动入口，非产品专用。</div>
+<pre class="code"><span class="cl"><span class="ln">182</span>	return false;</span><span class="cl"><span class="ln">183</span>}</span><span class="cl"><span class="ln">184</span> </span><span class="cl hl"><span class="ln">185</span>LAUNCH_API int32 LaunchWindowsStartup( HINSTANCE hInInstance, HINSTANCE hPrevInstance, char*, int32 nCmdShow, const TCHAR* CmdLine )</span><span class="cl hl"><span class="ln">186</span>{</span><span class="cl hl"><span class="ln">187</span>	TRACE_BOOKMARK(TEXT(&quot;WinMain.Enter&quot;));</span><span class="cl hl"><span class="ln">188</span>#if USING_ADDRESS_SANITISER</span><span class="cl hl"><span class="ln">189</span>	__asan_set_error_report_callback(ASanErrorCallback);</span><span class="cl hl"><span class="ln">190</span>#endif</span><span class="cl hl"><span class="ln">191</span> </span><span class="cl hl"><span class="ln">192</span>	// Setup common Windows settings</span><span class="cl hl"><span class="ln">193</span>	SetupWindowsEnvironment();</span><span class="cl hl"><span class="ln">194</span> </span><span class="cl hl"><span class="ln">195</span>	int32 ErrorLevel			= 0;</span><span class="cl hl"><span class="ln">196</span>	hInstance				= hInInstance;</span><span class="cl hl"><span class="ln">197</span> </span><span class="cl hl"><span class="ln">198</span>	if (!CmdLine)</span><span class="cl hl"><span class="ln">199</span>	{</span><span class="cl hl"><span class="ln">200</span>		CmdLine = ::GetCommandLineW();</span><span class="cl hl"><span class="ln">201</span> </span><span class="cl hl"><span class="ln">202</span>		// Attempt to process the command-line arguments using the standard Windows implementation</span><span class="cl"><span class="ln">203</span>		// (This ensures behavior parity with other platforms where argc and argv are used.)</span><span class="cl"><span class="ln">204</span>		if ( ProcessCommandLine() )</span><span class="cl"><span class="ln">205</span>		{</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-rework">按新架构重做</span></h2>
+<div class="panel"><p>实际产品 Game 的 preflight 持单实例锁；不再用引擎全局宏或改变公共首实例语义。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>先枚举进程/窗口再置位：两个同时到达都可能通过，也会误拒同名进程。</li><li>用通用 IsFirstInstance 作为禁止条件，或由 Launcher 一直占产品锁：前者混淆缓存协商，后者会挡真正的游戏子进程。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>确定要进入正式游戏后再获取独立产品锁；区分已有实例、创建失败、成功。</p><p class="count">宏去留：不再声明（UE5 UBT 宏表中不再声明）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Launch/Private/Windows/LaunchWindows.cpp:198</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Launch/Private/Windows/LaunchWindows.cpp:198" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">命令行构建后、GuardedMain 前接项目 Gate；明确只作用于产品 Windows Game，排除 Editor/Server/tools。先完成重导判定才加锁；SEH 函数内不要放带析构的局部对象。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">194</span> </span><span class="cl"><span class="ln">195</span>	int32 ErrorLevel			= 0;</span><span class="cl"><span class="ln">196</span>	hInstance				= hInInstance;</span><span class="cl"><span class="ln">197</span> </span><span class="cl hl"><span class="ln">198</span>	if (!CmdLine)</span><span class="cl"><span class="ln">199</span>	{</span><span class="cl"><span class="ln">200</span>		CmdLine = ::GetCommandLineW();</span><span class="cl"><span class="ln">201</span> </span><span class="cl"><span class="ln">202</span>		// Attempt to process the command-line arguments using the standard Windows implementation</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Windows/WindowsPlatformProcess.cpp:2649</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Windows/WindowsPlatformProcess.cpp:2649" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">不要改该函数。下方放产品 helper；有 handle 不等于成功持锁，已存在时只关闭本次 duplicate handle。正式游戏持 handle 到退出，不请求 mutex ownership。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">2645</span>{</span><span class="cl"><span class="ln">2646</span>	SetThreadName(TEXT(&quot;GameThread&quot;));</span><span class="cl"><span class="ln">2647</span>}</span><span class="cl"><span class="ln">2648</span> </span><span class="cl hl"><span class="ln">2649</span>bool FWindowsPlatformProcess::IsFirstInstance()</span><span class="cl"><span class="ln">2650</span>{</span><span class="cl"><span class="ln">2651</span>	// Named mutex we use to figure out whether we are the first instance of the game running. This is needed to e.g.</span><span class="cl"><span class="ln">2652</span>	// make sure there is no contention when trying to save the shader cache.</span><span class="cl"><span class="ln">2653</span>	static bool bIsFirstInstance = WindowsPlatformProcess::MakeNamedMutex(FCommandLine::Get());</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c212">复制</button></div><pre class="paste" id="c212">HANDLE InstanceHandle = ::CreateMutexW(nullptr, FALSE, *ProductInstanceName);
+const DWORD CreateError = ::GetLastError();
+if (!InstanceHandle)
+{
+    return EProductInstanceResult::Unavailable;
+}
+if (CreateError == ERROR_ALREADY_EXISTS)
+{
+    ::CloseHandle(InstanceHandle);
+    return EProductInstanceResult::AlreadyRunning;
+}
+OwnedInstanceHandle = InstanceHandle;
+return EProductInstanceResult::Acquired;</pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>与旧安装需要互斥时先保留旧命名范围；是否跨 Windows 会话、渠道、用户需要明确，不按版本随机 renaming。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>双击、Launcher 和直接 EXE 并发、正常与崩溃退出后再启动：仅一个正式客户端，系统错误不误报成已运行。</li><li>Editor、Server、不同渠道/会话和命名对象创建失败的场景按发行策略各测。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-02</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 0 个 #if 块（1 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_MISC_ALLOW_REQUEST_UI_UPDATE_DELEGATE_IN_CPP · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_MISC_ALLOW_REQUEST_UI_UPDATE_DELEGATE_IN_CPP</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">分离分辨率刷新请求与项目 UI 订阅</p>
+<p><span class="chip d-port">处置：原样移植</span> <span class="chip u-partial">UE5：部分覆盖</span> <span class="chip f-keep">保留同名宏 = 1</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">UI / Slate / UMG / 字体</span> <span class="chip">根因：项目需求的能力缺口</span> <span class="chip rv-ok">R2 修订定稿</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:448</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:448" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDNewInterfaces</code> = <b>1</b></div>
+<div>作者</div><div>Wang Xiaobo</div>
+<div>定义提交</div><div class="mono">CL1239629 · 2022-11-22 · xd_ue4_engine / tl_wangxiaobo_dev<br><span class="count">[XDE][WXB][UE4-4011]开放GameUserSettings的OnGameUserSettingsUINeedsUpdate以解决分辨率设置相关问题</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">...</pre></div>
+<div>引用规模</div><div>引擎 1 个 #if 块 / 1 行 / 1 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">项目需求的能力缺口</span></h2>
+<div class="panel"><p><b>为什么存在：</b>UE4-4011/CL1239629：原 UGameUserSettings 能通知蓝图，项目 C++ 却不能绑定私有 delegate；PlayerMgr 需要窗口最大化/应用画质配置后刷新显示的分辨率，GraphicsSettings 也有订阅。</p><p><b>改动机制：</b>宏仅把 delegate 所在访问区块 private 改 public；请求与广播函数已有。旧工程 AddDynamic 与 Clear 都依赖该访问放宽，宏名未出现在工程不代表可直接删除。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:448</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:448" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原始宏名、定义和值。</div>
+<pre class="code"><span class="cl"><span class="ln">445</span>        public static int XD_EXT_SUPPORT_NO_BOOTSTRAP_EXE_IN_PACKAGESETTINGS = 1;</span><span class="cl"><span class="ln">446</span> </span><span class="cl"><span class="ln">447</span>        // ...</span><span class="cl hl"><span class="ln">448</span>        public static int XD_MISC_ALLOW_REQUEST_UI_UPDATE_DELEGATE_IN_CPP = 1;</span><span class="cl"><span class="ln">449</span> </span><span class="cl"><span class="ln">450</span>        // allow get hardware cursors on pc</span><span class="cl"><span class="ln">451</span>        public static int XD_PC_MISC_GET_HW_CURSORS = 1;</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1239629</span>
+<div class="note">开放引擎 UINeedsUpdate 给分辨率设置。</div>
+<div class="mono count">CL1239629 · xd_ue4_engine · 2022-11-22 · tl_wangxiaobo_dev<br>[XDE][WXB][UE4-4011]开放GameUserSettings的OnGameUserSettingsUINeedsUpdate以解决分辨率设置相关问题</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Classes/GameFramework/GameUserSettings.h:555</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Classes/GameFramework/GameUserSettings.h:555" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">被变更可见性的字段。</div>
+<pre class="code"><span class="cl"><span class="ln">552</span>private:</span><span class="cl"><span class="ln">553</span>#endif</span><span class="cl"><span class="ln">554</span>	UPROPERTY(BlueprintAssignable, meta = (AllowPrivateAccess = &quot;true&quot;))</span><span class="cl hl"><span class="ln">555</span>	FOnGameUserSettingsUINeedsUpdate OnGameUserSettingsUINeedsUpdate;</span><span class="cl"><span class="ln">556</span> </span><span class="cl"><span class="ln">557</span>	void SetPreferredFullscreenMode(int32 Mode);</span><span class="cl"><span class="ln">558</span>};</span></pre>
+</div>
+<div class="ev">
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/Game/PlayerMgr.cpp:130</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/Game/PlayerMgr.cpp:130" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">Windows 最大化后重读当前分辨率的现有 C++ 入口。</div>
+<pre class="code"><span class="cl"><span class="ln">127</span>        UGameInputSettingsLibrary::InitCursorPerformSizeIfNeeded();</span><span class="cl"><span class="ln">128</span>        FViewport::ViewportResizedEvent.AddUObject(this, &amp;UPlayerMgr::OnSystemResolutionChanged);</span><span class="cl"><span class="ln">129</span>        // 主要用来解决点击游戏窗口右上角最大化按钮后，UI画质设置中当前分辨率不更新的问题</span><span class="cl hl"><span class="ln">130</span>        UGameUserSettings::GetGameUserSettings()-&gt;OnGameUserSettingsUINeedsUpdate.AddDynamic(this, &amp;UPlayerMgr::OnGameUserSettingsUINeedsUpdate);</span><span class="cl"><span class="ln">131</span> </span><span class="cl"><span class="ln">132</span>#if PLATFORM_WINDOWS</span><span class="cl"><span class="ln">133</span>        UGameInputSettingsLibrary::SetKeyboardLayout(UGameInputSettingsLibrary::CalcBestKeyboardLayout());</span></pre>
+</div>
+<div class="ev">
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/View/GameGraphicsSettingsLibrary.cpp:1605</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/View/GameGraphicsSettingsLibrary.cpp:1605" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">设置页 CDO 还有另一个绑定，不能只移 PlayerMgr。</div>
+<pre class="code"><span class="cl"><span class="ln">1602</span>    {</span><span class="cl"><span class="ln">1603</span>        if (!UGameUserSettings::GetGameUserSettings()-&gt;OnGameUserSettingsUINeedsUpdate.Contains(GetMutableDefault&lt;UGameGraphicsSettingsLibrary&gt;(), TEXT(&quot;OnGameUserSettingsUINeedsUpdate&quot;)))</span><span class="cl"><span class="ln">1604</span>        {</span><span class="cl hl"><span class="ln">1605</span>            UGameUserSettings::GetGameUserSettings()-&gt;OnGameUserSettingsUINeedsUpdate.AddDynamic(GetMutableDefault&lt;UGameGraphicsSettingsLibrary&gt;(), &amp;UGameGraphicsSettingsLibrary::OnGameUserSettingsUINeedsUpdate);</span><span class="cl"><span class="ln">1606</span>        }</span><span class="cl"><span class="ln">1607</span>    }</span><span class="cl"><span class="ln">1608</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/Game/PlayerMgr.cpp:106</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/Game/PlayerMgr.cpp:106" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">旧销毁直接清全委托，有跨订阅者影响。</div>
+<pre class="code"><span class="cl"><span class="ln">103</span>    {</span><span class="cl"><span class="ln">104</span>        if (UGameUserSettings::GetGameUserSettings())</span><span class="cl"><span class="ln">105</span>        {</span><span class="cl hl"><span class="ln">106</span>            UGameUserSettings::GetGameUserSettings()-&gt;OnGameUserSettingsUINeedsUpdate.Clear();</span><span class="cl"><span class="ln">107</span>        }</span><span class="cl"><span class="ln">108</span>        FViewport::ViewportResizedEvent.Clear();</span><span class="cl"><span class="ln">109</span>    }</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-partial">部分覆盖</span></h2>
+<div class="panel"><p>5.8.4 RequestUIUpdate 只负责触发，ApplySettings 已调用它；BlueprintAssignable 委托仍为 C++ 私有。纯蓝图可用原生事件，本项目有两个常驻 C++ 订阅，不能改靠设置页存活转发。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Classes/GameFramework/GameUserSettings.h:652-655</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Classes/GameFramework/GameUserSettings.h:652" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">公开的是请求方 API，不能用它绑定。</div>
+<pre class="code"><span class="cl"><span class="ln">649</span>		return LastGPUBenchmarkSteps;</span><span class="cl"><span class="ln">650</span>	}</span><span class="cl"><span class="ln">651</span> </span><span class="cl hl"><span class="ln">652</span>	void RequestUIUpdate()</span><span class="cl hl"><span class="ln">653</span>	{</span><span class="cl hl"><span class="ln">654</span>		OnGameUserSettingsUINeedsUpdate.Broadcast();</span><span class="cl hl"><span class="ln">655</span>	}</span><span class="cl"><span class="ln">656</span> </span><span class="cl"><span class="ln">657</span>	/** Returns the maximum supported number save slots for window positions. */</span><span class="cl"><span class="ln">658</span>	int32 GetMaxNumWindowPositionSaveSlots() const;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Classes/GameFramework/GameUserSettings.h:706-707</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Classes/GameFramework/GameUserSettings.h:706" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原生 Blueprint 通道，但 C++ 委托仍为 private。</div>
+<pre class="code"><span class="cl"><span class="ln">703</span> </span><span class="cl"><span class="ln">704</span>private:</span><span class="cl"><span class="ln">705</span> </span><span class="cl hl"><span class="ln">706</span>	UPROPERTY(BlueprintAssignable, meta = (AllowPrivateAccess = &quot;true&quot;))</span><span class="cl hl"><span class="ln">707</span>	FOnGameUserSettingsUINeedsUpdate OnGameUserSettingsUINeedsUpdate;</span><span class="cl"><span class="ln">708</span> </span><span class="cl"><span class="ln">709</span>	ENGINE_API void SetPreferredFullscreenMode(int32 Mode);</span><span class="cl"><span class="ln">710</span>};</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/GameUserSettings.cpp:598-600</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/GameUserSettings.cpp:598" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">应用后给原生订阅者消息。</div>
+<pre class="code"><span class="cl"><span class="ln">595</span>		ApplyResolutionSettings(bCheckForCommandLineOverrides);</span><span class="cl"><span class="ln">596</span>		ApplyNonResolutionSettings();</span><span class="cl"><span class="ln">597</span>	}</span><span class="cl hl"><span class="ln">598</span>	RequestUIUpdate();</span><span class="cl hl"><span class="ln">599</span> </span><span class="cl hl"><span class="ln">600</span>	SaveSettings();</span><span class="cl"><span class="ln">601</span>}</span><span class="cl"><span class="ln">602</span> </span><span class="cl"><span class="ln">603</span>void UGameUserSettings::LoadSettings(bool bForceReload/*=false*/)</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-port">原样移植</span></h2>
+<div class="panel"><p>保留原生单一广播和旧 C++ 能力，仅在目标 public 区加同名宏门控的类型访问器。无需改 UPROPERTY 可见性，也不把整个 private 区开放。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>用项目同名委托替代，或只在项目按钮处理结束重新发一遍：引擎内部调用不会经过新对象，设置页可能丢通知或重复刷新。</li><li>把私有段整段公开，或在路由层使用 Clear 全解绑：会影响其它设置页、模块及还存活的 World。调用 RequestUIUpdate 也不是注册监听。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>引擎只加一个 C++ 订阅访问器；PlayerMgr 与设置库 CDO 各用原生 AddUniqueDynamic/RemoveDynamic，沿原来的常驻生命周期调用。保留窗口变化和设置变化两个来源并去重。</p><p class="count">宏去留：保留同名宏（UE5 UBT 宏表中声明 <code>XD_MISC_ALLOW_REQUEST_UI_UPDATE_DELEGATE_IN_CPP = 1</code>，见 <a href="../ubt.html">UBT 方案</a>）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Classes/GameFramework/GameUserSettings.h:652</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Classes/GameFramework/GameUserSettings.h:652" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">在 RequestUIUpdate 之前公开访问器，不改 private UPROPERTY，也不改变请求方。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">648</span>	{</span><span class="cl"><span class="ln">649</span>		return LastGPUBenchmarkSteps;</span><span class="cl"><span class="ln">650</span>	}</span><span class="cl"><span class="ln">651</span> </span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">652</span>	void RequestUIUpdate()</span><span class="cl"><span class="ln">653</span>	{</span><span class="cl"><span class="ln">654</span>		OnGameUserSettingsUINeedsUpdate.Broadcast();</span><span class="cl"><span class="ln">655</span>	}</span><span class="cl"><span class="ln">656</span> </span><span class="cl"><span class="ln">657</span>	/** Returns the maximum supported number save slots for window positions. */</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c373">复制</button></div><pre class="paste" id="c373">#if XD_MISC_ALLOW_REQUEST_UI_UPDATE_DELEGATE_IN_CPP
+	FOnGameUserSettingsUINeedsUpdate&amp; GetUIUpdateDelegate()
+	{
+		return OnGameUserSettingsUINeedsUpdate;
+	}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">游戏工程修改</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/Game/PlayerMgr.cpp:130</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/Game/PlayerMgr.cpp:130" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">在 Init 的原 PC 条件内注册；先从旧 BoundUserSettings 实例解除再允许重新绑定。已有 OnSystemResolutionChanged 仍读实际尺寸。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">126</span>    {</span><span class="cl"><span class="ln">127</span>        UGameInputSettingsLibrary::InitCursorPerformSizeIfNeeded();</span><span class="cl"><span class="ln">128</span>        FViewport::ViewportResizedEvent.AddUObject(this, &amp;UPlayerMgr::OnSystemResolutionChanged);</span><span class="cl"><span class="ln">129</span>        // 主要用来解决点击游戏窗口右上角最大化按钮后，UI画质设置中当前分辨率不更新的问题</span><span class="cl hl"><span class="ln">130</span>        UGameUserSettings::GetGameUserSettings()-&gt;OnGameUserSettingsUINeedsUpdate.AddDynamic(this, &amp;UPlayerMgr::OnGameUserSettingsUINeedsUpdate);</span><span class="cl"><span class="ln">131</span> </span><span class="cl"><span class="ln">132</span>#if PLATFORM_WINDOWS</span><span class="cl"><span class="ln">133</span>        UGameInputSettingsLibrary::SetKeyboardLayout(UGameInputSettingsLibrary::CalcBestKeyboardLayout());</span><span class="cl"><span class="ln">134</span>        int eventType = G_LUA-&gt;CallFunction&lt;int&gt;(&quot;GetLuaValue&quot;, &quot;LUA_EVENT_CFG.EInputSettingUpdateShortcut&quot;);</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c374">复制</button></div><pre class="paste" id="c374">#if XD_MISC_ALLOW_REQUEST_UI_UPDATE_DELEGATE_IN_CPP
+if (UGameUserSettings* PreviousSettings = BoundUserSettings.Get())
+{
+    PreviousSettings-&gt;GetUIUpdateDelegate().RemoveDynamic(this, &amp;UPlayerMgr::OnGameUserSettingsUINeedsUpdate);
+}
+UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings();
+BoundUserSettings = Settings;
+if (Settings)
+{
+    Settings-&gt;GetUIUpdateDelegate().AddUniqueDynamic(this, &amp;UPlayerMgr::OnGameUserSettingsUINeedsUpdate);
+}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">游戏工程修改</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/Game/PlayerMgr.h:429</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/Game/PlayerMgr.h:429" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">在本 private 区加入成员；若头未引入类型，在 UCLASS 前前置声明 class UGameUserSettings；其定义在 cpp 引入。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">425</span>    bool CharacterEventShouldFire;</span><span class="cl"><span class="ln">426</span>    bool SkillPadSlotUnlockChanged;</span><span class="cl"><span class="ln">427</span> </span><span class="cl"><span class="ln">428</span>private:</span><span class="cl hl"><span class="ln">429</span>    bool bIsGamePadAttached;</span><span class="cl"><span class="ln">430</span>	bool bIsGamepadCursorShow;</span><span class="cl"><span class="ln">431</span>    FDateTime LastInputTime;</span><span class="cl"><span class="ln">432</span>    // 只有战斗相关的快捷键可以使用</span><span class="cl"><span class="ln">433</span>    bool bOnlyBattleShortcutCanResponse;</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c375">复制</button></div><pre class="paste" id="c375">#if XD_MISC_ALLOW_REQUEST_UI_UPDATE_DELEGATE_IN_CPP
+TWeakObjectPtr&lt;UGameUserSettings&gt; BoundUserSettings;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 4</span> <span class="opn">游戏工程修改</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/View/GameGraphicsSettingsLibrary.cpp:1605</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/View/GameGraphicsSettingsLibrary.cpp:1605" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">替换 :1603–1605 那个 Contains + AddDynamic 路径；保存注册对象和其 Settings 实例，在 settings 被替换或模块销毁时从旧实例 RemoveDynamic，不给 PlayerMgr 负责卸载 CDO。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">1601</span>    if (UPCHelper::IsPlatformPC())</span><span class="cl"><span class="ln">1602</span>    {</span><span class="cl"><span class="ln">1603</span>        if (!UGameUserSettings::GetGameUserSettings()-&gt;OnGameUserSettingsUINeedsUpdate.Contains(GetMutableDefault&lt;UGameGraphicsSettingsLibrary&gt;(), TEXT(&quot;OnGameUserSettingsUINeedsUpdate&quot;)))</span><span class="cl"><span class="ln">1604</span>        {</span><span class="cl hl"><span class="ln">1605</span>            UGameUserSettings::GetGameUserSettings()-&gt;OnGameUserSettingsUINeedsUpdate.AddDynamic(GetMutableDefault&lt;UGameGraphicsSettingsLibrary&gt;(), &amp;UGameGraphicsSettingsLibrary::OnGameUserSettingsUINeedsUpdate);</span><span class="cl"><span class="ln">1606</span>        }</span><span class="cl"><span class="ln">1607</span>    }</span><span class="cl"><span class="ln">1608</span> </span><span class="cl"><span class="ln">1609</span>#if PLATFORM_ANDROID</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c376">复制</button></div><pre class="paste" id="c376">Settings-&gt;GetUIUpdateDelegate().AddUniqueDynamic(GetMutableDefault&lt;UGameGraphicsSettingsLibrary&gt;(), &amp;UGameGraphicsSettingsLibrary::OnGameUserSettingsUINeedsUpdate);</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 5</span> <span class="opn">游戏工程修改</span>
+<span class="loc game"><span class="repo">UE_game</span> <code class="path">UE_game/Source/UE_game/Private/Game/PlayerMgr.cpp:104-107</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/UE_game/Source/UE_game/Private/Game/PlayerMgr.cpp:104" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">整个替换 Destroy 内该 if 块，不影响下一行的旧 resize 清理。Destroy 是静态函数，只能用已检查的 s_UPlayerMgr；如调整顺序应先解绑再 RemoveFromRoot。不要重新获取设置单例，旧实例可能已经换掉。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">100</span>    }</span><span class="cl"><span class="ln">101</span>    s_UPlayerMgr-&gt;RemoveFromRoot();</span><span class="cl"><span class="ln">102</span>    if (UPCHelper::IsRealPlatformPC())</span><span class="cl"><span class="ln">103</span>    {</span><span class="cl hl"><span class="ln">104</span>        if (UGameUserSettings::GetGameUserSettings())</span><span class="cl hl"><span class="ln">105</span>        {</span><span class="cl hl"><span class="ln">106</span>            UGameUserSettings::GetGameUserSettings()-&gt;OnGameUserSettingsUINeedsUpdate.Clear();</span><span class="cl hl"><span class="ln">107</span>        }</span><span class="cl"><span class="ln">108</span>        FViewport::ViewportResizedEvent.Clear();</span><span class="cl"><span class="ln">109</span>    }</span><span class="cl"><span class="ln">110</span> </span><span class="cl"><span class="ln">111</span>    s_UPlayerMgr = nullptr;</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c377">复制</button></div><pre class="paste" id="c377">#if XD_MISC_ALLOW_REQUEST_UI_UPDATE_DELEGATE_IN_CPP
+if (s_UPlayerMgr)
+{
+    if (UGameUserSettings* Settings = s_UPlayerMgr-&gt;BoundUserSettings.Get())
+    {
+        Settings-&gt;GetUIUpdateDelegate().RemoveDynamic(s_UPlayerMgr, &amp;UPlayerMgr::OnGameUserSettingsUINeedsUpdate);
+    }
+    s_UPlayerMgr-&gt;BoundUserSettings.Reset();
+}
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 6</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Classes/GameFramework/GameUserSettings.h:652-655</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Classes/GameFramework/GameUserSettings.h:652" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">需要强制 UI 刷新时只请求一次；ApplySettings 已发，不在模板里追加。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">648</span>	{</span><span class="cl"><span class="ln">649</span>		return LastGPUBenchmarkSteps;</span><span class="cl"><span class="ln">650</span>	}</span><span class="cl"><span class="ln">651</span> </span><span class="cl hl"><span class="ln">652</span>	void RequestUIUpdate()</span><span class="cl hl"><span class="ln">653</span>	{</span><span class="cl hl"><span class="ln">654</span>		OnGameUserSettingsUINeedsUpdate.Broadcast();</span><span class="cl hl"><span class="ln">655</span>	}</span><span class="cl"><span class="ln">656</span> </span><span class="cl"><span class="ln">657</span>	/** Returns the maximum supported number save slots for window positions. */</span><span class="cl"><span class="ln">658</span>	int32 GetMaxNumWindowPositionSaveSlots() const;</span><span class="cl"><span class="ln">659</span> </span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>最大化时视口 resized 可能领先于保存配置；以有效视口与当前设置合成显示。项目注册和取消代码与访问器使用同一宏保护；A/B 关闭时保留原生 BlueprintAssignable 和 RequestUIUpdate。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>Windows 点最大化/还原、切窗口/全屏、应用/取消画质与重开选项页；每次显示真实分辨率并保持监听唯一。</li><li>用另一个监听者作对照，拆除 PlayerMgr/重载 UI 后仍能收自己的通知；测试 ApplySettings 与 resize 同帧时不重复传播。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-fix">修订</span>　<span class="count">2026-12-02</span><div><b>发现的问题：</b><ul class="tight"><li>仅做设置页 BP 转发会丢失页面关闭时的原生 C++ 全局通知。</li></ul></div><div><b>已做修订：</b><ul class="tight"><li>改为同名宏的窄类型访问器，与实际两个项目订阅配对解除，保留原生事件不重造广播。</li></ul></div></div>
+<div class="ev"><b>第 2 轮</b>　<span class="chip rv-fix">修订</span>　<span class="count">2026-12-02</span><div><b>发现的问题：</b><ul class="tight"><li>首审解绑片段在静态函数误用 this，且未交付弱引用成员。</li></ul></div><div><b>已做修订：</b><ul class="tight"><li>改为从 s_UPlayerMgr 解绑，补项目成员、初始化/重绑片段与完整替换范围。</li></ul></div></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 1 个 #if 块（1 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Classes/GameFramework/GameUserSettings.h:549"><code>Source/Runtime/Engine/Classes/GameFramework/GameUserSettings.h</code></a></td><td>549-553</td><td><code>#if XD_MISC_ALLOW_REQUEST_UI_UPDATE_DELEGATE_IN_CPP | #else </code></td><td class="count">CL1239629, CL284345</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

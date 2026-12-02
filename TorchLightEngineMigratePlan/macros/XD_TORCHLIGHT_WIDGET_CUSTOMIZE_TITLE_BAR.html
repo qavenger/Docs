@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_TORCHLIGHT_WIDGET_CUSTOMIZE_TITLE_BAR · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_TORCHLIGHT_WIDGET_CUSTOMIZE_TITLE_BAR</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">恢复 PC 启动器的自定义 Slate 标题栏</p>
+<p><span class="chip d-port">处置：原样移植</span> <span class="chip u-partial">UE5：部分覆盖</span> <span class="chip f-keep">保留同名宏 = 1</span> <span class="chip">工作量 M (0.5-2d)</span> <span class="chip">UI / Slate / UMG / 字体</span> <span class="chip">根因：项目需求的能力缺口</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildProjectFeaturesConfiguration.cs:29</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildProjectFeaturesConfiguration.cs:29" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDCustomizedProjectFeatures</code> = <b>1</b></div>
+<div>作者</div><div>Lan Xi<div class="count">Lan Xi 为宏表责任分段；原实现 Perforce CL1108564/1108565 的提交账号为 tl_fronted_01，不能从该账号独立确认个人作者。当前宏定义行的 CL2565442 不是功能起源。</div></div>
+<div>定义提交</div><div class="mono">CL2565442 · 2024-08-14 · tl_bot_01 / torch_zjj_gongbailiang_S8QA<br><span class="count">tl_gongbailiang_s8qa | 【TORCHLIGHT-170968】：[XDE] 代项目提交，拓展 TaskGraph 功能，添加 ParallelFor 和 ActorComponent 上的支持| [ZJJ_NormalNode] | shelved_cl:2565095 | 个人服版本号：2565077 , ori_workspace_is:tl_gongbailiang_s8qa&gt; |[Label_Mark][ZJJ_Submit_Final][Code_Frontend_Engine][Label_Mark]</span></div>
+<div>引用规模</div><div>引擎 1 个 #if 块 / 2 行 / 1 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">项目需求的能力缺口</span></h2>
+<div class="panel"><p><b>为什么存在：</b>TORCHLIGHT-59699（CL1108564/1108565，2022-09-06）：PC 启动器需要自己的标题、图标及间距。上游 4bbfdfd4aaea 把 SWindow::ConstructWindowInternals 从虚函数改为直接调用 FSlateApplicationBase 工厂；派生类虽能成功 override，构造时却不会执行。XD 专门恢复这个调用，使 STLLauncherWindow 自定义标题栏实际插入窗口。</p><p><b>改动机制：</b>宏开启时 SWindow.cpp:541 调用虚函数 MakeWindowTitleBar，启动器 override 返回 SBox 包装的 STLLauncherWindowTitleBar，附加项目标题与图标。关宏走 FWindowTitleBarArgs 工厂；bCreateTitleBar 仍决定是否把返回 widget 添入。把调用全局改回虚分发也会唤醒其他派生类，范围大于 PC 启动器。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/SlateCore/Private/Widgets/SWindow.cpp:540-548</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/SlateCore/Private/Widgets/SWindow.cpp:540" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">XD 恢复 virtual 调用；后面 #else 是默认工厂</div>
+<pre class="code"><span class="cl"><span class="ln">537</span>		SNew(SVerticalBox)</span><span class="cl"><span class="ln">538</span>		.Visibility(EVisibility::SelfHitTestInvisible);</span><span class="cl"><span class="ln">539</span> </span><span class="cl hl"><span class="ln">540</span>#if XD_TORCHLIGHT_WIDGET_CUSTOMIZE_TITLE_BAR</span><span class="cl hl"><span class="ln">541</span>	TSharedRef&lt;SWidget&gt; TitleBarWidget = MakeWindowTitleBar(SharedThis(this), nullptr, GetTitleAlignment());</span><span class="cl hl"><span class="ln">542</span>#else</span><span class="cl hl"><span class="ln">543</span>	FWindowTitleBarArgs Args(SharedThis(this));</span><span class="cl hl"><span class="ln">544</span>	Args.CenterContent = nullptr;</span><span class="cl hl"><span class="ln">545</span>	Args.CenterContentAlignment = GetTitleAlignment();</span><span class="cl hl"><span class="ln">546</span> </span><span class="cl hl"><span class="ln">547</span>	TSharedRef&lt;SWidget&gt; TitleBarWidget = FSlateApplicationBase::Get().MakeWindowTitleBar(Args, TitleBar);</span><span class="cl hl"><span class="ln">548</span>#endif //XD_TORCHLIGHT_WIDGET_CUSTOMIZE_TITLE_BAR</span><span class="cl"><span class="ln">549</span> </span><span class="cl"><span class="ln">550</span>	if (bCreateTitleBar)</span><span class="cl"><span class="ln">551</span>	{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/TorchlightLauncherNG/Private/Widgets/STLLauncherWindow.cpp:24</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/TorchlightLauncherNG/Private/Widgets/STLLauncherWindow.cpp:24" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">启动器显式要求 Slate 标题栏</div>
+<pre class="code"><span class="cl"><span class="ln">21</span>    </span><span class="cl"><span class="ln">22</span>    SWindow::Construct(</span><span class="cl"><span class="ln">23</span>        SWindow::FArguments()</span><span class="cl hl"><span class="ln">24</span>        .CreateTitleBar(true)</span><span class="cl"><span class="ln">25</span>        .bDragAnywhere(InArgs._bDragAnywhere)</span><span class="cl"><span class="ln">26</span>        .IsPopupWindow(false)</span><span class="cl"><span class="ln">27</span>        .IsTopmostWindow(InArgs._bTopmostWindow)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/TorchlightLauncherNG/Private/Widgets/STLLauncherWindow.cpp:56-65</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/TorchlightLauncherNG/Private/Widgets/STLLauncherWindow.cpp:56" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">派生类生成自定义标题、盒内 padding、图标</div>
+<pre class="code"><span class="cl"><span class="ln">53</span> </span><span class="cl"><span class="ln">54</span>END_SLATE_FUNCTION_BUILD_OPTIMIZATION</span><span class="cl"><span class="ln">55</span> </span><span class="cl hl"><span class="ln">56</span>TSharedRef&lt;SWidget&gt; STLLauncherWindow::MakeWindowTitleBar(const TSharedRef&lt;SWindow&gt;&amp; Window, const TSharedPtr&lt;SWidget&gt;&amp; CenterContent, EHorizontalAlignment CenterContentAlignment)</span><span class="cl hl"><span class="ln">57</span>{</span><span class="cl hl"><span class="ln">58</span>    return SNew(SBox)</span><span class="cl hl"><span class="ln">59</span>        .Padding(TitleBarPadding)</span><span class="cl hl"><span class="ln">60</span>        [</span><span class="cl hl"><span class="ln">61</span>            SNew(STLLauncherWindowTitleBar, StaticCastSharedRef&lt;SWindow&gt;(AsShared()), nullptr, EHorizontalAlignment::HAlign_Left)</span><span class="cl hl"><span class="ln">62</span>            .Title(DisplayTitle)</span><span class="cl hl"><span class="ln">63</span>            .ShowAppIcon(bShowApplicationIcon)</span><span class="cl hl"><span class="ln">64</span>        ];</span><span class="cl hl"><span class="ln">65</span>}</span><span class="cl"><span class="ln">66</span> </span><span class="cl"><span class="ln">67</span>void STLLauncherWindow::HandleCultureChanged()</span><span class="cl"><span class="ln">68</span>{</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1108564</span>
+<div class="note">TORCHLIGHT-59699 PC启动器 SWindow TitleBar；补丁所属变更</div>
+<div class="mono count">CL1108564 · tl_fronted_01 · 2022-09-06 · swarm-07146055-f964-f6ae-e240-1478f63b6527<br>TORCHLIGHT-59699 PC启动器 SWindow TitleBar #IgnoreMerge#</div>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1108565</span>
+<div class="note">TORCHLIGHT-59699 PC启动器；标题栏 override 所属变更</div>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-partial">部分覆盖</span></h2>
+<div class="panel"><p>5.8.4 仍声明并实现旧虚函数（SWindow.h:1107 / .cpp:506），但构造流程直接走 FSlateApplicationBase，且参数新增关闭按钮 tooltip。origin/ue5-main、origin/ue6-main 仍直接调用工厂。UE5 的旧设备预览窗口也声明 override，所以不应全局恢复分派。UE5 基线没有 TorchlightLauncherNG 目录，启动器本体先独立安排迁移。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/SlateCore/Public/Widgets/SWindow.h:1107</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/SlateCore/Public/Widgets/SWindow.h:1107" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">可复用的虚函数签名</div>
+<pre class="code"><span class="cl"><span class="ln">1104</span>	SLATECORE_API TAttribute&lt;FText&gt; GetWindowCloseButtonToolTipText() const;</span><span class="cl"><span class="ln">1105</span>protected:</span><span class="cl"><span class="ln">1106</span>	/**Returns swindow title bar widgets. */</span><span class="cl hl"><span class="ln">1107</span>	SLATECORE_API virtual TSharedRef&lt;SWidget&gt; MakeWindowTitleBar(const TSharedRef&lt;SWindow&gt;&amp; Window, const TSharedPtr&lt;SWidget&gt;&amp; CenterContent, EHorizontalAlignment CenterContentAlignment);</span><span class="cl"><span class="ln">1108</span>	/**Returns the alignment type for the titlebar&#x27;s title text. */</span><span class="cl"><span class="ln">1109</span>	SLATECORE_API virtual EHorizontalAlignment GetTitleAlignment();</span><span class="cl"><span class="ln">1110</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/SlateCore/Private/Widgets/SWindow.cpp:551</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/SlateCore/Private/Widgets/SWindow.cpp:551" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">没有按 SWindow 运行时类型分派</div>
+<pre class="code"><span class="cl"><span class="ln">548</span>	Args.CenterContentAlignment = GetTitleAlignment();</span><span class="cl"><span class="ln">549</span>	Args.CloseButtonToolTipText = CloseButtonToolTipText;</span><span class="cl"><span class="ln">550</span> </span><span class="cl hl"><span class="ln">551</span>	TSharedRef&lt;SWidget&gt; TitleBarWidget = FSlateApplicationBase::Get().MakeWindowTitleBar(Args, TitleBar);</span><span class="cl"><span class="ln">552</span> </span><span class="cl"><span class="ln">553</span>	if (bCreateTitleBar)</span><span class="cl"><span class="ln">554</span>	{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Editor/PIEPreviewDeviceProfileSelector/Private/PIEPreviewWindow.cpp:39</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Editor/PIEPreviewDeviceProfileSelector/Private/PIEPreviewWindow.cpp:39" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">非 TorchLight 调用方也有旧 override</div>
+<pre class="code"><span class="cl"><span class="ln">36</span>	PrepareShutdown();</span><span class="cl"><span class="ln">37</span>}</span><span class="cl"><span class="ln">38</span> </span><span class="cl hl"><span class="ln">39</span>TSharedRef&lt;SWidget&gt; SPIEPreviewWindow::MakeWindowTitleBar(const TSharedRef&lt;SWindow&gt;&amp; Window, const TSharedPtr&lt;SWidget&gt;&amp; CenterContent, EHorizontalAlignment CenterContentAlignment)</span><span class="cl"><span class="ln">40</span>{</span><span class="cl"><span class="ln">41</span>	WindowTitleBar = SNew(SPIEPreviewWindowTitleBar, Window, CenterContent, EHorizontalAlignment::HAlign_Center)</span><span class="cl"><span class="ln">42</span>		.Visibility(EVisibility::SelfHitTestInvisible);</span></pre>
+</div>
+<div class="ev">
+<span class="loc git">UE5 git <a href="https://github.com/EpicGames/UnrealEngine/commit/4bbfdfd4aaea4fae40609a8b7ea195d735c0fec0" target="_blank" rel="noopener">4bbfdfd4aaea</a></span>
+<div class="note">上游切换成应用工厂，解释为什么保留旧虚函数却不自动调用</div>
+</div>
+<h2>迁移处置 <span class="chip d-port">原样移植</span></h2>
+<div class="panel"><p>引擎里仍有兼容的虚函数，用显式窗口参数将原功能限于启动器，即可避免改变其它 Slate 窗口。只在确认 LauncherNG 仍要交付时启用；若不迁启动器，不携带这条补丁。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>照搬 UE4：所有 SWindow 都改走 virtual。旧 SPIEPreviewWindow override 也会被调用，改变与启动器无关的设备预览与窗口行为，甚至影响本来不创建标题栏的窗口。</li><li>只拷贝 STLLauncherWindow 的 override，不改 ConstructWindowInternals：代码能编、调用却一直去默认工厂，启动器仍显示普通标题栏。</li><li>自定义时只返回可见 widget，不调用 SetTitleBar：窗口的 FlashWindow 等通过 IWindowTitleBar 不会作用到该 widget。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>启动器继续使用 STLLauncherWindowTitleBar。UE5 增加受同名宏控制、默认关闭的窗口 opt-in（非项目窗口继续走上游应用工厂）；迁入 LauncherNG 后仅在该窗口开启，接上 IWindowTitleBar。工时不包含 LauncherNG 模块本体迁移。</p><p class="count">宏去留：保留同名宏（UE5 UBT 宏表中声明 <code>XD_TORCHLIGHT_WIDGET_CUSTOMIZE_TITLE_BAR = 1</code>，见 <a href="../ubt.html">UBT 方案</a>）　·　工作量：M (0.5-2d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/SlateCore/Public/Widgets/SWindow.h:271</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/SlateCore/Public/Widgets/SWindow.h:271" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">FArguments 默认不启用，普通窗口仍走工厂。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">266</span>		, _UseOSWindowBorder( false )</span><span class="cl"><span class="ln">267</span>		, _HasCloseButton( true )</span><span class="cl"><span class="ln">268</span>		, _SupportsMaximize( true )</span><span class="cl"><span class="ln">269</span>		, _SupportsMinimize( true )</span><span class="cl"><span class="ln">270</span>		, _ShouldPreserveAspectRatio( false )</span><span class="cl hl"><span class="ln">271</span>		, _CreateTitleBar( true )</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">272</span>		, _SaneWindowPlacement( true )</span><span class="cl"><span class="ln">273</span>		, _LayoutBorder( _Style-&gt;BorderPadding )</span><span class="cl"><span class="ln">274</span>		, _UserResizeBorder(FMargin(5, 5, 5, 5))</span><span class="cl"><span class="ln">275</span>		, _bManualManageDPI( false )</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c466">复制</button></div><pre class="paste" id="c466">#if XD_TORCHLIGHT_WIDGET_CUSTOMIZE_TITLE_BAR
+		, _UseXDTitleBarOverride(false)
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/SlateCore/Public/Widgets/SWindow.h:365</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/SlateCore/Public/Widgets/SWindow.h:365" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">给启用该能力的派生窗口提供参数。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">360</span>		SLATE_ARGUMENT( TOptional&lt;float&gt;, MaxHeight )</span><span class="cl"><span class="ln">361</span> </span><span class="cl"><span class="ln">362</span>		/** True if we should initially create a traditional title bar area.  If false, the user must embed the title</span><span class="cl"><span class="ln">363</span>			area content into the window manually, taking into account platform-specific considerations!  Has no</span><span class="cl"><span class="ln">364</span>			effect for certain types of windows (popups, tool-tips, etc.) */</span><span class="cl hl"><span class="ln">365</span>		SLATE_ARGUMENT( bool, CreateTitleBar )</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">366</span> </span><span class="cl"><span class="ln">367</span>		/** If the window appears off screen or is too large to safely fit this flag will force realistic </span><span class="cl"><span class="ln">368</span>			constraints on the window and bring it back into view. */</span><span class="cl"><span class="ln">369</span>		SLATE_ARGUMENT( bool, SaneWindowPlacement )</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c467">复制</button></div><pre class="paste" id="c467">#if XD_TORCHLIGHT_WIDGET_CUSTOMIZE_TITLE_BAR
+		SLATE_ARGUMENT(bool, UseXDTitleBarOverride)
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/SlateCore/Public/Widgets/SWindow.h:1142</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/SlateCore/Public/Widgets/SWindow.h:1142" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">保存构造参数，保护没有通过常规 Construct 路径设置它的窗口。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">1137</span> </span><span class="cl"><span class="ln">1138</span>	/** Transparency setting for this window */</span><span class="cl"><span class="ln">1139</span>	EWindowTransparency TransparencySupport;</span><span class="cl"><span class="ln">1140</span> </span><span class="cl"><span class="ln">1141</span>	/** True if this window has a title bar */</span><span class="cl hl"><span class="ln">1142</span>	bool bCreateTitleBar : 1;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">1143</span> </span><span class="cl"><span class="ln">1144</span>	/** True if this is a pop up window */</span><span class="cl"><span class="ln">1145</span>	bool bIsPopupWindow : 1;</span><span class="cl"><span class="ln">1146</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c468">复制</button></div><pre class="paste" id="c468">#if XD_TORCHLIGHT_WIDGET_CUSTOMIZE_TITLE_BAR
+	bool bUseXDTitleBarOverride = false;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 4</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/SlateCore/Private/Widgets/SWindow.cpp:274</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/SlateCore/Private/Widgets/SWindow.cpp:274" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">在 ConstructWindowInternals 前读取参数。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">269</span>	this-&gt;bManualManageDPI = InArgs._bManualManageDPI;</span><span class="cl"><span class="ln">270</span> </span><span class="cl"><span class="ln">271</span>	SetCanTick(false);</span><span class="cl"><span class="ln">272</span> </span><span class="cl"><span class="ln">273</span>	// calculate window size from client size</span><span class="cl hl"><span class="ln">274</span>	bCreateTitleBar = InArgs._CreateTitleBar &amp;&amp; !bIsPopupWindow &amp;&amp; Type != EWindowType::CursorDecorator &amp;&amp; !bHasOSWindowBorder;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">275</span> </span><span class="cl"><span class="ln">276</span>	// calculate initial window position</span><span class="cl"><span class="ln">277</span>	FVector2f WindowPosition = InArgs._ScreenPosition;</span><span class="cl"><span class="ln">278</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c469">复制</button></div><pre class="paste" id="c469">#if XD_TORCHLIGHT_WIDGET_CUSTOMIZE_TITLE_BAR
+	bUseXDTitleBarOverride = InArgs._UseXDTitleBarOverride;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 5</span> <span class="opn">替换这些行</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/SlateCore/Private/Widgets/SWindow.cpp:551</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/SlateCore/Private/Widgets/SWindow.cpp:551" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">普通窗口、popup、系统边框仍走上游工厂路径；仅 opt-in 的 Slate 标题栏使用 virtual。</div>
+<div class="codehdr">被替换的原始行（高亮）</div><pre class="code"><span class="cl"><span class="ln">548</span>	Args.CenterContentAlignment = GetTitleAlignment();</span><span class="cl"><span class="ln">549</span>	Args.CloseButtonToolTipText = CloseButtonToolTipText;</span><span class="cl"><span class="ln">550</span> </span><span class="cl hl"><span class="ln">551</span>	TSharedRef&lt;SWidget&gt; TitleBarWidget = FSlateApplicationBase::Get().MakeWindowTitleBar(Args, TitleBar);</span><span class="cl"><span class="ln">552</span> </span><span class="cl"><span class="ln">553</span>	if (bCreateTitleBar)</span><span class="cl"><span class="ln">554</span>	{</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c470">复制</button></div><pre class="paste" id="c470">#if XD_TORCHLIGHT_WIDGET_CUSTOMIZE_TITLE_BAR
+	TSharedRef&lt;SWidget&gt; TitleBarWidget = (bCreateTitleBar &amp;&amp; bUseXDTitleBarOverride)
+		? MakeWindowTitleBar(SharedThis(this), Args.CenterContent, Args.CenterContentAlignment)
+		: FSlateApplicationBase::Get().MakeWindowTitleBar(Args, TitleBar);
+#else
+	TSharedRef&lt;SWidget&gt; TitleBarWidget = FSlateApplicationBase::Get().MakeWindowTitleBar(Args, TitleBar);
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 6</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/TorchlightLauncherNG/Private/Widgets/STLLauncherWindow.cpp:24</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/TorchlightLauncherNG/Private/Widgets/STLLauncherWindow.cpp:24" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">这里是待迁 LauncherNG 源锚点，勿编辑 UE4。复制该窗口到 UE5 的模块后，在此行之后插入下面的启用代码：</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">20</span>    }</span><span class="cl"><span class="ln">21</span>    </span><span class="cl"><span class="ln">22</span>    SWindow::Construct(</span><span class="cl"><span class="ln">23</span>        SWindow::FArguments()</span><span class="cl hl"><span class="ln">24</span>        .CreateTitleBar(true)</span><span class="cl"><span class="ln">25</span>        .bDragAnywhere(InArgs._bDragAnywhere)</span><span class="cl"><span class="ln">26</span>        .IsPopupWindow(false)</span><span class="cl"><span class="ln">27</span>        .IsTopmostWindow(InArgs._bTopmostWindow)</span><span class="cl"><span class="ln">28</span>        .UseOSWindowBorder(false)</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c471">复制</button></div><pre class="paste" id="c471">#if XD_TORCHLIGHT_WIDGET_CUSTOMIZE_TITLE_BAR
+        .UseXDTitleBarOverride(true)
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 7</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/TorchlightLauncherNG/Private/Widgets/STLLauncherWindow.cpp:56-65</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/TorchlightLauncherNG/Private/Widgets/STLLauncherWindow.cpp:56" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">待迁 override 的目标模板：保留现有派生 widget、padding 与图标绑定，先构造并持有 TSharedRef&lt;STLLauncherWindowTitleBar&gt;，调用 SetTitleBar(LauncherTitleBar)，再把同一实例放进 SBox。迁移 widget 自己的 Construct 时把 GetWindowCloseButtonToolTipText() 接到 UE5 SWindowTitleBar 的属性；不是直接修改 UE4。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">52</span>}</span><span class="cl"><span class="ln">53</span> </span><span class="cl"><span class="ln">54</span>END_SLATE_FUNCTION_BUILD_OPTIMIZATION</span><span class="cl"><span class="ln">55</span> </span><span class="cl hl"><span class="ln">56</span>TSharedRef&lt;SWidget&gt; STLLauncherWindow::MakeWindowTitleBar(const TSharedRef&lt;SWindow&gt;&amp; Window, const TSharedPtr&lt;SWidget&gt;&amp; CenterContent, EHorizontalAlignment CenterContentAlignment)</span><span class="cl hl"><span class="ln">57</span>{</span><span class="cl hl"><span class="ln">58</span>    return SNew(SBox)</span><span class="cl hl"><span class="ln">59</span>        .Padding(TitleBarPadding)</span><span class="cl hl"><span class="ln">60</span>        [</span><span class="cl hl"><span class="ln">61</span>            SNew(STLLauncherWindowTitleBar, StaticCastSharedRef&lt;SWindow&gt;(AsShared()), nullptr, EHorizontalAlignment::HAlign_Left)</span><span class="cl hl"><span class="ln">62</span>            .Title(DisplayTitle)</span><span class="cl hl"><span class="ln">63</span>            .ShowAppIcon(bShowApplicationIcon)</span><span class="cl hl"><span class="ln">64</span>        ];</span><span class="cl hl"><span class="ln">65</span>}</span><span class="cl"><span class="ln">66</span> </span><span class="cl"><span class="ln">67</span>void STLLauncherWindow::HandleCultureChanged()</span><span class="cl"><span class="ln">68</span>{</span><span class="cl"><span class="ln">69</span>    RegisterActiveTimer(0.f, FWidgetActiveTimerDelegate::CreateLambda([this](double InCurrentTime, float InDeltaTime) -&gt; EActiveTimerReturnType</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>检查启动器已有背景 overlay、窗口拖动、最小化/关闭、任务栏激活、高 DPI 和文化切换。SetTitleBar 接收 IWindowTitleBar；原 STLLauncherWindowTitleBar 继承 SWindowTitleBar，根 SBox 不实现该接口。</li><li>先迁移 LauncherNG 模块或确认替代 Launcher；未移植之前不把启动器编译通过写成验收结果。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>Win64 Launcher Development：启动独立窗口，确认定制标题、边距、图标；切换语言和 100%/150% DPI，按钮、窗口拖动、FlashWindow 正常。</li><li>相同二进制创建没有 opt-in 的 SWindow、原生边框窗口及 popup；再在宏=0 的编译中核对 Editor 和 Launcher 均走默认工厂，非启动器布局与上游一致。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-01</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 1 个 #if 块（1 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/SlateCore/Private/Widgets/SWindow.cpp:540"><code>Source/Runtime/SlateCore/Private/Widgets/SWindow.cpp</code></a></td><td>540-548</td><td><code>#if XD_TORCHLIGHT_WIDGET_CUSTOMIZE_TITLE_BAR | #else </code></td><td class="count">CL1108564, CL417223</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

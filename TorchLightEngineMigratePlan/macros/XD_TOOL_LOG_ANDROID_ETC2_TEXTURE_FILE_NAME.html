@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_TOOL_LOG_ANDROID_ETC2_TEXTURE_FILE_NAME · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_TOOL_LOG_ANDROID_ETC2_TEXTURE_FILE_NAME</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">ETC2 压缩故障的资产关联日志</p>
+<p><span class="chip d-rework">处置：按新架构重做</span> <span class="chip u-partial">UE5：部分覆盖</span> <span class="chip f-drop">不再声明</span> <span class="chip">工作量 S (&lt;0.5d)</span> <span class="chip">Cook / Pak / DDC / 热更</span> <span class="chip">根因：调试诊断/日志</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildToolsConfiguration.cs:43</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildToolsConfiguration.cs:43" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDToolsFeatures</code> = <b>1</b></div>
+<div>作者</div><div>Ran Qingsen</div>
+<div>定义提交</div><div class="mono">CL959435 · 2022-06-29 · xd_ue4_engine / swarm-07146055-f964-f6ae-e240-1478f63b6527<br><span class="count">[RQS]添加一个小功能，用于根据ETC2压缩崩溃时，相关的资产名称</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">For debug etc2 compress crash bug, log the etc texture file&#x27;s name</pre></div>
+<div>引用规模</div><div>引擎 4 个 #if 块 / 4 行 / 3 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">调试诊断/日志</span></h2>
+<div class="panel"><p><b>为什么存在：</b>CL959435：Android ETC2 Cook 在压缩阶段崩溃时，普通调用栈不指出正在编码哪一个纹理。需要在进入编码前保留资产名便于复查；原 CL 没修编码失败本身，也没改变包中纹理格式。</p><p><b>改动机制：</b>UE4 Debug/Development 给 FTextureBuildSettings 加非序列化的 DebugTexName，两个 BuildSettings 填充路径写 Texture.GetPathName()，TextureCompressorModule 在格式名含 ETC2 时同步前置日志。并发 Cook 只能把最后一行当候选，不能当作唯一故障资产。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildToolsConfiguration.cs:43</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildToolsConfiguration.cs:43" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原宏的定义注释明确只用于诊断。</div>
+<pre class="code"><span class="cl"><span class="ln">40</span>        public static int XD_TOOL_VISUALIZE_LIGHTMAP_MIPS = 0;</span><span class="cl"><span class="ln">41</span> </span><span class="cl"><span class="ln">42</span>        // For debug etc2 compress crash bug, log the etc texture file&#x27;s name</span><span class="cl hl"><span class="ln">43</span>        public static int XD_TOOL_LOG_ANDROID_ETC2_TEXTURE_FILE_NAME = 1;</span><span class="cl"><span class="ln">44</span> </span><span class="cl"><span class="ln">45</span>        // Log the texture settings when cook texture</span><span class="cl"><span class="ln">46</span>        public static int XD_TOOL_LOG_COOK_TEXTURE_GROUP_SETTINGS = 1;</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL959435</span>
+<div class="note">记录 ETC2 压缩崩溃相关资产名。</div>
+<div class="mono count">CL959435 · xd_ue4_engine · 2022-06-29 · swarm-07146055-f964-f6ae-e240-1478f63b6527<br>[RQS]添加一个小功能，用于根据ETC2压缩崩溃时，相关的资产名称</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Developer/TextureCompressor/Public/TextureCompressorModule.h:177</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Developer/TextureCompressor/Public/TextureCompressorModule.h:177" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">仅 Debug/Development 布局。</div>
+<pre class="code"><span class="cl"><span class="ln">174</span>	uint32 bVirtualTextureEnableCompressCrunch : 1;</span><span class="cl"><span class="ln">175</span> </span><span class="cl"><span class="ln">176</span>#if XD_TOOL_LOG_ANDROID_ETC2_TEXTURE_FILE_NAME &amp;&amp; (UE_BUILD_DEBUG || UE_BUILD_DEVELOPMENT)</span><span class="cl hl"><span class="ln">177</span>    FString DebugTexName;</span><span class="cl"><span class="ln">178</span>#endif</span><span class="cl"><span class="ln">179</span> </span><span class="cl"><span class="ln">180</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Private/TextureDerivedData.cpp:566</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/TextureDerivedData.cpp:566" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">目标纹理名填充入口之一。</div>
+<pre class="code"><span class="cl"><span class="ln">563</span>			}</span><span class="cl"><span class="ln">564</span> </span><span class="cl"><span class="ln">565</span>#if XD_TOOL_LOG_ANDROID_ETC2_TEXTURE_FILE_NAME &amp;&amp; (UE_BUILD_DEBUG || UE_BUILD_DEVELOPMENT)</span><span class="cl hl"><span class="ln">566</span>            OutSettings.DebugTexName = Texture.GetPathName();</span><span class="cl"><span class="ln">567</span>#endif</span><span class="cl"><span class="ln">568</span>		}</span><span class="cl"><span class="ln">569</span>	}</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Engine/Private/TextureDerivedData.cpp:597</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/TextureDerivedData.cpp:597" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">第二个派生设置填充。</div>
+<pre class="code"><span class="cl"><span class="ln">594</span>			}</span><span class="cl"><span class="ln">595</span> </span><span class="cl"><span class="ln">596</span>#if XD_TOOL_LOG_ANDROID_ETC2_TEXTURE_FILE_NAME &amp;&amp; (UE_BUILD_DEBUG || UE_BUILD_DEVELOPMENT)</span><span class="cl hl"><span class="ln">597</span>            OutSettings.DebugTexName = Texture.GetPathName();</span><span class="cl"><span class="ln">598</span>#endif</span><span class="cl"><span class="ln">599</span>		}</span><span class="cl"><span class="ln">600</span>	}</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Developer/TextureCompressor/Private/TextureCompressorModule.cpp:2152</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Developer/TextureCompressor/Private/TextureCompressorModule.cpp:2152" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">进入实际压缩前打印，未改 codec。</div>
+<pre class="code"><span class="cl"><span class="ln">2149</span>#if XD_TOOL_LOG_ANDROID_ETC2_TEXTURE_FILE_NAME &amp;&amp; (UE_BUILD_DEBUG || UE_BUILD_DEVELOPMENT)</span><span class="cl"><span class="ln">2150</span>    if (Settings.TextureFormatName.ToString().Contains(TEXT(&quot;ETC2&quot;)))</span><span class="cl"><span class="ln">2151</span>    {</span><span class="cl hl"><span class="ln">2152</span>        UE_LOG(LogTextureCompressor, Display, TEXT(&quot;Compress ETC2 Texture %s&quot;), *Settings.DebugTexName);</span><span class="cl"><span class="ln">2153</span>    }</span><span class="cl"><span class="ln">2154</span>#endif </span><span class="cl"><span class="ln">2155</span> </span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-partial">部分覆盖</span></h2>
+<div class="panel"><p>5.8.4 有现成的 DebugTexturePathName 参数，ETC2 编码方法尚未使用它；DDC1 通常传真实对象路径。TextureBuildFunction 的 DDC2/worker 路径传 Context.GetName，源码注明可能是 build.action 名字，不能假设是 UObject 路径。现有失败日志可辅助，不等价于旧逐次前置日志。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Developer/TextureFormatETC2/Private/TextureFormatETC2.cpp:411</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Developer/TextureFormatETC2/Private/TextureFormatETC2.cpp:411" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">codec 已有非拥有视图参数和 mip index/count。</div>
+<pre class="code"><span class="cl"><span class="ln">408</span>		int32 InMip0NumSlicesNoDepth,</span><span class="cl"><span class="ln">409</span>		int32 InMipIndex,</span><span class="cl"><span class="ln">410</span>		int32 InMipCount,</span><span class="cl hl"><span class="ln">411</span>		FStringView DebugTexturePathName,</span><span class="cl"><span class="ln">412</span>		bool bImageHasAlphaChannel,</span><span class="cl"><span class="ln">413</span>		FCompressedImage2D&amp; OutCompressedImage</span><span class="cl"><span class="ln">414</span>		) const override</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Developer/TextureFormatETC2/Private/TextureFormatETC2.cpp:429</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Developer/TextureFormatETC2/Private/TextureFormatETC2.cpp:429" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">旧需求应在这条调用前可观测。</div>
+<pre class="code"><span class="cl"><span class="ln">426</span>			TArray64&lt;uint8&gt; CompressedSliceData;</span><span class="cl"><span class="ln">427</span>			</span><span class="cl"><span class="ln">428</span>			const FLinearColor * SlicePixels = Image.AsRGBA32F().GetData() + SliceIndex * SliceSize;</span><span class="cl hl"><span class="ln">429</span>			bCompressionSucceeded = CompressImageUsingEtc2comp(</span><span class="cl"><span class="ln">430</span>				const_cast&lt;FLinearColor *&gt;(SlicePixels),</span><span class="cl"><span class="ln">431</span>				CompressedPixelFormat,</span><span class="cl"><span class="ln">432</span>				Image.SizeX,</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/TextureDerivedDataTask.cpp:1288</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/TextureDerivedDataTask.cpp:1288" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">DDC1 任务保存对象路径供 BuildTexture；:1111 传给 compressor。</div>
+<pre class="code"><span class="cl"><span class="ln">1285</span>	, ImageWrapper(nullptr)</span><span class="cl"><span class="ln">1286</span>	, DerivedData(InDerivedData)</span><span class="cl"><span class="ln">1287</span>	, Texture(*InTexture)</span><span class="cl hl"><span class="ln">1288</span>	, TexturePathName(InTexture-&gt;GetPathName())</span><span class="cl"><span class="ln">1289</span>	, CacheFlags(InCacheFlags)</span><span class="cl"><span class="ln">1290</span>	, bSucceeded(false)</span><span class="cl"><span class="ln">1291</span>{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Developer/TextureBuild/Private/TextureBuildFunction.cpp:546</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Developer/TextureBuild/Private/TextureBuildFunction.cpp:546" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">后台字段需与前端 job 建关联，不伪装资产名。</div>
+<pre class="code"><span class="cl"><span class="ln">543</span>	const int32 SourceMip0SizeY = SourceMips[0].SizeY;</span><span class="cl"><span class="ln">544</span>	bool bHasCompositeSource = AssociatedNormalSourceMips.Num() &gt; 0;</span><span class="cl"><span class="ln">545</span> </span><span class="cl hl"><span class="ln">546</span>	// @todo Oodle : Context.GetName() is the &quot;build.action&quot; file name, we want the Texture name</span><span class="cl"><span class="ln">547</span>	//		(we want to log *both* not one or the other)</span><span class="cl"><span class="ln">548</span> </span><span class="cl"><span class="ln">549</span>	UE_LOGF(LogTextureBuildFunction, Display, &quot;Compressing [%ls] from %dx%d (%d slices, %d mips) to %ls...%ls%ls%ls%ls%ls RequiredMemory=%.3f MB&quot;, </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Developer/TextureBuild/Private/TextureBuildFunction.cpp:621</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Developer/TextureBuild/Private/TextureBuildFunction.cpp:621" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">传给 compressor 的现有上下文。</div>
+<pre class="code"><span class="cl"><span class="ln">618</span>		SourceMips,</span><span class="cl"><span class="ln">619</span>		AssociatedNormalSourceMips,</span><span class="cl"><span class="ln">620</span>		BuildSettings,</span><span class="cl hl"><span class="ln">621</span>		Context.GetName(),</span><span class="cl"><span class="ln">622</span>		CompressedMips,</span><span class="cl"><span class="ln">623</span>		NumMipsInTail,</span><span class="cl"><span class="ln">624</span>		ExtData,</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Developer/TextureCompressor/Private/TextureCompressorModule.cpp:3551</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Developer/TextureCompressor/Private/TextureCompressorModule.cpp:3551" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">最终转给 TextureFormat codec。</div>
+<pre class="code"><span class="cl"><span class="ln">3548</span>					Mip0NumSlicesNoDepth,</span><span class="cl"><span class="ln">3549</span>					MipIndex,</span><span class="cl"><span class="ln">3550</span>					OutMips.Num(),</span><span class="cl hl"><span class="ln">3551</span>					DebugTexturePathName,</span><span class="cl"><span class="ln">3552</span>					bImageHasAlphaChannel,</span><span class="cl"><span class="ln">3553</span>					ExtData,</span><span class="cl"><span class="ln">3554</span>					OutMips[MipIndex]</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-rework">按新架构重做</span></h2>
+<div class="panel"><p>将诊断集中到 ETC2 codec 并受日志级别控制，复用现有参数和 DDC job 关联；没有必要给 UBT 或序列化的压缩设置加字段。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>照搬 DebugTexName 到 FTextureBuildSettings/序列化，以路径区分 DerivedData key 会让相同内容失去缓存复用；在泛用 compressor 对格式名做 Contains 也会误纳入命名相似的编码。</li><li>用全局 CurrentTextureName 或最后一行日志断言资产：并发 mip/slice 或独立 worker 会交错。把 build.action 名当 /Game 对象更会误定位。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>先用上游现有 trace/job 复查；缺少压缩前诊断时，只在 ETC2 自己的 CompressImage 前置一条可选 Verbose 日志，用 job 标识和 mip 关联。不要影响 cook 输出和 key。</p><p class="count">宏去留：不再声明（UE5 UBT 宏表中不再声明）　·　工作量：S (&lt;0.5d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Developer/TextureFormatETC2/Private/TextureFormatETC2.cpp:420</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Developer/TextureFormatETC2/Private/TextureFormatETC2.cpp:420" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">在实际 encode 前，只在调试构建与日志类别启用时执行。记录为 label（DDC2 可不是对象路径）。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">416</span>		const FImage&amp; Image = InImage;</span><span class="cl"><span class="ln">417</span>		// Source is expected to be F32 linear color</span><span class="cl"><span class="ln">418</span>		check(Image.Format == ERawImageFormat::RGBA32F);</span><span class="cl"><span class="ln">419</span> </span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">420</span>		EPixelFormat CompressedPixelFormat = GetEncodedPixelFormat(BuildSettings, bImageHasAlphaChannel);</span><span class="cl"><span class="ln">421</span> </span><span class="cl"><span class="ln">422</span>		bool bCompressionSucceeded = true;</span><span class="cl"><span class="ln">423</span>		int64 SliceSize = Image.GetSliceNumPixels();</span><span class="cl"><span class="ln">424</span>		for (int32 SliceIndex = 0; SliceIndex &lt; Image.NumSlices &amp;&amp; bCompressionSucceeded; ++SliceIndex)</span><span class="cl"><span class="ln">425</span>		{</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c636">复制</button></div><pre class="paste" id="c636">#if UE_BUILD_DEBUG || UE_BUILD_DEVELOPMENT
+		const FStringView TextureLabel = DebugTexturePathName.IsEmpty() ? FStringView(TEXT(&quot;&lt;unlabeled&gt;&quot;)) : DebugTexturePathName;
+		UE_LOGF(LogTextureFormatETC2, Verbose, &quot;ETC2 encode label=%.*ls mip=%d/%d size=%dx%d slices=%d&quot;,
+			TextureLabel.Len(), TextureLabel.GetData(), InMipIndex, InMipCount, Image.SizeX, Image.SizeY, Image.NumSlices);
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Engine/Private/TextureDerivedDataTask.cpp:1288</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Engine/Private/TextureDerivedDataTask.cpp:1288" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">本地 DDC1 验证全包/对象路径；报告携带工单使用的实际任务标识和并发参数。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">1284</span>	: Compressor(InCompressor)</span><span class="cl"><span class="ln">1285</span>	, ImageWrapper(nullptr)</span><span class="cl"><span class="ln">1286</span>	, DerivedData(InDerivedData)</span><span class="cl"><span class="ln">1287</span>	, Texture(*InTexture)</span><span class="cl hl"><span class="ln">1288</span>	, TexturePathName(InTexture-&gt;GetPathName())</span><span class="cl"><span class="ln">1289</span>	, CacheFlags(InCacheFlags)</span><span class="cl"><span class="ln">1290</span>	, bSucceeded(false)</span><span class="cl"><span class="ln">1291</span>{</span><span class="cl"><span class="ln">1292</span>	check(DerivedData);</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Developer/TextureBuild/Private/TextureBuildFunction.cpp:621</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Developer/TextureBuild/Private/TextureBuildFunction.cpp:621" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">如需 worker crash 关联，在 build 调度端记录 build definition/action id 与资产路径映射；worker 收集自身日志。不要把路径串写进 BuildDefinition 的计算输入。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">617</span>	bool bBuildSucceeded = TextureCompressorModule.BuildTexture(</span><span class="cl"><span class="ln">618</span>		SourceMips,</span><span class="cl"><span class="ln">619</span>		AssociatedNormalSourceMips,</span><span class="cl"><span class="ln">620</span>		BuildSettings,</span><span class="cl hl"><span class="ln">621</span>		Context.GetName(),</span><span class="cl"><span class="ln">622</span>		CompressedMips,</span><span class="cl"><span class="ln">623</span>		NumMipsInTail,</span><span class="cl"><span class="ln">624</span>		ExtData,</span><span class="cl"><span class="ln">625</span>		&amp;BuildMetadata</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 4</span> <span class="opn">删除这些行</span>
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildToolsConfiguration.cs:43</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildToolsConfiguration.cs:43" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">UE5 UBT 表不声明此宏；仅定位 UE4 定义，不更改旧仓。</div>
+<div class="codehdr">需删除的行（高亮）</div><pre class="code"><span class="cl"><span class="ln">40</span>        public static int XD_TOOL_VISUALIZE_LIGHTMAP_MIPS = 0;</span><span class="cl"><span class="ln">41</span> </span><span class="cl"><span class="ln">42</span>        // For debug etc2 compress crash bug, log the etc texture file&#x27;s name</span><span class="cl hl"><span class="ln">43</span>        public static int XD_TOOL_LOG_ANDROID_ETC2_TEXTURE_FILE_NAME = 1;</span><span class="cl"><span class="ln">44</span> </span><span class="cl"><span class="ln">45</span>        // Log the texture settings when cook texture</span><span class="cl"><span class="ln">46</span>        public static int XD_TOOL_LOG_COOK_TEXTURE_GROUP_SETTINGS = 1;</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>编解码是不同阶段；不把 DecodeImage 的失败日志当成功捕获压缩入口。不提高默认日志级别，无需修改打包或 Android RHI。</li><li>命中冷/热 DDC 会改变是否实际进 codec。独立 worker 日志可能从单独进程收集；打开 Cook parent 的 LogCmds 不保证 child 继承。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>在 Android ETC2 目标首次 Cook 两张 basename 相同、包路径不同的测试纹理，启用 LogTextureFormatETC2 Verbose 观察全路径/动作、mip/尺寸；ASTC 对照不应打印。分别确认本地和实际 worker 的 job 映射、并发顺序不影响定位。</li><li>热 DDC 无重新压缩和日志是预期；比较启停日志配置前后的源、格式、Cook hash/DDC 行为，不得改变可加载纹理。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-01</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 4 个 #if 块（3 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Developer/TextureCompressor/Private/TextureCompressorModule.cpp:2149"><code>Source/Developer/TextureCompressor/Private/TextureCompressorModule.cpp</code></a></td><td>2149-2154</td><td><code>#if XD_TOOL_LOG_ANDROID_ETC2_TEXTURE_FILE_NAME &amp;&amp; (UE_BUILD_DEBUG || UE_BUILD_DEVELOPMENT)</code></td><td class="count">CL959435</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Developer/TextureCompressor/Public/TextureCompressorModule.h:176"><code>Source/Developer/TextureCompressor/Public/TextureCompressorModule.h</code></a></td><td>176-178</td><td><code>#if XD_TOOL_LOG_ANDROID_ETC2_TEXTURE_FILE_NAME &amp;&amp; (UE_BUILD_DEBUG || UE_BUILD_DEVELOPMENT)</code></td><td class="count">CL959435</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/TextureDerivedData.cpp:565"><code>Source/Runtime/Engine/Private/TextureDerivedData.cpp</code></a></td><td>565-567</td><td><code>#if XD_TOOL_LOG_ANDROID_ETC2_TEXTURE_FILE_NAME &amp;&amp; (UE_BUILD_DEBUG || UE_BUILD_DEVELOPMENT)</code></td><td class="count">CL959435</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Engine/Private/TextureDerivedData.cpp:596"><code>Source/Runtime/Engine/Private/TextureDerivedData.cpp</code></a></td><td>596-598</td><td><code>#if XD_TOOL_LOG_ANDROID_ETC2_TEXTURE_FILE_NAME &amp;&amp; (UE_BUILD_DEBUG || UE_BUILD_DEVELOPMENT)</code></td><td class="count">CL959435</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

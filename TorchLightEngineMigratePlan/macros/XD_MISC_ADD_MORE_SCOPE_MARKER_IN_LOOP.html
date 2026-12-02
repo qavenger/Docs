@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_MISC_ADD_MORE_SCOPE_MARKER_IN_LOOP · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_MISC_ADD_MORE_SCOPE_MARKER_IN_LOOP</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">安卓帧循环三个性能观测点</p>
+<p><span class="chip d-rework">处置：按新架构重做</span> <span class="chip u-partial">UE5：部分覆盖</span> <span class="chip f-keep">保留同名宏 = 1</span> <span class="chip">工作量 S (&lt;0.5d)</span> <span class="chip">内存 / LLM / 性能分析</span> <span class="chip">根因：调试诊断/日志</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:59</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:59" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDNewInterfaces</code> = <b>1</b></div>
+<div>作者</div><div>Ran Qingsen</div>
+<div>定义提交</div><div class="mono">CL908208 · 2022-05-20 · xd_ue4_engine / swarm-07146055-f964-f6ae-e240-1478f63b6527<br><span class="count">【RQS】为了定位类似9帧战神问题，添加更多的Perf Marker</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">In order to profiling engine loop data, add more profiling markers</pre></div>
+<div>引用规模</div><div>引擎 3 个 #if 块 / 3 行 / 3 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">调试诊断/日志</span></h2>
+<div class="panel"><p><b>为什么存在：</b>CL908208 为定位安卓持续低帧瓶颈（提交称“9帧战神”），需要把设备统计、事件队列处理以及调试控制台 JNI 操作从大帧开销里单独拆开。</p><p><b>改动机制：</b>三个既有函数加 QUICK_SCOPE_CYCLE_COUNTER；安卓统计只在频率门控通过后计时，不改变线程、等待、采样频率或 Java 调用。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:59</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:59" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">UE4 生效值。</div>
+<pre class="code"><span class="cl"><span class="ln">56</span>        public static int XD_EXT_TOGGLE_SKELETAL_MESH_PHYSICX_STATUS = 1;</span><span class="cl"><span class="ln">57</span> </span><span class="cl"><span class="ln">58</span>        // In order to profiling engine loop data, add more profiling markers</span><span class="cl hl"><span class="ln">59</span>        public static int XD_MISC_ADD_MORE_SCOPE_MARKER_IN_LOOP = 1;</span><span class="cl"><span class="ln">60</span> </span><span class="cl"><span class="ln">61</span>        // ValidateExclusiveDepthStencilAccess::ensureMsg(false), we pop-up a msg box for attach debugger</span><span class="cl"><span class="ln">62</span>        public static int XD_MISC_POP_UP_ERROR_MSG_BOX_WHEN_DEPTH_ACESS_UNMATCH = 0;</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL908208</span>
+<div class="note">针对低帧瓶颈加 Perf Marker。</div>
+<div class="mono count">CL908208 · xd_ue4_engine · 2022-05-20 · swarm-07146055-f964-f6ae-e240-1478f63b6527<br>【RQS】为了定位类似9帧战神问题，添加更多的Perf Marker</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Core/Private/Android/AndroidStats.cpp:114-121</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Android/AndroidStats.cpp:114" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">先做旧频率早退，再进入补的统计区间。</div>
+<pre class="code"><span class="cl"><span class="ln">111</span> </span><span class="cl"><span class="ln">112</span>void FAndroidStats::UpdateAndroidStats()</span><span class="cl"><span class="ln">113</span>{</span><span class="cl hl"><span class="ln">114</span>	if (GAndroidCPUStatsUpdateRate &lt;= 0.0f)</span><span class="cl hl"><span class="ln">115</span>	{</span><span class="cl hl"><span class="ln">116</span>		return;</span><span class="cl hl"><span class="ln">117</span>	}</span><span class="cl hl"><span class="ln">118</span> </span><span class="cl hl"><span class="ln">119</span>#if XD_MISC_ADD_MORE_SCOPE_MARKER_IN_LOOP</span><span class="cl hl"><span class="ln">120</span>    QUICK_SCOPE_CYCLE_COUNTER(STAT_FAndroidStats_UpdateAndroidStats);</span><span class="cl hl"><span class="ln">121</span>#endif</span><span class="cl"><span class="ln">122</span> </span><span class="cl"><span class="ln">123</span>	static float CPUTemp = 0.0f;</span><span class="cl"><span class="ln">124</span>	static uint64 LastCollectionTime = FPlatformTime::Cycles64();</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Launch/Private/Android/AndroidEventManager.cpp:71</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Launch/Private/Android/AndroidEventManager.cpp:71" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">包含事件 tick 及尾部等待。</div>
+<pre class="code"><span class="cl"><span class="ln">68</span>void FAppEventManager::Tick()</span><span class="cl"><span class="ln">69</span>{</span><span class="cl"><span class="ln">70</span>#if XD_MISC_ADD_MORE_SCOPE_MARKER_IN_LOOP</span><span class="cl hl"><span class="ln">71</span>    QUICK_SCOPE_CYCLE_COUNTER(STAT_FAppEventManager_Tick);</span><span class="cl"><span class="ln">72</span>#endif</span><span class="cl"><span class="ln">73</span> </span><span class="cl"><span class="ln">74</span>	check(IsInGameThread());</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:897</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:897" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">从 Native 入口计算 JNI/控制台调用时间。</div>
+<pre class="code"><span class="cl"><span class="ln">894</span>void AndroidThunkCpp_ShowConsoleWindow()</span><span class="cl"><span class="ln">895</span>{</span><span class="cl"><span class="ln">896</span>#if XD_MISC_ADD_MORE_SCOPE_MARKER_IN_LOOP</span><span class="cl hl"><span class="ln">897</span>    QUICK_SCOPE_CYCLE_COUNTER(STAT_AndroidThunkCpp_ShowConsoleWindow);</span><span class="cl"><span class="ln">898</span>#endif</span><span class="cl"><span class="ln">899</span> </span><span class="cl"><span class="ln">900</span>	if (JNIEnv* Env = FAndroidApplication::GetJavaEnv())</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-partial">部分覆盖</span></h2>
+<div class="panel"><p>目标 AndroidStats 已为前台提交区段与后台采样区段加同名 SCOPED_NAMED_EVENT；GPUStats 位于前者之前。AppEventManager::Tick 和 ShowConsoleWindow 仍有原生代码但入口未提供同类 CPU 区间，不重复搬 Stats。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Android/AndroidStats.cpp:337-342</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Android/AndroidStats.cpp:337" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">已有前台 scope。</div>
+<pre class="code"><span class="cl"><span class="ln">334</span>{</span><span class="cl"><span class="ln">335</span>#if CSV_PROFILER || STATS</span><span class="cl"><span class="ln">336</span>	UpdateGPUStats();</span><span class="cl hl"><span class="ln">337</span>	SCOPED_NAMED_EVENT(UpdateAndroidStats, FColor::Green);</span><span class="cl hl"><span class="ln">338</span> </span><span class="cl hl"><span class="ln">339</span>	if (GAndroidCPUStatsUpdateRate &lt;= 0.0f)</span><span class="cl hl"><span class="ln">340</span>	{</span><span class="cl hl"><span class="ln">341</span>		return;</span><span class="cl hl"><span class="ln">342</span>	}</span><span class="cl"><span class="ln">343</span> </span><span class="cl"><span class="ln">344</span>	static UE::FMutex CSVStatsLock;</span><span class="cl"><span class="ln">345</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Android/AndroidStats.cpp:368-370</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Android/AndroidStats.cpp:368" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">采样转到后台；内有同名例程。</div>
+<pre class="code"><span class="cl"><span class="ln">365</span>	LastCollectionTime = CurrentTime;</span><span class="cl"><span class="ln">366</span> </span><span class="cl"><span class="ln">367</span>	// Run everything in a background task thread so that long system calls won&#x27;t lock up game thread</span><span class="cl hl"><span class="ln">368</span>	UE::Tasks::Launch(UE_SOURCE_LOCATION, []()</span><span class="cl hl"><span class="ln">369</span>	{</span><span class="cl hl"><span class="ln">370</span>		SCOPED_NAMED_EVENT(UpdateAndroidStats, FColor::Green);</span><span class="cl"><span class="ln">371</span> </span><span class="cl"><span class="ln">372</span>		constexpr int32 MaxCoresStatsSupport = 16;</span><span class="cl"><span class="ln">373</span>		int32 NumCores = FMath::Min(FAndroidMisc::NumberOfCores(), MaxCoresStatsSupport);</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Launch/Private/Android/AndroidEventManager.cpp:111-117</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Launch/Private/Android/AndroidEventManager.cpp:111" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">保留 GT 队列消费。</div>
+<pre class="code"><span class="cl"><span class="ln">108</span>}</span><span class="cl"><span class="ln">109</span> </span><span class="cl"><span class="ln">110</span> </span><span class="cl hl"><span class="ln">111</span>void FAppEventManager::Tick()</span><span class="cl hl"><span class="ln">112</span>{</span><span class="cl hl"><span class="ln">113</span>	check(IsInGameThread());</span><span class="cl hl"><span class="ln">114</span>	while (!Queue.IsEmpty())</span><span class="cl hl"><span class="ln">115</span>	{</span><span class="cl hl"><span class="ln">116</span>		FAppEventPacket Event = DequeueAppEvent();</span><span class="cl hl"><span class="ln">117</span>		STANDALONE_DEBUG_LOGf(LogAndroidEvents, TEXT(&quot;FAppEventManager::Tick processing, %d&quot;), int(Event.State));</span><span class="cl"><span class="ln">118</span> </span><span class="cl"><span class="ln">119</span>		switch (Event.State)</span><span class="cl"><span class="ln">120</span>		{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Launch/Private/Android/AndroidEventManager.cpp:214</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Launch/Private/Android/AndroidEventManager.cpp:214" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">暂停耗时在 tick 内。</div>
+<pre class="code"><span class="cl"><span class="ln">211</span>	if (!bRunning) // &amp;&amp; !FAndroidMisc::UseNewWindowBehavior()) // TODO: stalling GT here could be optional</span><span class="cl"><span class="ln">212</span>	{</span><span class="cl"><span class="ln">213</span>		STANDALONE_DEBUG_LOGf(LogAndroidEvents, TEXT(&quot;FAppEventManager::Tick EventHandlerEvent Wait &quot;));</span><span class="cl hl"><span class="ln">214</span>		EventHandlerEvent-&gt;Wait();</span><span class="cl"><span class="ln">215</span>		STANDALONE_DEBUG_LOGf(LogAndroidEvents, TEXT(&quot;FAppEventManager::Tick EventHandlerEvent DONE Wait &quot;));</span><span class="cl"><span class="ln">216</span>	}</span><span class="cl"><span class="ln">217</span>}</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:1111-1117</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:1111" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原生调用仍存在。</div>
+<pre class="code"><span class="cl"><span class="ln">1108</span>	return Result;</span><span class="cl"><span class="ln">1109</span>}</span><span class="cl"><span class="ln">1110</span> </span><span class="cl hl"><span class="ln">1111</span>void AndroidThunkCpp_ShowConsoleWindow()</span><span class="cl hl"><span class="ln">1112</span>{</span><span class="cl hl"><span class="ln">1113</span>	if (JNIEnv* Env = FAndroidApplication::GetJavaEnv())</span><span class="cl hl"><span class="ln">1114</span>	{</span><span class="cl hl"><span class="ln">1115</span>		// figure out all the possible texture formats that are allowed</span><span class="cl hl"><span class="ln">1116</span>		TArray&lt;FString&gt; PossibleTargetPlatforms;</span><span class="cl hl"><span class="ln">1117</span>		FPlatformMisc::GetValidTargetPlatforms(PossibleTargetPlatforms);</span><span class="cl"><span class="ln">1118</span> </span><span class="cl"><span class="ln">1119</span>		// separate the format suffixes with commas</span><span class="cl"><span class="ln">1120</span>		FString ConsoleText;</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-rework">按新架构重做</span></h2>
+<div class="panel"><p>现有 trace 覆盖一处且统计模型已异步化；仅把其余两个原生空白换成 Insights CPU events，仍用旧宏隔离诊断增量。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>在每条安卓事件或每个 JNI 字符串上加日志计时：事件数量会放大运行成本，改变被测帧。</li><li>把前台和后台同名 Stats scope 累加当作 GT 阻塞，或认为 JNI native scope 包含 Java 异步 UI 完成：都混淆线程和时间边界。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>固定版 Stats 不补旧 STAT；在 Android EventManager 与 AndroidJNI 的原生入口加两个条件 trace scope。</p><p class="count">宏去留：保留同名宏（UE5 UBT 宏表中声明 <code>XD_MISC_ADD_MORE_SCOPE_MARKER_IN_LOOP = 1</code>，见 <a href="../ubt.html">UBT 方案</a>）　·　工作量：S (&lt;0.5d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Core/Private/Android/AndroidStats.cpp:337</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Core/Private/Android/AndroidStats.cpp:337" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">采 `cpu` 和 named events；分线程看。GPU 更新需额外定位 UpdateGPUStats，不调整本宏范围。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">333</span>void FAndroidStats::UpdateAndroidStats()</span><span class="cl"><span class="ln">334</span>{</span><span class="cl"><span class="ln">335</span>#if CSV_PROFILER || STATS</span><span class="cl"><span class="ln">336</span>	UpdateGPUStats();</span><span class="cl hl"><span class="ln">337</span>	SCOPED_NAMED_EVENT(UpdateAndroidStats, FColor::Green);</span><span class="cl"><span class="ln">338</span> </span><span class="cl"><span class="ln">339</span>	if (GAndroidCPUStatsUpdateRate &lt;= 0.0f)</span><span class="cl"><span class="ln">340</span>	{</span><span class="cl"><span class="ln">341</span>		return;</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Launch/Private/Android/AndroidEventManager.cpp:3</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Launch/Private/Android/AndroidEventManager.cpp:3" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">显式 CPU trace 头。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">1</span>// Copyright Epic Games, Inc. All Rights Reserved.</span><span class="cl"><span class="ln">2</span> </span><span class="cl hl"><span class="ln">3</span>#include &quot;Android/AndroidEventManager.h&quot;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">4</span> </span><span class="cl"><span class="ln">5</span>#if USE_ANDROID_EVENTS</span><span class="cl"><span class="ln">6</span>#include &quot;Android/AndroidApplication.h&quot;</span><span class="cl"><span class="ln">7</span>#include &quot;AudioDevice.h&quot;</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c203">复制</button></div><pre class="paste" id="c203">#if XD_MISC_ADD_MORE_SCOPE_MARKER_IN_LOOP &amp;&amp; !UE_BUILD_SHIPPING
+#include &quot;ProfilingDebugging/CpuProfilerTrace.h&quot;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Launch/Private/Android/AndroidEventManager.cpp:113</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Launch/Private/Android/AndroidEventManager.cpp:113" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">在函数最外层，覆盖尾部阻塞。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">109</span> </span><span class="cl"><span class="ln">110</span> </span><span class="cl"><span class="ln">111</span>void FAppEventManager::Tick()</span><span class="cl"><span class="ln">112</span>{</span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">113</span>	check(IsInGameThread());</span><span class="cl"><span class="ln">114</span>	while (!Queue.IsEmpty())</span><span class="cl"><span class="ln">115</span>	{</span><span class="cl"><span class="ln">116</span>		FAppEventPacket Event = DequeueAppEvent();</span><span class="cl"><span class="ln">117</span>		STANDALONE_DEBUG_LOGf(LogAndroidEvents, TEXT(&quot;FAppEventManager::Tick processing, %d&quot;), int(Event.State));</span><span class="cl"><span class="ln">118</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c204">复制</button></div><pre class="paste" id="c204">#if XD_MISC_ADD_MORE_SCOPE_MARKER_IN_LOOP &amp;&amp; !UE_BUILD_SHIPPING
+	TRACE_CPUPROFILER_EVENT_SCOPE(XD_AndroidAppEventTick);
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 4</span> <span class="opn">在此行之后插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:3</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:3" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">显式 CPU trace 头。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">1</span>// Copyright Epic Games, Inc. All Rights Reserved.</span><span class="cl"><span class="ln">2</span> </span><span class="cl hl"><span class="ln">3</span>#include &quot;Android/AndroidJNI.h&quot;</span><span class="cl ins"><span class="ln">＋</span>▲ 在此处插入下方代码</span><span class="cl"><span class="ln">4</span> </span><span class="cl"><span class="ln">5</span>#if USE_ANDROID_JNI</span><span class="cl"><span class="ln">6</span>#include &quot;Android/AndroidApplication.h&quot;</span><span class="cl"><span class="ln">7</span>#include &quot;Android/AndroidInputInterface.h&quot;</span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c205">复制</button></div><pre class="paste" id="c205">#if XD_MISC_ADD_MORE_SCOPE_MARKER_IN_LOOP &amp;&amp; !UE_BUILD_SHIPPING
+#include &quot;ProfilingDebugging/CpuProfilerTrace.h&quot;
+#endif</pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 5</span> <span class="opn">在此行之前插入</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:1113</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:1113" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">可看 native JNI 路径；不声称计到 Java UI 线程。</div>
+<div class="codehdr">目标位置上下文（只读预览）</div><pre class="code"><span class="cl"><span class="ln">1109</span>}</span><span class="cl"><span class="ln">1110</span> </span><span class="cl"><span class="ln">1111</span>void AndroidThunkCpp_ShowConsoleWindow()</span><span class="cl"><span class="ln">1112</span>{</span><span class="cl ins"><span class="ln">＋</span>▼ 在此处插入下方代码</span><span class="cl hl"><span class="ln">1113</span>	if (JNIEnv* Env = FAndroidApplication::GetJavaEnv())</span><span class="cl"><span class="ln">1114</span>	{</span><span class="cl"><span class="ln">1115</span>		// figure out all the possible texture formats that are allowed</span><span class="cl"><span class="ln">1116</span>		TArray&lt;FString&gt; PossibleTargetPlatforms;</span><span class="cl"><span class="ln">1117</span>		FPlatformMisc::GetValidTargetPlatforms(PossibleTargetPlatforms);</span><span class="cl"><span class="ln">1118</span> </span></pre>
+<div class="codehdr">可复制代码 <button class="copy btn" data-target="c206">复制</button></div><pre class="paste" id="c206">#if XD_MISC_ADD_MORE_SCOPE_MARKER_IN_LOOP &amp;&amp; !UE_BUILD_SHIPPING
+	TRACE_CPUPROFILER_EVENT_SCOPE(XD_AndroidShowConsole);
+#endif</pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>保持低帧现场复现所用的 Stats 配置不变；Console 仅在目标支持时触发。CPU channel 关时不误认丢了调用。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>Android Development 用 `-trace=cpu,frame -statnamedevents` 复现前后台切换、Stats 采集和打开调试控制台，查看 GD/后台分别显示，暂停的等待包含在事件 tick 内；对照宏关版。</li><li>端上采集有/无 trace 的帧时间，不改变事件处理顺序、配置读取、等待次数；Shipping 不产生新增事件。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-02</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 3 个 #if 块（3 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Core/Private/Android/AndroidStats.cpp:119"><code>Source/Runtime/Core/Private/Android/AndroidStats.cpp</code></a></td><td>119-121</td><td><code>#if XD_MISC_ADD_MORE_SCOPE_MARKER_IN_LOOP</code></td><td class="count">CL908208</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Launch/Private/Android/AndroidEventManager.cpp:70"><code>Source/Runtime/Launch/Private/Android/AndroidEventManager.cpp</code></a></td><td>70-72</td><td><code>#if XD_MISC_ADD_MORE_SCOPE_MARKER_IN_LOOP</code></td><td class="count">CL908208</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/Launch/Private/Android/AndroidJNI.cpp:896"><code>Source/Runtime/Launch/Private/Android/AndroidJNI.cpp</code></a></td><td>896-898</td><td><code>#if XD_MISC_ADD_MORE_SCOPE_MARKER_IN_LOOP</code></td><td class="count">CL908208</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_MISC_PHYSX_UP_TO_342 · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_MISC_PHYSX_UP_TO_342</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">随 Chaos 移除 PhysX 3.4.2 适配</p>
+<p><span class="chip d-delete">处置：删除</span> <span class="chip u-changed">UE5：架构已变</span> <span class="chip f-drop">不再声明</span> <span class="chip">工作量 S (&lt;0.5d)</span> <span class="chip">动画 / 物理 / 骨骼网格</span> <span class="chip">根因：生产管线 (Cook/Pak/热更)</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:343</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:343" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDNewInterfaces</code> = <b>1</b></div>
+<div>作者</div><div>Zhao Shuainan</div>
+<div>定义提交</div><div class="mono">CL1232791 · 2022-11-18 · xd_ue4_engine / tl_zhaoshuainan_UGS01<br><span class="count">[XDE][zsn]物理库升级到3.4.2</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Up PhysX sdk version to 3.4.2.</pre></div>
+<div>引用规模</div><div>引擎 3 个 #if 块 / 3 行 / 1 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">生产管线 (Cook/Pak/热更)</span></h2>
+<div class="panel"><p><b>为什么存在：</b>CL1232791 将项目物理库升级到 PhysX 3.4.2。旧错误回调自带针对 eLOGGING_INFO 的处理/频率限制；为了适配新 SDK 不再按旧扩展枚举编译这些分支。宏只是 SDK 切换的适配，不自行升级二进制。</p><p><b>改动机制：</b>启用时三处排除旧 eLOGGING_INFO 的名称映射、GPhysXHackLoopCounter 过滤和 warning 分类条件；保留 ePERF_WARNING 和 eINTERNAL_ERROR 的现有分流。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:343</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:343" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">原始 UBT 定义与默认值。</div>
+<pre class="code"><span class="cl"><span class="ln">340</span>        public static int XD_MISC_IOS_RESCALE_THE_MOBILE_BACK_BUFFER = 0;</span><span class="cl"><span class="ln">341</span> </span><span class="cl"><span class="ln">342</span>        //Up PhysX sdk version to 3.4.2.</span><span class="cl hl"><span class="ln">343</span>        public static int XD_MISC_PHYSX_UP_TO_342 = 1;</span><span class="cl"><span class="ln">344</span>        </span><span class="cl"><span class="ln">345</span>        //Use Electra Media Player in Apple Device.</span><span class="cl"><span class="ln">346</span>        public static int XD_MISC_USE_ELECTRA_MEDIA_PLAYERA_IN_APPLE_DEVICE = 1;</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1232791</span>
+<div class="note">物理库升级到 3.4.2。</div>
+<div class="mono count">CL1232791 · xd_ue4_engine · 2022-11-18 · tl_zhaoshuainan_UGS01<br>[XDE][zsn]物理库升级到3.4.2</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/PhysicsCore/Private/PhysXSupportCore.cpp:75</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/PhysicsCore/Private/PhysXSupportCore.cpp:75" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">名称分类旧扩展。</div>
+<pre class="code"><span class="cl"><span class="ln">72</span>		break;</span><span class="cl"><span class="ln">73</span>#if XD_MISC_PHYSX_UP_TO_342</span><span class="cl"><span class="ln">74</span>#else</span><span class="cl hl"><span class="ln">75</span>        case PxErrorCode::eLOGGING_INFO:</span><span class="cl"><span class="ln">76</span>            CodeString = TEXT(&quot;eLOGGING_INFO&quot;);</span><span class="cl"><span class="ln">77</span>            break;</span><span class="cl"><span class="ln">78</span>#endif</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/PhysicsCore/Private/PhysXSupportCore.cpp:99-111</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/PhysicsCore/Private/PhysXSupportCore.cpp:99" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">旧限流。</div>
+<pre class="code"><span class="cl"><span class="ln">96</span> </span><span class="cl"><span class="ln">97</span>#if XD_MISC_PHYSX_UP_TO_342</span><span class="cl"><span class="ln">98</span>#else</span><span class="cl hl"><span class="ln">99</span>    if (e == PxErrorCode::eLOGGING_INFO)</span><span class="cl hl"><span class="ln">100</span>    {</span><span class="cl hl"><span class="ln">101</span>        if (GPhysXHackLoopCounter == -1)</span><span class="cl hl"><span class="ln">102</span>        {</span><span class="cl hl"><span class="ln">103</span>            return;</span><span class="cl hl"><span class="ln">104</span>        }</span><span class="cl hl"><span class="ln">105</span>        GPhysXHackCurrentLoopCounter++;</span><span class="cl hl"><span class="ln">106</span>        if (GPhysXHackCurrentLoopCounter &lt;= GPhysXHackLoopCounter)</span><span class="cl hl"><span class="ln">107</span>        {</span><span class="cl hl"><span class="ln">108</span>            return;</span><span class="cl hl"><span class="ln">109</span>        }</span><span class="cl hl"><span class="ln">110</span>    }</span><span class="cl hl"><span class="ln">111</span>#endif</span><span class="cl"><span class="ln">112</span>	if (e == PxErrorCode::eINTERNAL_ERROR)</span><span class="cl"><span class="ln">113</span>	{</span><span class="cl"><span class="ln">114</span>		const char* HillClimbError = &quot;HillClimbing&quot;;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/PhysicsCore/Private/PhysXSupportCore.cpp:139-143</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/PhysicsCore/Private/PhysXSupportCore.cpp:139" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">宏启用时剔除旧枚举。</div>
+<pre class="code"><span class="cl"><span class="ln">136</span>		//ensureMsgf(false, TEXT(&quot;%s&quot;), *ErrorString);</span><span class="cl"><span class="ln">137</span>	}</span><span class="cl"><span class="ln">138</span>#if XD_MISC_PHYSX_UP_TO_342</span><span class="cl hl"><span class="ln">139</span>        else if (e == PxErrorCode::ePERF_WARNING || e == PxErrorCode::eINTERNAL_ERROR)</span><span class="cl hl"><span class="ln">140</span>    </span><span class="cl hl"><span class="ln">141</span>#else</span><span class="cl hl"><span class="ln">142</span>        else if (e == PxErrorCode::ePERF_WARNING || e == PxErrorCode::eINTERNAL_ERROR || e == PxErrorCode::eLOGGING_INFO)</span><span class="cl hl"><span class="ln">143</span>#endif</span><span class="cl"><span class="ln">144</span>	{</span><span class="cl"><span class="ln">145</span>		UE_LOG(LogPhysicsCore, Warning, TEXT(&quot;%s&quot;), *ErrorString);</span><span class="cl"><span class="ln">146</span>	}</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-changed">架构已变</span></h2>
+<div class="panel"><p>固定版 PhysXSupportCore.cpp 只包含同名头，本处理体已不在。目标 PhysicsCore 接入 Chaos，场景对象注册由 FChaosEngineInterface 实现，非 PhysX 日志枚举兼容层。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/PhysicsCore/Private/PhysXSupportCore.cpp:3</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/PhysicsCore/Private/PhysXSupportCore.cpp:3" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">保留文件名但无旧 PxErrorCode 回调。</div>
+<pre class="code"><span class="cl"><span class="ln">1</span>// Copyright Epic Games, Inc. All Rights Reserved.</span><span class="cl"><span class="ln">2</span> </span><span class="cl hl"><span class="ln">3</span>#include &quot;PhysXSupportCore.h&quot;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/PhysicsCore/PhysicsCore.Build.cs:29</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/PhysicsCore/PhysicsCore.Build.cs:29" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">目标模块配置证据。</div>
+<pre class="code"><span class="cl"><span class="ln">26</span>		PublicIncludePathModuleNames.Remove(&quot;PhysicsCore&quot;);</span><span class="cl"><span class="ln">27</span>		PublicDependencyModuleNames.Remove(&quot;PhysicsCore&quot;);</span><span class="cl"><span class="ln">28</span> </span><span class="cl hl"><span class="ln">29</span>		PrivateDefinitions.Add(&quot;CHAOS_INCLUDE_LEVEL_1=1&quot;);</span><span class="cl"><span class="ln">30</span>	}</span><span class="cl"><span class="ln">31</span>}</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/PhysicsCore/Private/ChaosEngineInterface.cpp:185-191</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/PhysicsCore/Private/ChaosEngineInterface.cpp:185" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">目标求解器添加刚体接口。</div>
+<pre class="code"><span class="cl"><span class="ln">182</span>	return GeometryRotation;</span><span class="cl"><span class="ln">183</span>}</span><span class="cl"><span class="ln">184</span> </span><span class="cl hl"><span class="ln">185</span>void FChaosEngineInterface::AddActorToSolver(const FPhysicsActorHandle&amp; Handle,Chaos::FPhysicsSolver* Solver)</span><span class="cl hl"><span class="ln">186</span>{</span><span class="cl hl"><span class="ln">187</span>	Solver-&gt;RegisterObject(Handle);</span><span class="cl hl"><span class="ln">188</span>}</span><span class="cl hl"><span class="ln">189</span> </span><span class="cl hl"><span class="ln">190</span> </span><span class="cl hl"><span class="ln">191</span>void FChaosEngineInterface::RemoveActorFromSolver(const FPhysicsActorHandle&amp; Handle,Chaos::FPhysicsSolver* Solver)</span><span class="cl"><span class="ln">192</span>{</span><span class="cl"><span class="ln">193</span>	// Should we stop passing solver in? (need to check it&#x27;s not null regardless in case proxy was never registered)</span><span class="cl"><span class="ln">194</span>	if(Solver &amp;&amp; Handle &amp;&amp; Handle-&gt;GetSolverBase() == Solver)</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-delete">删除</span></h2>
+<div class="panel"><p>这个宏只适配不再使用的 PhysX 回调；不把是否采用 Chaos 的整体迁移误写成复制该宏。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>恢复 WITH_PHYSX/旧 SDK 随包、为 eLOGGING_INFO 自定义枚举值或在 Chaos 中对等屏蔽日志：会污染已迁的新物理后端，掩盖真实的资产/求解器问题。</li><li>复用 UE4 旧物理 Cook 二进制并以可打开资产为通过条件：需验证目标重新烘焙的碰撞、约束和行为。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>不定义宏，不编辑 PhysicsCore 的旧占位文件。把仍依赖 Px* 的项目插件单列迁 Chaos 公共物理接口；本宏的旧回调限流不搬。若产品需要物理诊断，先在目标碰撞/求解验证中记录实际 LogChaos 类别再单独限流。</p><p class="count">宏去留：不再声明（UE5 UBT 宏表中不再声明）　·　工作量：S (&lt;0.5d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/PhysicsCore/Private/PhysXSupportCore.cpp:3</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/PhysicsCore/Private/PhysXSupportCore.cpp:3" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">核对旧回调已无载体，不向占位文件回填。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">1</span>// Copyright Epic Games, Inc. All Rights Reserved.</span><span class="cl"><span class="ln">2</span> </span><span class="cl hl"><span class="ln">3</span>#include &quot;PhysXSupportCore.h&quot;</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/PhysicsCore/Private/ChaosEngineInterface.cpp:185-191</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/PhysicsCore/Private/ChaosEngineInterface.cpp:185" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">物理系统迁移交给 Chaos；此点只用于验真实 solver，非补丁点。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">181</span>{</span><span class="cl"><span class="ln">182</span>	return GeometryRotation;</span><span class="cl"><span class="ln">183</span>}</span><span class="cl"><span class="ln">184</span> </span><span class="cl hl"><span class="ln">185</span>void FChaosEngineInterface::AddActorToSolver(const FPhysicsActorHandle&amp; Handle,Chaos::FPhysicsSolver* Solver)</span><span class="cl hl"><span class="ln">186</span>{</span><span class="cl hl"><span class="ln">187</span>	Solver-&gt;RegisterObject(Handle);</span><span class="cl hl"><span class="ln">188</span>}</span><span class="cl hl"><span class="ln">189</span> </span><span class="cl hl"><span class="ln">190</span> </span><span class="cl hl"><span class="ln">191</span>void FChaosEngineInterface::RemoveActorFromSolver(const FPhysicsActorHandle&amp; Handle,Chaos::FPhysicsSolver* Solver)</span><span class="cl"><span class="ln">192</span>{</span><span class="cl"><span class="ln">193</span>	// Should we stop passing solver in? (need to check it&#x27;s not null regardless in case proxy was never registered)</span><span class="cl"><span class="ln">194</span>	if(Solver &amp;&amp; Handle &amp;&amp; Handle-&gt;GetSolverBase() == Solver)</span><span class="cl"><span class="ln">195</span>	{</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>S 仅指删除此 SDK 适配宏；整个项目物理资产、轮胎/约束/轨迹行为需另排，不因宏删掉就宣告物理迁移完成。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>Win64/Android 编译不产生此定义、不解析 PhysX 旧专有枚举。对确曾使用物理 SDK 的目标做干净 Cook 后运行碰撞、Sweep/raycast、刚体和约束用例，确认处于 Chaos；真实物理错误仍可见。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-02</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 3 个 #if 块（1 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/PhysicsCore/Private/PhysXSupportCore.cpp:73"><code>Source/Runtime/PhysicsCore/Private/PhysXSupportCore.cpp</code></a></td><td>73-78</td><td><code>#if XD_MISC_PHYSX_UP_TO_342 | #else </code></td><td class="count">CL1232791</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/PhysicsCore/Private/PhysXSupportCore.cpp:97"><code>Source/Runtime/PhysicsCore/Private/PhysXSupportCore.cpp</code></a></td><td>97-111</td><td><code>#if XD_MISC_PHYSX_UP_TO_342 | #else </code></td><td class="count">CL1232791</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/PhysicsCore/Private/PhysXSupportCore.cpp:138"><code>Source/Runtime/PhysicsCore/Private/PhysXSupportCore.cpp</code></a></td><td>138-143</td><td><code>#if XD_MISC_PHYSX_UP_TO_342 | #else </code></td><td class="count">CL1232791</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

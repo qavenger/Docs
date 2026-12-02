@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_BUG_FIX_REVERSE_ASSIGNMENT_DIRECTION_IN_SHADER_OUTPUT_OPTIMIZATION · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_BUG_FIX_REVERSE_ASSIGNMENT_DIRECTION_IN_SHADER_OUTPUT_OPTIMIZATION</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">纠正优化后 HLSL 输出数组赋值</p>
+<p><span class="chip d-delete">处置：删除</span> <span class="chip u-fixed">UE5：上游已修复/已有等价</span> <span class="chip f-drop">不再声明</span> <span class="chip">工作量 S (&lt;0.5d)</span> <span class="chip">着色器 / ShaderLib / PSO</span> <span class="chip">根因：上游回移植</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:568</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:568" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDFixBugFeatures</code> = <b>1</b></div>
+<div>作者</div><div>Lu Xun</div>
+<div>定义提交</div><div class="mono">CL3952601 · 2025-08-19 · tl_bot_01 / torch_zjj_LuXun_TestUGS<br><span class="count">tl_LuXun_Test | 【TORCHLIGHT-153870】：【火炬引擎】调研 AbsoluteWorldSpace 到 MeshParticleSpace 导致深度写入异常的解决方案| [ZJJ_NormalNode] ori_submit_shelved_cl:3937419, ori_workspace_is:tl_LuXun_Test&gt; TestUGS_zjj_shelved_cl:3952440 | shelved_cl:3937419 |[ZJJ_Code_Final]| |[Label_Mark][ZJJ_Submit][ZJJ_Code_Final][Code_Frontend_Engine][Label_Mark]</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Fixes issue where an array of non-indexed elements with custom semantics would have their &#x27;optimized&#x27; code path generated as:
+Local_Value = OptimizedValue;
+Instead of the reverse.
+https://github.com/EpicGames/UnrealEngine/commit/21572f4b707f4d3ddc66f82f423eb2b198a052ae
+https://github.com/EpicGames/UnrealEngine/commit/da68d46d3db20ddf429586e3fb9c025f59796d16
+Jira: https://xindong.atlassian.net/browse/UE4-6052</pre></div>
+<div>引用规模</div><div>引擎 1 个 #if 块 / 1 行 / 1 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">上游回移植</span></h2>
+<div class="panel"><p><b>为什么存在：</b>UE4-6052：HLSL 未使用输出剔除中，非索引自定义语义的数组不能用按索引裁剪路径，会整体保留；原来 post-copy 偏偏把赋值目的与来源传反。生成式把旧本地值写成 optimized value，输出结构本应从旧值取得数组；Epic 21572f4… 描述 Niagara velocity shader/PSO 创建受影响。</p><p><b>改动机制：</b>UE4 HlslUtils.cpp 的一处 post-copy 改为 CopyMember(MemberDeclaration, DestPrefix, SourcePrefix, BodyContext.PostInstructions)，对应优化后输出在等号左边；并非把所有 CopyMember 方向反向。关联 da68d46… 是 AddUsedInputMembers 输入拷贝方向的另一个上游修正。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:568</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:568" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">:561-567 注明触发场景、上游与 Jira。</div>
+<pre class="code"><span class="cl"><span class="ln">565</span>        // https://github.com/EpicGames/UnrealEngine/commit/21572f4b707f4d3ddc66f82f423eb2b198a052ae</span><span class="cl"><span class="ln">566</span>        // https://github.com/EpicGames/UnrealEngine/commit/da68d46d3db20ddf429586e3fb9c025f59796d16</span><span class="cl"><span class="ln">567</span>        // Jira: https://xindong.atlassian.net/browse/UE4-6052</span><span class="cl hl"><span class="ln">568</span>        public static int XD_BUG_FIX_REVERSE_ASSIGNMENT_DIRECTION_IN_SHADER_OUTPUT_OPTIMIZATION = 1;</span><span class="cl"><span class="ln">569</span> </span><span class="cl"><span class="ln">570</span>        // Check TrailRelaxCurveWidget.IsValid() before use it in FAnimTrailNodeDetails::PendingDelete()</span><span class="cl"><span class="ln">571</span>        // Jira: https://xindong.atlassian.net/browse/TORCHLIGHT-223837</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL3952601</span>
+<div class="note">随 TORCHLIGHT-153870 的引擎调研提交回移植。</div>
+<div class="mono count">CL3952601 · tl_bot_01 · 2025-08-19 · torch_zjj_LuXun_TestUGS<br>tl_LuXun_Test | 【TORCHLIGHT-153870】：【火炬引擎】调研 AbsoluteWorldSpace 到 MeshParticleSpace 导致深度写入异常的解决方案| [ZJJ_NormalNode] ori_submit_shelved_cl:3937419, ori_workspace_is:tl_LuXun_Test&gt; TestUGS_zjj_shelved_cl:3952440 | shelved_cl:3937419 |[ZJJ_Code_Final]| |[Label_Mark][ZJJ_Submit][ZJJ_Code_Final][Code_Frontend_Engine][Label_Mark]</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Developer/ShaderCompilerCommon/Private/HlslUtils.cpp:814-816</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Developer/ShaderCompilerCommon/Private/HlslUtils.cpp:814" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">与旧 :816 相反。</div>
+<pre class="code"><span class="cl"><span class="ln">811</span>								DestStruct-&gt;Members.Add(NewDeclaratorList);</span><span class="cl"><span class="ln">812</span> </span><span class="cl"><span class="ln">813</span>#if XD_BUG_FIX_REVERSE_ASSIGNMENT_DIRECTION_IN_SHADER_OUTPUT_OPTIMIZATION</span><span class="cl hl"><span class="ln">814</span>								CopyMember(MemberDeclaration, DestPrefix, SourcePrefix, BodyContext.PostInstructions);</span><span class="cl hl"><span class="ln">815</span>#else</span><span class="cl hl"><span class="ln">816</span>								CopyMember(MemberDeclaration, SourcePrefix, DestPrefix, BodyContext.PostInstructions);</span><span class="cl"><span class="ln">817</span>#endif</span><span class="cl"><span class="ln">818</span>							}</span><span class="cl"><span class="ln">819</span> </span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-fixed">上游已修复/已有等价</span></h2>
+<div class="panel"><p>固定版 HlslUtils 已迁到 HlslParser/Private，非索引自定义语义 fallback 的 PostInstructions 保持 Dest ← Source；PreInstructions 的配对输入仍 Source ← Dest。两个上游提交均为固定版祖先。</p></div><div class="ev">
+<span class="loc git">UE5 git <a href="https://github.com/EpicGames/UnrealEngine/commit/21572f4b707f4d3ddc66f82f423eb2b198a052ae" target="_blank" rel="noopener">21572f4b707f</a></span>
+<div class="note">直接修正非索引输出数组方向及 Niagara velocity。</div>
+</div>
+<div class="ev">
+<span class="loc git">UE5 git <a href="https://github.com/EpicGames/UnrealEngine/commit/da68d46d3db20ddf429586e3fb9c025f59796d16" target="_blank" rel="noopener">da68d46d3db2</a></span>
+<div class="note">相关的 AddUsedInputMembers 输入数组方向修正，不是 UE4 宏另一处代码。</div>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Developer/HlslParser/Private/HlslUtils.cpp:842</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Developer/HlslParser/Private/HlslUtils.cpp:842" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">非索引语义数组 fallback。</div>
+<pre class="code"><span class="cl"><span class="ln">839</span>								NewDeclaratorList-&gt;Declarations.Add(MemberDeclaration);</span><span class="cl"><span class="ln">840</span>								DestStruct-&gt;Members.Add(NewDeclaratorList);</span><span class="cl"><span class="ln">841</span> </span><span class="cl hl"><span class="ln">842</span>								CopyMember(MemberDeclaration, DestPrefix, SourcePrefix, BodyContext.PostInstructions);</span><span class="cl"><span class="ln">843</span>							}</span><span class="cl"><span class="ln">844</span>							else</span><span class="cl"><span class="ln">845</span>							{</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Developer/HlslParser/Private/HlslUtils.cpp:1308</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Developer/HlslParser/Private/HlslUtils.cpp:1308" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">输入复制方向有意不同。</div>
+<pre class="code"><span class="cl"><span class="ln">1305</span>								DestStruct-&gt;Members.Add(NewDeclaratorList);</span><span class="cl"><span class="ln">1306</span> </span><span class="cl"><span class="ln">1307</span>								// Source and Dest are swapped as we are copying from the optimized (dest) structure into the original (source) structure</span><span class="cl hl"><span class="ln">1308</span>								CopyMember(MemberDeclaration, SourcePrefix, DestPrefix, BodyContext.PreInstructions);</span><span class="cl"><span class="ln">1309</span>							}</span><span class="cl"><span class="ln">1310</span>							else</span><span class="cl"><span class="ln">1311</span>							{</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-delete">删除</span></h2>
+<div class="panel"><p>上游已包含相同输出修正，且新模块中有对应的输入方向处理，不叠加旧分支。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>全局交换 CopyMember 的两个前缀：会反转已经正确的优化后输入或非数组成员；Shader 可以编译但接口值错误。</li><li>只做无该语义的 HLSL 编译或关闭 unused output 优化看 PSO 成功：走不到本分支，不能验证修复。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>固定版保留 HlslParser 的输出和输入各自方向。旧宏和旧 ShaderCompilerCommon patch 均不移植。</p><p class="count">宏去留：不再声明（UE5 UBT 宏表中不再声明）　·　工作量：S (&lt;0.5d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Developer/HlslParser/Private/HlslUtils.cpp:842</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Developer/HlslParser/Private/HlslUtils.cpp:842" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">作为审查点：此处 optimized output 左值，原值右侧。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">838</span>								NewDeclaratorList-&gt;Type = CloneType(MemberDeclarator-&gt;Type);</span><span class="cl"><span class="ln">839</span>								NewDeclaratorList-&gt;Declarations.Add(MemberDeclaration);</span><span class="cl"><span class="ln">840</span>								DestStruct-&gt;Members.Add(NewDeclaratorList);</span><span class="cl"><span class="ln">841</span> </span><span class="cl hl"><span class="ln">842</span>								CopyMember(MemberDeclaration, DestPrefix, SourcePrefix, BodyContext.PostInstructions);</span><span class="cl"><span class="ln">843</span>							}</span><span class="cl"><span class="ln">844</span>							else</span><span class="cl"><span class="ln">845</span>							{</span><span class="cl"><span class="ln">846</span>								for (uint32 Index = 0; Index &lt; ArrayLength; ++Index)</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Developer/HlslParser/Private/HlslUtils.cpp:1308</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Developer/HlslParser/Private/HlslUtils.cpp:1308" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">对照优化输入，不做批量反转。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">1304</span>								NewDeclaratorList-&gt;Declarations.Add(MemberDeclaration);</span><span class="cl"><span class="ln">1305</span>								DestStruct-&gt;Members.Add(NewDeclaratorList);</span><span class="cl"><span class="ln">1306</span> </span><span class="cl"><span class="ln">1307</span>								// Source and Dest are swapped as we are copying from the optimized (dest) structure into the original (source) structure</span><span class="cl hl"><span class="ln">1308</span>								CopyMember(MemberDeclaration, SourcePrefix, DestPrefix, BodyContext.PreInstructions);</span><span class="cl"><span class="ln">1309</span>							}</span><span class="cl"><span class="ln">1310</span>							else</span><span class="cl"><span class="ln">1311</span>							{</span><span class="cl"><span class="ln">1312</span>								for (uint32 Index = 0; Index &lt; ArrayLength; ++Index)</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">删除这些行</span>
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:568</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildFixBugConfiguration.cs:568" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">表示不带入 UE5 宏表。</div>
+<div class="codehdr">需删除的行（高亮）</div><pre class="code"><span class="cl"><span class="ln">565</span>        // https://github.com/EpicGames/UnrealEngine/commit/21572f4b707f4d3ddc66f82f423eb2b198a052ae</span><span class="cl"><span class="ln">566</span>        // https://github.com/EpicGames/UnrealEngine/commit/da68d46d3db20ddf429586e3fb9c025f59796d16</span><span class="cl"><span class="ln">567</span>        // Jira: https://xindong.atlassian.net/browse/UE4-6052</span><span class="cl hl"><span class="ln">568</span>        public static int XD_BUG_FIX_REVERSE_ASSIGNMENT_DIRECTION_IN_SHADER_OUTPUT_OPTIMIZATION = 1;</span><span class="cl"><span class="ln">569</span> </span><span class="cl"><span class="ln">570</span>        // Check TrailRelaxCurveWidget.IsValid() before use it in FAnimTrailNodeDetails::PendingDelete()</span><span class="cl"><span class="ln">571</span>        // Jira: https://xindong.atlassian.net/browse/TORCHLIGHT-223837</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>只验证开启未用输出裁剪且实际经 HlslParser 的编译组合；其他 backend/置换不是同一条覆盖。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>用自有最小 shader 验证非索引自定义语义数组在优化生成代码中做 Dest ← Source，补一个正常 indexed array 与 input case。</li><li>在真实用到该优化的目标重编译 Niagara velocity 对照（不读取旧 DDC），PSO 可创建，速度/深度输出与预期一致。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-01</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 1 个 #if 块（1 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Developer/ShaderCompilerCommon/Private/HlslUtils.cpp:813"><code>Source/Developer/ShaderCompilerCommon/Private/HlslUtils.cpp</code></a></td><td>813-817</td><td><code>#if XD_BUG_FIX_REVERSE_ASSIGNMENT_DIRECTION_IN_SHADER_OUTPUT_OPTIMIZATION | #else </code></td><td class="count">CL3952601, CL417223</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

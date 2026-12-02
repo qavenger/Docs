@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_MISC_PAK_FILE_ENCRY · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_MISC_PAK_FILE_ENCRY</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">放弃私有 Pak 格式，改用标准保护链</p>
+<p><span class="chip d-upstream">处置：改用上游接口</span> <span class="chip u-changed">UE5：架构已变</span> <span class="chip f-drop">不再声明</span> <span class="chip">工作量 L (2-5d)</span> <span class="chip">Cook / Pak / DDC / 热更</span> <span class="chip">根因：生产管线 (Cook/Pak/热更)</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:155</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:155" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDNewInterfaces</code> = <b>1</b></div>
+<div>作者</div><div>Ran Qingsen</div>
+<div>定义提交</div><div class="mono">CL1645999 · 2023-07-03 · tl_fronted_03 / torch_auto_checker_run_14491_Dev_DevUGS<br><span class="count">tl_dev_rqs_01 | 【UE4-5084】：[RQS]XD_MISC_PAK_FILE_ENCRY，针对Pak文件调整序列化代码，使得外部工具破解难度增加| [ZJJ_NormalNode] | shelved_cl:1644846 || |[Label_Mark][ZJJ_Submit][Code_Frontend_Engine][Label_Mark]</span></div>
+<div>原始注释</div><div><pre class="paste" style="border-style:solid;border-color:var(--line)">Add custom engine code to encry pak file</pre></div>
+<div>引用规模</div><div>引擎 8 个 #if 块 / 10 行 / 1 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">生产管线 (Cook/Pak/热更)</span></h2>
+<div class="panel"><p><b>为什么存在：</b>UE4-5084/CL1645999 要提高普通外部工具直接读取项目 Pak 的成本，手段是改文件头/索引和 entry 序列化协议。它是专属格式兼容要求，不是通过改常量就实现可审计的加密和完整性。</p><p><b>改动机制：</b>宏使 FPakInfo 增加版本分支及附加字节，FPakEntry 的版本化读写字段随之改变；生成和消费必须同源配套。标准 UE5 工具不能从文件扩展名判断这是目标原生 Pak。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:155</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildMiscConfiguration.cs:155" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">UE4 工作区同名 UBT 定义。</div>
+<pre class="code"><span class="cl"><span class="ln">152</span>        public static int XD_MISC_LOG_OPENGL_FUNCTION_CALL_TRACE = 0;</span><span class="cl"><span class="ln">153</span> </span><span class="cl"><span class="ln">154</span>        // Add custom engine code to encry pak file</span><span class="cl hl"><span class="ln">155</span>        public static int XD_MISC_PAK_FILE_ENCRY = 1;</span><span class="cl"><span class="ln">156</span> </span><span class="cl"><span class="ln">157</span>        // IOS Platform use _Exit(0) to terminate game progress directly</span><span class="cl"><span class="ln">158</span>        public static int XD_MISC_IOS_REQUEST_EXIT_BY_FORCE = 1;</span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL1645999</span>
+<div class="note">提交说明是改变 Pak 序列化以提高外部工具读取成本。</div>
+<div class="mono count">CL1645999 · tl_fronted_03 · 2023-07-03 · torch_auto_checker_run_14491_Dev_DevUGS<br>tl_dev_rqs_01 | 【UE4-5084】：[RQS]XD_MISC_PAK_FILE_ENCRY，针对Pak文件调整序列化代码，使得外部工具破解难度增加| [ZJJ_NormalNode] | shelved_cl:1644846 || |[Label_Mark][ZJJ_Submit][Code_Frontend_Engine][Label_Mark]</div>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/PakFile/Public/IPlatformFilePak.h:117</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/PakFile/Public/IPlatformFilePak.h:117" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">私有版本编号。</div>
+<pre class="code"><span class="cl"><span class="ln">114</span>		PakFile_Version_Fnv64BugFix = 11,</span><span class="cl"><span class="ln">115</span> </span><span class="cl"><span class="ln">116</span>        // XD_MISC_PAK_FILE_ENCRY - Begin</span><span class="cl hl"><span class="ln">117</span>        PakFile_Version_Encry_Bits = 12,</span><span class="cl"><span class="ln">118</span>        // XD_MISC_PAK_FILE_ENCRY - End</span><span class="cl"><span class="ln">119</span> </span><span class="cl"><span class="ln">120</span>		PakFile_Version_Last,</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/PakFile/Public/IPlatformFilePak.h:173</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/PakFile/Public/IPlatformFilePak.h:173" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">序列化尺寸变化。</div>
+<pre class="code"><span class="cl"><span class="ln">170</span>		if (InVersion &gt;= PakFile_Version_FrozenIndex &amp;&amp; InVersion &lt; PakFile_Version_PathHashIndex) Size += sizeof(bool);</span><span class="cl"><span class="ln">171</span> </span><span class="cl"><span class="ln">172</span>#if XD_MISC_PAK_FILE_ENCRY</span><span class="cl hl"><span class="ln">173</span>        if (InVersion &gt;= PakFile_Version_Encry_Bits) Size += sizeof(int8);</span><span class="cl"><span class="ln">174</span>#endif</span><span class="cl"><span class="ln">175</span> </span><span class="cl"><span class="ln">176</span>		return Size;</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Runtime/PakFile/Public/IPlatformFilePak.h:432-437</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/PakFile/Public/IPlatformFilePak.h:432" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">entry 读写版本条件。</div>
+<pre class="code"><span class="cl"><span class="ln">429</span>		}</span><span class="cl"><span class="ln">430</span> </span><span class="cl"><span class="ln">431</span>#if XD_MISC_PAK_FILE_ENCRY</span><span class="cl hl"><span class="ln">432</span>        if (Version &gt;= FPakInfo::PakFile_Version_Encry_Bits)</span><span class="cl hl"><span class="ln">433</span>        {</span><span class="cl hl"><span class="ln">434</span>            // CustomEncry_Bits</span><span class="cl hl"><span class="ln">435</span>            SerializedSize += sizeof(uint8);</span><span class="cl hl"><span class="ln">436</span>        }</span><span class="cl hl"><span class="ln">437</span>#endif</span><span class="cl"><span class="ln">438</span> </span><span class="cl"><span class="ln">439</span>		return SerializedSize;</span><span class="cl"><span class="ln">440</span>	}</span></pre>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-changed">架构已变</span></h2>
+<div class="panel"><p>目标标准 Pak 有自己的枚举、加密 index 和 GUID；Cook/IoStore 工具读经发布流程授权的 CryptoKeys。旧版本 12 的专属含义不能接入目标版本号。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/PakFile/Public/IPlatformFilePak.h:180</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/PakFile/Public/IPlatformFilePak.h:180" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">上游自有版本序列。</div>
+<pre class="code"><span class="cl"><span class="ln">177</span> </span><span class="cl"><span class="ln">178</span>		PakFile_Version_Last,</span><span class="cl"><span class="ln">179</span>		PakFile_Version_Invalid,</span><span class="cl hl"><span class="ln">180</span>		PakFile_Version_Latest = PakFile_Version_Last - 1</span><span class="cl"><span class="ln">181</span>	};</span><span class="cl"><span class="ln">182</span> </span><span class="cl"><span class="ln">183</span>	/** Pak file magic value. */</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/PakFile/Public/IPlatformFilePak.h:194-196</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/PakFile/Public/IPlatformFilePak.h:194" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">标准加密标志。</div>
+<pre class="code"><span class="cl"><span class="ln">191</span>	/** SHA1 of the bytes in the index, used to check for data corruption when loading the index. */</span><span class="cl"><span class="ln">192</span>	FSHAHash IndexHash;</span><span class="cl"><span class="ln">193</span>	/** Flag indicating if the pak index has been encrypted. */</span><span class="cl hl"><span class="ln">194</span>	uint8 bEncryptedIndex;</span><span class="cl hl"><span class="ln">195</span>	/** Encryption key guid. Empty if we should use the embedded key. */</span><span class="cl hl"><span class="ln">196</span>	FGuid EncryptionKeyGuid;</span><span class="cl"><span class="ln">197</span>	/** Compression methods used in this pak file (FNames, saved as FStrings) */</span><span class="cl"><span class="ln">198</span>	TArray&lt;FName&gt; CompressionMethods;</span><span class="cl"><span class="ln">199</span> </span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Plugins/Editor/CryptoKeys/Source/CryptoKeys/Classes/CryptoKeysSettings.h:68</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Plugins/Editor/CryptoKeys/Source/CryptoKeys/Classes/CryptoKeysSettings.h:68" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">标准项目选项。</div>
+<pre class="code"><span class="cl"><span class="ln">65</span> </span><span class="cl"><span class="ln">66</span>	// Encrypt the pak index, making it impossible to use unrealpak to manipulate the pak file without the encryption key</span><span class="cl"><span class="ln">67</span>	UPROPERTY(config, EditAnywhere, Category = Encryption)</span><span class="cl hl"><span class="ln">68</span>	bool bEncryptPakIndex;</span><span class="cl"><span class="ln">69</span> </span><span class="cl"><span class="ln">70</span>	// Encrypts the uasset file in cooked data. Less runtime IO cost, and protection to package header information, including most string data, but still leaves the bulk of the data unencrypted. </span><span class="cl"><span class="ln">71</span>	UPROPERTY(config, EditAnywhere, Category = Encryption)</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Developer/IoStoreUtilities/Private/IoStoreUtilities.cpp:636</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Developer/IoStoreUtilities/Private/IoStoreUtilities.cpp:636" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">容器工具授权输入，不在命令写明文 key。</div>
+<pre class="code"><span class="cl"><span class="ln">633</span> </span><span class="cl"><span class="ln">634</span>	// First, try and parse the keys from a supplied crypto key cache file</span><span class="cl"><span class="ln">635</span>	FString CryptoKeysCacheFilename;</span><span class="cl hl"><span class="ln">636</span>	if (FParse::Value(CmdLine, TEXT(&quot;cryptokeys=&quot;), CryptoKeysCacheFilename))</span><span class="cl"><span class="ln">637</span>	{</span><span class="cl"><span class="ln">638</span>		if(IFileManager::Get().FileExists(*CryptoKeysCacheFilename))</span><span class="cl"><span class="ln">639</span>		{</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-upstream">改用上游接口</span></h2>
+<div class="panel"><p>新版本使用原生签名/加密和隔离密钥发布链，从原资产重新 Cook、打包；历史补丁若必须读，由受控旧客户端/迁移工具单独处理，不教目标运行时伪装成旧版本。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>仅把 magic/version 换成旧版并保留新工具，索引位置、签名、差异补丁和 reader 的字节布局会错配；把格式扰动当成安全风险已经消除，也无法区分篡改或未授权 key。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>按实际支持窗口排版本切换，在 UE5 clean Cook 生成新基线及 patch；有效密钥/签名审批走发布链，文档不含密钥。</p><p class="count">宏去留：不再声明（UE5 UBT 宏表中不再声明）　·　工作量：L (2-5d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Plugins/Editor/CryptoKeys/Source/CryptoKeys/Classes/CryptoKeysSettings.h:68</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Plugins/Editor/CryptoKeys/Source/CryptoKeys/Classes/CryptoKeysSettings.h:68" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">由正式打包配置选择 index/asset 加密和签名；区分 Pak 与 IoStore 的保护范围验证，不写任何 key 到版本库。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">64</span>	bool bEncryptPakIniFiles;</span><span class="cl"><span class="ln">65</span> </span><span class="cl"><span class="ln">66</span>	// Encrypt the pak index, making it impossible to use unrealpak to manipulate the pak file without the encryption key</span><span class="cl"><span class="ln">67</span>	UPROPERTY(config, EditAnywhere, Category = Encryption)</span><span class="cl hl"><span class="ln">68</span>	bool bEncryptPakIndex;</span><span class="cl"><span class="ln">69</span> </span><span class="cl"><span class="ln">70</span>	// Encrypts the uasset file in cooked data. Less runtime IO cost, and protection to package header information, including most string data, but still leaves the bulk of the data unencrypted. </span><span class="cl"><span class="ln">71</span>	UPROPERTY(config, EditAnywhere, Category = Encryption)</span><span class="cl"><span class="ln">72</span>	bool bEncryptUAssetFiles;</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 2</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Developer/IoStoreUtilities/Private/IoStoreUtilities.cpp:636</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Developer/IoStoreUtilities/Private/IoStoreUtilities.cpp:636" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">build 系统使用现有授权机制提供短生命周期密钥工件，构建报告只留版本/ID/保护模式，不留下工件路径和明文值。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">632</span>	OutCryptoSettings.GetEncryptionKeys().Empty();</span><span class="cl"><span class="ln">633</span> </span><span class="cl"><span class="ln">634</span>	// First, try and parse the keys from a supplied crypto key cache file</span><span class="cl"><span class="ln">635</span>	FString CryptoKeysCacheFilename;</span><span class="cl hl"><span class="ln">636</span>	if (FParse::Value(CmdLine, TEXT(&quot;cryptokeys=&quot;), CryptoKeysCacheFilename))</span><span class="cl"><span class="ln">637</span>	{</span><span class="cl"><span class="ln">638</span>		if(IFileManager::Get().FileExists(*CryptoKeysCacheFilename))</span><span class="cl"><span class="ln">639</span>		{</span><span class="cl"><span class="ln">640</span>			UE_LOGF(LogIoStore, Display, &quot;Parsing crypto keys from a crypto key cache file &#x27;%ls&#x27;&quot;, *CryptoKeysCacheFilename);</span></pre>
+</div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 3</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/PakFile/Public/IPlatformFilePak.h:180</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/PakFile/Public/IPlatformFilePak.h:180" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">目标原生版本不改，隔离旧客户端渠道。UE4 对 UE4/UE5 对 UE5 分别生成更新；若迁存档/资源需保留受控旧 reader，仅在离线迁移链处理。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">176</span> </span><span class="cl"><span class="ln">177</span> </span><span class="cl"><span class="ln">178</span>		PakFile_Version_Last,</span><span class="cl"><span class="ln">179</span>		PakFile_Version_Invalid,</span><span class="cl hl"><span class="ln">180</span>		PakFile_Version_Latest = PakFile_Version_Last - 1</span><span class="cl"><span class="ln">181</span>	};</span><span class="cl"><span class="ln">182</span> </span><span class="cl"><span class="ln">183</span>	/** Pak file magic value. */</span><span class="cl"><span class="ln">184</span>	uint32 Magic;</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>移动安装、DLC、签名验证、加密 GUID/密钥轮换以及 patch 优先级均要单测。签名防篡改与加密不等价，产物版本必须和客户端配对。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>发布隔离环境用正常/未提供测试 key/篡改包矩阵测试读、挂载、差分更新和回滚；错误可归因，无明文或正式密钥进入日志。</li><li>先 Mac/iOS 与 Android、再 PC 做基础包+新 patch，旧包交给新客户端明确拒绝或重新下载，不能近似读取；比较 I/O 吞吐和包体。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-02</span></div>
+<h2>引用位置清单</h2><details><summary>UE4 引擎内 8 个 #if 块（1 个文件）</summary><table><thead><tr><th>文件</th><th>行</th><th>条件</th><th>提交</th></tr></thead><tbody>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/PakFile/Public/IPlatformFilePak.h:86"><code>Source/Runtime/PakFile/Public/IPlatformFilePak.h</code></a></td><td>86-92</td><td><code>#if XD_MISC_PAK_FILE_ENCRY | #else </code></td><td class="count">CL1645999, CL284345</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/PakFile/Public/IPlatformFilePak.h:125"><code>Source/Runtime/PakFile/Public/IPlatformFilePak.h</code></a></td><td>125-127</td><td><code>#if XD_MISC_PAK_FILE_ENCRY</code></td><td class="count">CL1645999</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/PakFile/Public/IPlatformFilePak.h:172"><code>Source/Runtime/PakFile/Public/IPlatformFilePak.h</code></a></td><td>172-174</td><td><code>#if XD_MISC_PAK_FILE_ENCRY</code></td><td class="count">CL1645999</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/PakFile/Public/IPlatformFilePak.h:214"><code>Source/Runtime/PakFile/Public/IPlatformFilePak.h</code></a></td><td>214-219</td><td><code>#if XD_MISC_PAK_FILE_ENCRY</code></td><td class="count">CL1645999</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/PakFile/Public/IPlatformFilePak.h:360"><code>Source/Runtime/PakFile/Public/IPlatformFilePak.h</code></a></td><td>360-366</td><td><code>#if XD_MISC_PAK_FILE_ENCRY | #else </code></td><td class="count">CL1645999, CL284345</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/PakFile/Public/IPlatformFilePak.h:368"><code>Source/Runtime/PakFile/Public/IPlatformFilePak.h</code></a></td><td>368-370</td><td><code>#if XD_MISC_PAK_FILE_ENCRY</code></td><td class="count">CL1645999</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/PakFile/Public/IPlatformFilePak.h:431"><code>Source/Runtime/PakFile/Public/IPlatformFilePak.h</code></a></td><td>431-437</td><td><code>#if XD_MISC_PAK_FILE_ENCRY</code></td><td class="count">CL1645999</td></tr>
+<tr><td><a href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Runtime/PakFile/Public/IPlatformFilePak.h:493"><code>Source/Runtime/PakFile/Public/IPlatformFilePak.h</code></a></td><td>493-498</td><td><code>#if XD_MISC_PAK_FILE_ENCRY</code></td><td class="count">CL1645999</td></tr>
+</tbody></table></details>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

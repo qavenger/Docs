@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XD_EXTRA_GBUFFER · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="../index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="../index.html" class="">总览</a><a href="../matrix.html" class="">迁移矩阵</a><a href="../pivot.html" class="">功能域 × 作者</a><a href="../ubt.html" class="">UBT 宏系统迁移</a><a href="../method.html" class="">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="../" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap"><p><a href="../matrix.html">← 迁移矩阵</a></p><h1 class="mono" style="font-size:21px">XD_EXTRA_GBUFFER</h1>
+<p class="lead" style="font-size:16px;color:var(--fg)">清理未接线的 Extra GBuffer 定义</p>
+<p><span class="chip d-delete">处置：删除</span> <span class="chip u-na">UE5：不适用</span> <span class="chip f-drop">不再声明</span> <span class="chip">工作量 S (&lt;0.5d)</span> <span class="chip">渲染管线 / Pass / 后处理</span> <span class="chip">根因：零引用/占位/废弃开关</span> <span class="chip rv-ok">R1 通过</span></p>
+<div class="panel kv">
+<div>定义位置</div><div><span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:279</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:279" title="在 VS Code 中打开">VS Code ↗</a></span></div>
+<div>配置类 / 默认值</div><div><code>XDRenderingFeatures</code> = <b>1</b></div>
+<div>作者</div><div>Peng Tiancheng</div>
+<div>定义提交</div><div class="mono">CL3481825 · 2025-04-28 · tl_bot_01 / torch_zjj_pengtiancheng_MainLineWithUGS<br><span class="count">tl_pengtiancheng_MainLineWithUGS | 【TORCHLIGHT-206009】：CustomUnlit SpotLight Supp| [ZJJ_NormalNode] | shelved_cl:3479767 | 个人服版本号：3481394 , ori_workspace_is:tl_pengtiancheng_MainLineWithUGS&gt; |[Label_Mark][ZJJ_Submit_Final][ZJJ_Code_Final][Code_Frontend_Engine][Art][Label_Mark]</span></div>
+<div>引用规模</div><div>引擎 0 个 #if 块 / 0 行 / 0 个文件；游戏工程 0 行</div>
+</div>
+<h2>根因总结 <span class="chip">零引用/占位/废弃开关</span></h2>
+<div class="panel"><p><b>为什么存在：</b>定义归因 CL3481825／TORCHLIGHT-206009（CustomUnlit SpotLight）且紧邻 CustomUnlit 相关开关；现行 UE4 未找到宏消费者，不能从同一提交或名字证明它控制额外的 GBuffer 附件。</p><p><b>改动机制：</b>只在 UBT 表公布值；限定扫描引擎 C++/Shader/C#、插件与主要项目编译输入未见定义外引用，也无 shader SetDefine 桥。原版 CustomUnlit 行为不能归给这个符号。</p></div>
+<h3>依据</h3><div class="ev">
+<span class="loc ue4"><span class="repo">UE4.26 (XD)</span> <code class="path">Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:279-281</code> <a class="vs" href="vscode://file/D:/Torchlight/frontend/trunk/Editor/Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/XDBuildRenderingConfiguration.cs:279" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">夹在不同的项目渲染开关之间；仅声明。</div>
+<pre class="code"><span class="cl"><span class="ln">276</span>        </span><span class="cl"><span class="ln">277</span>        public static int XD_EXTRA_SSSHADOW_CHANNEL_FOR_CUSTOMUNLIT = 1;</span><span class="cl"><span class="ln">278</span> </span><span class="cl hl"><span class="ln">279</span>        public static int XD_EXTRA_GBUFFER = 1;</span><span class="cl hl"><span class="ln">280</span> </span><span class="cl hl"><span class="ln">281</span>        public static int XD_TRANSLUCENCY_AFTER_TAA = 1;</span><span class="cl"><span class="ln">282</span> </span><span class="cl"><span class="ln">283</span>        public static int XD_DISTORT_TRANSLUCENCY = 1;</span><span class="cl"><span class="ln">284</span>        </span></pre>
+</div>
+<div class="ev">
+<span class="loc p4">Perforce CL3481825</span>
+<div class="note">TORCHLIGHT-206009，描述为 CustomUnlit SpotLight，未把额外 GBuffer 列作单独产品需求。</div>
+<div class="mono count">CL3481825 · tl_bot_01 · 2025-04-28 · torch_zjj_pengtiancheng_MainLineWithUGS<br>tl_pengtiancheng_MainLineWithUGS | 【TORCHLIGHT-206009】：CustomUnlit SpotLight Supp| [ZJJ_NormalNode] | shelved_cl:3479767 | 个人服版本号：3481394 , ori_workspace_is:tl_pengtiancheng_MainLineWithUGS&gt; |[Label_Mark][ZJJ_Submit_Final][ZJJ_Code_Final][Code_Frontend_Engine][Art][Label_Mark]</div>
+</div>
+<h2>UE5.8.4 现状 <span class="chip u-na">不适用</span></h2>
+<div class="panel"><p>没有 XD 附件布局要迁。5.8.4 的 MobileUsesExtendedGBuffer 和 MobileUsesGBufferCustomData 是独立的目标策略，涉及平台输入附件能力与 shader platform 配置。</p></div><div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/RenderCore/Private/RenderUtils.cpp:633-642</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/RenderCore/Private/RenderUtils.cpp:633" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">目标函数列出 PLS/Vulkan 等不同资源预算。</div>
+<pre class="code"><span class="cl"><span class="ln">630</span>}</span><span class="cl"><span class="ln">631</span> </span><span class="cl"><span class="ln">632</span>// Whether to support more than 4 color attachments for GBuffer </span><span class="cl hl"><span class="ln">633</span>RENDERCORE_API bool MobileUsesExtendedGBuffer(FStaticShaderPlatform ShaderPlatform)</span><span class="cl hl"><span class="ln">634</span>{</span><span class="cl hl"><span class="ln">635</span>	// For a single pass deferred shading (r.Mobile.AllowFramebufferFetch = 1)</span><span class="cl hl"><span class="ln">636</span>	// Android GLES: uses PLS for deferred shading and limited to 128 bits</span><span class="cl hl"><span class="ln">637</span>	// Vulkan requires:</span><span class="cl hl"><span class="ln">638</span>		// maxDescriptorSetInputAttachments &gt; 4</span><span class="cl hl"><span class="ln">639</span>		// maxColorAttachments &gt; 4</span><span class="cl hl"><span class="ln">640</span>	// iOS: A8+</span><span class="cl hl"><span class="ln">641</span>	static FShaderPlatformCachedIniValue&lt;int32&gt; MobileExtendedGBufferIniValue(TEXT(&quot;r.Mobile.ExtendedGBuffer&quot;));</span><span class="cl hl"><span class="ln">642</span>	return MobileExtendedGBufferIniValue.Get(ShaderPlatform) != 0;</span><span class="cl"><span class="ln">643</span>}</span><span class="cl"><span class="ln">644</span> </span><span class="cl"><span class="ln">645</span>// Required for shading models with a custom data</span></pre>
+</div>
+<div class="ev">
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/RenderCore/Private/RenderUtils.cpp:649</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/RenderCore/Private/RenderUtils.cpp:649" title="在 VS Code 中打开">VS Code ↗</a></span>
+<div class="note">还有同一 GBuffer 空间复用条件，不证明与 XD 宏等价。</div>
+<pre class="code"><span class="cl"><span class="ln">646</span>RENDERCORE_API bool MobileUsesGBufferCustomData(FStaticShaderPlatform ShaderPlatform)</span><span class="cl"><span class="ln">647</span>{</span><span class="cl"><span class="ln">648</span>	// we can pack CustomData into static lighting related space</span><span class="cl hl"><span class="ln">649</span>	return MobileUsesExtendedGBuffer(ShaderPlatform) || !IsStaticLightingAllowed();</span><span class="cl"><span class="ln">650</span>}</span><span class="cl"><span class="ln">651</span> </span><span class="cl"><span class="ln">652</span>RENDERCORE_API bool MobileBasePassAlwaysUsesCSM(const FStaticShaderPlatform Platform)</span></pre>
+</div>
+<h2>迁移处置 <span class="chip d-delete">删除</span></h2>
+<div class="panel"><p>移除失去消费者的宏，不因名字把目标的可选扩展 MRT 预算强制打开。</p></div>
+<h3>看似可行、实际有害的改法</h3><div class="warn"><ul class="tight"><li>把这条宏按值 1 翻译成所有 Android 的 r.Mobile.ExtendedGBuffer=1：会提升 GBuffer 附件/输入附件需求，可能超 GLES PLS 或设备预算；原开关没有这样的运行效果。</li></ul></div>
+<h2>迁移方案</h2><div class="panel"><p>不定义原宏，不改变 UE5 GBuffer/PSO 配置。CustomUnlit 聚光灯、附加阴影通道等需求分别从实际消费者展开，不为旧声明新增 RT。</p><p class="count">宏去留：不再声明（UE5 UBT 宏表中不再声明）　·　工作量：S (&lt;0.5d)</p></div>
+<div class="step"><div class="sh"><span class="badge-op">步骤 1</span> <span class="opn">仅核对（无需改动）</span>
+<span class="loc ue5"><span class="repo">UE5.8.4</span> <code class="path">Engine/Source/Runtime/RenderCore/Private/RenderUtils.cpp:641-642</code> <a class="vs" href="vscode://file/E:/TorchLight_UE5/Engine/Engine/Source/Runtime/RenderCore/Private/RenderUtils.cpp:641" title="在 VS Code 中打开">VS Code ↗</a></span>
+</div>
+<div class="note">只核对平台既有配置；不是迁宏落点。</div>
+<div class="codehdr">位置上下文</div><pre class="code"><span class="cl"><span class="ln">637</span>	// Vulkan requires:</span><span class="cl"><span class="ln">638</span>		// maxDescriptorSetInputAttachments &gt; 4</span><span class="cl"><span class="ln">639</span>		// maxColorAttachments &gt; 4</span><span class="cl"><span class="ln">640</span>	// iOS: A8+</span><span class="cl hl"><span class="ln">641</span>	static FShaderPlatformCachedIniValue&lt;int32&gt; MobileExtendedGBufferIniValue(TEXT(&quot;r.Mobile.ExtendedGBuffer&quot;));</span><span class="cl hl"><span class="ln">642</span>	return MobileExtendedGBufferIniValue.Get(ShaderPlatform) != 0;</span><span class="cl"><span class="ln">643</span>}</span><span class="cl"><span class="ln">644</span> </span><span class="cl"><span class="ln">645</span>// Required for shading models with a custom data</span><span class="cl"><span class="ln">646</span>RENDERCORE_API bool MobileUsesGBufferCustomData(FStaticShaderPlatform ShaderPlatform)</span></pre>
+</div>
+<h3>迁移陷阱</h3><ul class="tight"><li>不要删掉相邻有消费者的着色模型或阴影开关；同一次 CL 不能证明它们依赖这个空开关。</li></ul>
+<h3>验证点</h3><div class="ok"><ul class="tight"><li>确认 UE5 UBT 不发该宏，虚拟 shader 源/编译环境无此名；用同一设备档和 iOS/Android deferred 场景抓帧确认没有因为清理多绑定或删除附件。</li><li>用 CustomUnlit spotlight 的功能计划另验该材质，在附件数量相同的前提仍需核对光照结果。</li></ul></div>
+<h2>审核记录</h2>
+<div class="ev"><b>第 1 轮</b>　<span class="chip rv-ok">通过</span>　<span class="count">2026-12-02</span></div>
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="../assets/app.js"></script></body></html>

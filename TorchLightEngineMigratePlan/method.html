@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方法与口径 · TorchLight UE5 宏迁移计划</title>
+<link rel="stylesheet" href="assets/style.css">
+</head><body>
+<header class="topbar"><a class="brand" href="index.html"><span class="logo">TL</span><span>TorchLight 引擎宏 · UE5 迁移计划</span></a>
+<nav class="topnav"><a href="index.html" class="">总览</a><a href="matrix.html" class="">迁移矩阵</a><a href="pivot.html" class="">功能域 × 作者</a><a href="ubt.html" class="">UBT 宏系统迁移</a><a href="method.html" class="on">方法与口径</a></nav>
+<div class="topsearch"><input id="topSearch" data-base="" placeholder="搜索宏名/关键字，回车"><button id="themeBtn" class="themebtn" title="切换主题">◐</button></div></header>
+<div class="wrap">
+<h1>方法与口径</h1>
+<p class="lead">本页说明数据从哪里来、每个字段的含义、如何校验与审核，以及如何复现。</p>
+
+<h2>1. 范围</h2>
+<ul class="tight">
+<li><b>对象</b>：逐条核对 XD UE4.26.2 定制引擎（TorchLight）在 <code>Engine/Source/Programs/UnrealBuildTool/Configuration/XDBuildConfiguration/</code> 下 7 个配置类中声明的 <code>public static int</code> 特性宏。矩阵沿用初始快照的 <b>579</b> 条记录（完成情况见总览）。</li>
+<li><b>快照差异（2026-12-01）</b>：当前 UE4 工作区实测有 <b>578</b> 条定义，与快照唯一差异是 <code>XD_LANDSCAPE_ADVANCE_PAINTING_TOOL</code>。该条来自仍为 pending 的 Perforce 搁置 CL5947187（<code>XDBuildToolsConfiguration.cs:185</code>，由 <code>p4 print @=5947187</code> 复核），不在当前工作区定义中。矩阵保留该候选供追踪；不要使用快照行号定位当前工作区，发布前重新对账并区分搁置方案和主干范围。</li>
+<li><b>源码</b>：UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 流 <code>//Torchlight/MainLineWithUGS</code>，按工作区 <code>#have</code> 版本）；游戏工程 = <code>D:/Torchlight/frontend/trunk/Editor/UE_game</code>。</li>
+<li><b>迁移目标</b>：UE <b>5.8.4</b>（<code>E:/TorchLight_UE5/Engine</code>，release 提交 <code>f45729c0b6f097038e72b52d366a62baeca3275b</code>）；同时按路径检索 <code>origin/ue5-main</code>、<code>origin/ue6-main</code> 历史，区分主干修复与 release 已有的修复。</li>
+</ul>
+
+<h2>2. 采集方法（全部只读）</h2>
+<ol>
+<li><b>宏表解析</b>：逐行解析 7 个配置文件，得到宏名、默认值、配置类、定义行、上方注释、分节负责人，以及 <code>CheckDependencies</code> / <code>SetupDependencies</code> 中的依赖与自动改值规则。</li>
+<li><b>引用扫描（ripgrep）</b>：用 <code>rg -n -F -w -f -</code> 将当前全部宏名作为输入，包括不以 XD_ 开头的宏。在引擎与游戏的 Source、Programs、Shaders、Plugins、Platforms、Config、Build、Scripts（若存在）中限定源码和配置类型。解析 <code>#if / #elif / #else / #endif</code> 嵌套得到每个宏的预处理块与分支。</li>
+<li><b>提交溯源（Perforce）</b>：对每个涉及文件执行 <code>p4 annotate -c -I -q &lt;file&gt;#have</code>（<code>-I</code> 跟随集成回到原始提交），对本地有未提交修改的文件用 diff 把本地行映射到 #have 行（无法映射的行标记为“本地未提交”），再用 <code>p4 -ztag describe -s</code> 取 CL 说明、提交账号与工作区；提交人按工作区名（如 <code>tl_yuhang_*</code>、<code>torch_zjj_LuXun_*</code>）与 <code>ori_workspace_is:</code> 字段还原到个人。</li>
+<li><b>UE5 对照</b>：按相对路径和关键标识符在 UE5 子目录内用 rg 定位；用 <code>git log -S/-G ... -- &lt;path&gt;</code> 核对历史，<code>git merge-base --is-ancestor</code> 判断相关提交是否已进入对照基线。</li>
+<li><b>Shader 桥接分析</b>：统计在 .usf/.ush 中出现的宏与 C++ 侧 <code>SetDefine(TEXT("XD_..."))</code> 桥接点——C++ 宏不会自动进入 shader，这直接影响“关宏能否回退 shader 行为”的判断。</li>
+</ol>
+
+<h2>3. 每条宏的产出字段</h2>
+<table><thead><tr><th>字段</th><th>含义</th></tr></thead><tbody>
+<tr><td>根因归类 / 根因总结</td><td>这条宏当年为什么存在：具体现象、触发条件、需求来源（Jira / CL），以及宏打开后代码相对 <code>#else</code> 原版做了什么。</td></tr>
+<tr><td>依据</td><td>每条结论都附 <b>文件:行 + 原文锚点</b>（UE4 / 游戏工程 / UE5）、Perforce CL 或上游 git 提交；页面中自动展示上下文代码。</td></tr>
+<tr><td>UE5.8.4 现状</td><td>对应代码的位置、是否已修复或已有等价能力、架构变化。</td></tr>
+<tr><td>处置</td><td>五选一：删除 / 原样移植 / 改用上游接口 / 按新架构重做 / 携带补丁并反馈上游。</td></tr>
+<tr><td>看似可行实际有害的改法</td><td>一个合理工程师可能真的会这么做、但会引入问题的方案，以及为什么有害。</td></tr>
+<tr><td>迁移方案</td><td>按顺序的步骤，每步定位到 UE5.8.4 的目标文件与行号（附上下文预览），给出可直接粘贴的代码（宏名与原版完全一致），需要搬运的大段 UE4 代码以“源范围”形式给出。</td></tr>
+<tr><td>宏去留</td><td><b>保留同名宏</b>：在 UE5 的 UBT 宏表中以相同名字、相同默认值声明（见 <a href="ubt.html">UBT 方案</a>）；<b>不再声明</b>：迁移后不需要该开关。</td></tr>
+<tr><td>迁移陷阱 / 验证点</td><td>API/线程模型/序列化/平台差异等陷阱；可执行的验证（命令、CVar、测试地图、日志关键字、抓帧、Cook 对比）。</td></tr>
+<tr><td>审核记录</td><td>每条最多两轮来源复核的结论、发现的问题与所做修订。锚点校验通过不等于完成审核或运行验证。</td></tr>
+</tbody></table>
+
+<h3>处置定义</h3><table><tbody><tr><td><span class='chip d-delete'>删除</span></td><td>UE5 已修复/已有等价能力、问题载体已消失、零引用，或纯临时调试且无保留价值。UE5 宏表不再声明；游戏工程若有引用给出同步修改。</td></tr><tr><td><span class='chip d-port'>原样移植</span></td><td>项目仍需要且 UE5 无等价；代码可在 UE5 相同位置基本原样落地（小幅 API 适配）。</td></tr><tr><td><span class='chip d-upstream'>改用上游接口</span></td><td>UE5 提供官方 API / CVar / 设置 / 插件可达到同样目的；用配置或工程侧代码替代引擎补丁。</td></tr><tr><td><span class='chip d-rework'>按新架构重做</span></td><td>仍需要，但 UE5 架构已变（RDG、PSO Precaching、IoStore/Zen、Niagara、Substrate、新 ShaderCompiler 等），需按新架构重新实现。</td></tr><tr><td><span class='chip d-carry'>携带补丁并反馈上游</span></td><td>在目标 UE5 中仍存在的上游缺陷：继续携带修复，并整理为 UDN / GitHub PR 反馈 Epic。</td></tr></tbody></table>
+<h3>根因归类</h3><table><tbody><tr><td><code>engine-bug</code></td><td>UE4.26 自身缺陷</td></tr><tr><td><code>backport</code></td><td>上游回移植</td></tr><tr><td><code>platform-workaround</code></td><td>平台/驱动/设备兼容</td></tr><tr><td><code>perf-memory</code></td><td>性能/内存/包体优化</td></tr><tr><td><code>feature-gap</code></td><td>项目需求的能力缺口</td></tr><tr><td><code>pipeline</code></td><td>生产管线 (Cook/Pak/热更)</td></tr><tr><td><code>editor-workflow</code></td><td>编辑器/美术工作流</td></tr><tr><td><code>diagnostics</code></td><td>调试诊断/日志</td></tr><tr><td><code>product-policy</code></td><td>产品/运营/合规策略</td></tr><tr><td><code>dead-switch</code></td><td>零引用/占位/废弃开关</td></tr><tr><td><code>param-value</code></td><td>参数值宏</td></tr></tbody></table>
+<h3>UE5 现状</h3><table><tbody><tr><td><code>fixed</code></td><td>上游已修复/已有等价</td></tr><tr><td><code>partial</code></td><td>部分覆盖</td></tr><tr><td><code>absent</code></td><td>上游没有/问题仍在</td></tr><tr><td><code>changed</code></td><td>架构已变</td></tr><tr><td><code>na</code></td><td>不适用</td></tr></tbody></table>
+<h3>功能域</h3><table><tbody><tr><td><code>render-shading</code></td><td>着色模型 / 材质</td></tr><tr><td><code>render-pipeline</code></td><td>渲染管线 / Pass / 后处理</td></tr><tr><td><code>render-lighting</code></td><td>光照 / 阴影 / GI</td></tr><tr><td><code>render-mobile</code></td><td>移动端渲染</td></tr><tr><td><code>rhi-pc</code></td><td>PC 图形 API (D3D/HDR/DLSS)</td></tr><tr><td><code>rhi-mobile</code></td><td>移动图形 API (GLES/Vulkan/Metal)</td></tr><tr><td><code>shader-pso</code></td><td>着色器 / ShaderLib / PSO</td></tr><tr><td><code>particles</code></td><td>粒子 (Cascade)</td></tr><tr><td><code>foliage-landscape</code></td><td>植被 / ISM / 地形</td></tr><tr><td><code>anim-physics</code></td><td>动画 / 物理 / 骨骼网格</td></tr><tr><td><code>cook-pak</code></td><td>Cook / Pak / DDC / 热更</td></tr><tr><td><code>memory-perf</code></td><td>内存 / LLM / 性能分析</td></tr><tr><td><code>ui-slate</code></td><td>UI / Slate / UMG / 字体</td></tr><tr><td><code>input-device</code></td><td>输入 / 手柄 / 模拟器</td></tr><tr><td><code>platform-android</code></td><td>Android 平台</td></tr><tr><td><code>platform-apple</code></td><td>iOS / Mac 平台</td></tr><tr><td><code>platform-windows</code></td><td>Windows 平台</td></tr><tr><td><code>editor-tools</code></td><td>编辑器与工具</td></tr><tr><td><code>core-runtime</code></td><td>核心运行时 / 日志 / 崩溃</td></tr><tr><td><code>media-audio</code></td><td>媒体 / 音频</td></tr><tr><td><code>build-tools</code></td><td>构建系统 / 工具链</td></tr></tbody></table>
+<h3>工作量</h3><table><tbody><tr><td>S</td><td>S (&lt;0.5d)</td></tr><tr><td>M</td><td>M (0.5-2d)</td></tr><tr><td>L</td><td>L (2-5d)</td></tr><tr><td>XL</td><td>XL (&gt;5d)</td></tr></tbody></table>
+
+<h2>4. 机器校验</h2>
+<p>每条结果在入库前必须通过 <code>check_result.py</code>：</p>
+<ul class="tight">
+<li>所有 <code>文件:行</code> 引用必须真实存在，且 <b>锚点原文</b>（≥4 字符、忽略空白差异）必须出现在该行；行号偏移时脚本会报告锚点实际所在行。</li>
+<li>Perforce CL 必须可被 <code>p4 describe</code> 查到；git 提交必须存在于 UE5 仓库。</li>
+<li>保留的宏必须与当前 UBT 清单中的原名完全一致，不能为迁移改名。</li>
+<li>新建文件的目标路径在 UE5 中必须尚不存在；替换/删除需给出行范围；保留同名宏时须给出宏值。</li>
+<li>UE5 的锚点校验与代码预览都从固定提交取文件，避免工作区改动或分支更新造成行号漂移。</li>
+</ul>
+
+<h2>5. 审核流程（每条最多两轮）</h2>
+<ol>
+<li><b>调研</b>：逐条阅读证据档案、UE4 代码（<code>#if</code> 与 <code>#else</code>）、UE5 对应代码与上游历史，写出结果并通过机器校验。</li>
+<li><b>第 1 轮审核</b>：回到源文件与 CL 核对根因，验证 UE5 对照结论、代码和落点、处置及验证点。发现问题须修订并记录。</li>
+<li><b>第 2 轮审核</b>：仅对第 1 轮有修订的条目复核；第 2 轮结论为定稿。</li>
+</ol>
+
+<h2>6. 复现</h2>
+<p>脚本位于 <code>_work/scripts/</code>。按顺序运行 <code>precompute.py --refresh</code>、<code>make_batches.py</code>、<code>shader_bridge.py</code> 后更新清单和档案；<code>status.py</code> 显示已校验和定稿数。<code>build_site.py</code> 生成预览，<code>build_site.py --release</code> 要求每条都通过校验并完成审核。</p>
+
+<h2>7. 已知局限</h2>
+<ul class="tight">
+<li>UE4 和游戏侧行号基于本地工作区，UE5 行号基于固定提交。更新任一基线后重跑清单与校验；报告的邻近锚点需人工确认，不能把自动偏移当作语义审核。</li>
+<li>工作量为粗估（S/M/L/XL），用于排期排序而非承诺。</li>
+</ul>
+
+<div class="footer">数据生成于 2026-12-02 12:53。UE4 = <code>D:/Torchlight/frontend/trunk/Editor/Engine</code>（Perforce 工作区），UE5 = <code>E:/TorchLight_UE5/Engine/Engine</code>（release 5.8.4，f45729c0b6f0）。
+所有行号均由校验脚本对真实文件逐条核对（anchor 原文匹配）。</div>
+</div><script src="assets/app.js"></script></body></html>
