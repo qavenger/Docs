@@ -1382,6 +1382,55 @@
     return mb.build();
   }
 
+  // ⚡ Jagged 3D Forked Sky-to-Ground Lightning Bolt (unit height Y=0..1, scaled to 24–32m!)
+  function createLightningBoltMesh() {
+    const mb = new MeshBuilder();
+    const core = [1.0, 0.96, 1.0];
+    const glow = [0.68, 0.48, 1.0];
+    const pts = [
+      [0.00, 0.00,  0.00],
+      [0.08, 0.14, -0.05],
+      [-0.10, 0.29,  0.06],
+      [0.12, 0.44, -0.07],
+      [-0.07, 0.59,  0.08],
+      [0.11, 0.74, -0.06],
+      [-0.06, 0.88,  0.04],
+      [0.02, 1.00,  0.00],
+    ];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const r0 = 0.26 - i * 0.015;
+      const r1 = 0.26 - (i + 1) * 0.015;
+      mb.addLimb(pts[i], pts[i + 1], r0, r1, 5, 0, 0, core, core, 2.0);
+    }
+    // Fork branch 1 (mid-upper)
+    const b1a = pts[4], b1b = [-0.26, 0.46, 0.18], b1c = [-0.42, 0.30, 0.28];
+    mb.addLimb(b1a, b1b, 0.14, 0.08, 4, 0, 0, glow, glow, 2.0);
+    mb.addLimb(b1b, b1c, 0.08, 0.02, 4, 0, 0, glow, glow, 2.0);
+    // Fork branch 2 (lower-right)
+    const b2a = pts[2], b2b = [0.22, 0.18, -0.16], b2c = [0.34, 0.04, -0.22];
+    mb.addLimb(b2a, b2b, 0.13, 0.07, 4, 0, 0, glow, glow, 2.0);
+    mb.addLimb(b2b, b2c, 0.07, 0.02, 4, 0, 0, glow, glow, 2.0);
+    return mb.build();
+  }
+
+  // ⚡ Jagged 3D Chain-Lightning Arc (unit length along +Z from 0..1, spans any two 3D world points!)
+  function createLightningArcMesh() {
+    const mb = new MeshBuilder();
+    const core = [0.95, 0.90, 1.0];
+    const pts = [
+      [0.00,  0.00, 0.00],
+      [0.16,  0.14, 0.20],
+      [-0.18, -0.08, 0.42],
+      [0.20,  0.18, 0.64],
+      [-0.14, -0.06, 0.84],
+      [0.00,  0.00, 1.00],
+    ];
+    for (let i = 0; i < pts.length - 1; i++) {
+      mb.addLimb(pts[i], pts[i + 1], 0.13, 0.11, 4, 0, 0, core, core, 2.0);
+    }
+    return mb.build();
+  }
+
   // ===================== Infinite Deterministic PCG Chunk Generator =====================
   // Generates a single 30m x 30m chunk (cx, cz) into a reusable Float32Array (CHUNK_STRIDE * 16 floats)
   function generateChunkData(cx, cz, seed = 42, targetBuf = null, baseFloatOffset = 0) {
@@ -1691,6 +1740,8 @@
     createShockRingMesh,
     createWindConeMesh,
     createSlashArcMesh,
+    createLightningBoltMesh,
+    createLightningArcMesh,
     generateChunkData,
     generatePCGWorld,
   };

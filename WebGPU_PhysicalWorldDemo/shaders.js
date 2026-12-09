@@ -23,12 +23,22 @@ struct RenderUniforms {
   camUp: vec4<f32>,
   camPos: vec4<f32>,
   sunDir: vec4<f32>,
-  flags: vec4<u32>,       // chunkVisLo, chunkVisHi, shadowEnabled, debugFlags (bit0=wind, bit1=chunks)
+  flags: vec4<u32>,          // chunkVisLo, chunkVisHi, shadowEnabled, debugFlags (bit0=wind, bit1=chunks)
   cursorInfo: vec4<f32>,     // cursorX, cursorZ, cursorRadius, cursorMode
   cursorColor: vec4<f32>,    // r, g, b, alpha
   extra: vec4<f32>,          // time, gridOriginX, gridOriginZ, gridSize
-  weatherWeights: vec4<f32>, // smooth 0..1 weights: x=wet(rain), y=snow, z=ice, w=burn
+  weatherWeights: vec4<f32>, // smooth 0..1 weights: x=wet(rain/storm), y=snow, z=ice, w=burn
+  sunColor: vec4<f32>,       // r, g, b (physical scaled sun/moon radiance), w = exposure
+  skyAmbient: vec4<f32>,     // r, g, b (hemisphere sky zenith radiance), w = shadowMin (0.36 sunny -> 0.78 overcast)
+  groundAmbient: vec4<f32>,  // r, g, b (hemisphere ground bounce radiance), w = lightningFlash (0..1.5)
+  fogColor: vec4<f32>,       // r, g, b (atmospheric fog & clear horizon color), w = fogStrength
 };
+
+// Physically-motivated ACES Filmic Tone Mapping + Eye-Adaptation Exposure Curve
+fn acesToneMap(col: vec3<f32>, exposure: f32) -> vec3<f32> {
+  let x = max(col * exposure, vec3<f32>(0.0));
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 
 struct WindEmitter {
   posRadius: vec4<f32>,   // x, y, z, radius
@@ -258,7 +268,7 @@ fn cs_wind_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
   frost *= exp(-dt * 0.70);
   snow *= exp(-dt * 0.025);
   let wModeSim = i32(round(sim.u8.x));
-  if (wModeSim == 1) { snow = max(0.0, snow - dt * 0.35); } // Rain washes away snow
+  if (wModeSim == 1 || wModeSim == 5) { snow = max(0.0, snow - dt * 0.35); } // Rain / Thunderstorm washes away snow
   if (wModeSim == 4) { snow = max(0.0, snow - dt * 0.45); } // Inferno melts snow
 
   // Add GPU-driven wildfire heat emitted by burning trees/bushes in this cell
@@ -445,33 +455,34 @@ struct SpeciesPhys {
   maxBend: f32,
   burnMult: f32,
   spreadWeight: u32,
+  maxWindLoad: f32, // Wind-speed structural breaking threshold (m/s); exceeding it breaks vegetation probabilistically!
 };
 
 fn getSpeciesPhys(sp: i32) -> SpeciesPhys {
   switch sp {
-    case 0: { // Wild Grass
-      return SpeciesPhys(20.0, 4.4, 2.35, 1.55, 0.68, 12u);
+    case 0: { // Wild Grass — bends flat easily; only extreme blast cores/tornadoes tear patches up!
+      return SpeciesPhys(20.0, 4.4, 2.35, 1.55, 0.68, 12u, 55.0);
     }
-    case 1: { // Tall Pine
-      return SpeciesPhys(14.0, 2.8, 0.72, 0.88, 1.00, 65u);
+    case 1: { // Tall Pine — sturdy conifer; survives small shockwaves, snaps in full-charged blasts/tornadoes
+      return SpeciesPhys(14.0, 2.8, 0.72, 0.88, 1.00, 65u, 58.0);
     }
-    case 2: { // Sturdy Oak
-      return SpeciesPhys(20.0, 3.4, 0.48, 0.62, 1.25, 80u);
+    case 2: { // Sturdy Oak — strongest hardwood; requires massive full-charged blast / tornado core to snap!
+      return SpeciesPhys(20.0, 3.4, 0.48, 0.62, 1.25, 80u, 68.0);
     }
-    case 3: { // Flexible Birch
-      return SpeciesPhys(11.0, 2.3, 1.10, 1.15, 0.88, 55u);
+    case 3: { // Flexible Birch — slender trunk; snaps more readily than Pine/Oak in strong blasts
+      return SpeciesPhys(11.0, 2.3, 1.10, 1.15, 0.88, 55u, 48.0);
     }
-    case 5: { // Desert Saguaro Cactus — very stiff heavy succulent column!
-      return SpeciesPhys(30.0, 4.6, 0.28, 0.30, 1.50, 25u);
+    case 5: { // Desert Saguaro Cactus — very stiff heavy low-drag column!
+      return SpeciesPhys(30.0, 4.6, 0.28, 0.30, 1.50, 25u, 62.0);
     }
-    case 6: { // Bare Leafless Deadwood Tree — stiff dry brittle wood!
-      return SpeciesPhys(22.0, 3.6, 0.42, 0.45, 0.75, 70u);
+    case 6: { // Bare Leafless Deadwood Tree — stiff dry brittle wood (lowest breaking threshold!)
+      return SpeciesPhys(22.0, 3.6, 0.42, 0.45, 0.75, 70u, 38.0);
     }
-    case 7: { // Tropical Palm Tree — tall, graceful whippy sway!
-      return SpeciesPhys(9.5, 2.1, 1.28, 1.25, 0.92, 60u);
+    case 7: { // Tropical Palm Tree — whippy flexible trunk; resilient up to strong gales
+      return SpeciesPhys(9.5, 2.1, 1.28, 1.25, 0.92, 60u, 53.0);
     }
-    default: { // Low Bush (4)
-      return SpeciesPhys(18.0, 3.8, 1.05, 0.96, 0.78, 35u);
+    default: { // Low Bush (4) — shallow roots, snaps in moderate-strong blasts
+      return SpeciesPhys(18.0, 3.8, 1.05, 0.96, 0.78, 35u, 44.0);
     }
   }
 }
@@ -777,7 +788,8 @@ fn cs_veg_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
   let burnDur = max(1.0, sim.u5.x * phys.burnMult);
   let regrowDur = max(2.0, sim.u5.y);
   let freezeDur = max(2.0, sim.u5.z);
-  let weatherMode = i32(round(sim.u8.x)); // 0=clear, 1=rain, 2=snow, 3=freeze, 4=burn
+  let weatherMode = i32(round(sim.u8.x)); // 0=clear, 1=rain, 2=snow, 3=freeze, 4=burn, 5=thunderstorm
+  let isRainW = (weatherMode == 1 || weatherMode == 5);
 
   // Sample Global + Local Wind & Element Field + Global Weather Mode modifiers!
   let gWind = evalGlobalWind(posXZ, time, sim.u1.xy, sim.u1.z, sim.u1.w);
@@ -792,9 +804,9 @@ fn cs_veg_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
   } else if (weatherMode == 3) {
     // 🧊 Global Deep Freeze Mode: freezes vegetation solid!
     cellFrost += 0.42;
-  } else if (weatherMode == 1) {
-    // 🌧️ Global Rain Mode: suppresses heat!
-    cellHeat *= 0.25;
+  } else if (isRainW) {
+    // 🌧️/⛈️ Rain & Thunderstorm Mode: suppresses ordinary heat (lightning strikes > 1.8 still scorch!)
+    cellHeat *= 0.35;
   } else if (weatherMode == 2) {
     // 🌨️ Global Snowfall Mode: dampens fire & gently chills
     cellHeat *= 0.45;
@@ -805,8 +817,8 @@ fn cs_veg_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
   var burnAmt = inst.status.z;
   var frostAmt = inst.status.w;
 
-  // --- Rain Weather Extinguishing & Rapid Recovery ---
-  if (weatherMode == 1) {
+  // --- Rain / Thunderstorm Extinguishing & Recovery ---
+  if (isRainW) {
     if (state > 0.5 && state < 1.5) {
       burnAmt -= dt * 0.9;
       if (burnAmt <= 0.12) { state = 0.0; timer = 0.0; burnAmt = 0.0; }
@@ -829,14 +841,14 @@ fn cs_veg_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // --- Fire / Burn -> Bald Tree (state=6) / Grass Disappear -> Regrow State Machine ---
   if (state < 0.5) {
-    if (cellHeat > 0.36 && frostAmt <= 0.08 && weatherMode != 1) {
+    if (cellHeat > 0.36 && frostAmt <= 0.08 && (!isRainW || cellHeat > 1.35)) {
       burnAmt += cellHeat * dt * 0.95;
       if (burnAmt >= 0.16) {
         state = 1.0;
         timer = 0.0;
       }
     } else if (burnAmt > 0.0) {
-      burnAmt = max(0.0, burnAmt - dt * select(0.18, 0.85, weatherMode == 1 || weatherMode == 2));
+      burnAmt = max(0.0, burnAmt - dt * select(0.18, 0.85, isRainW || weatherMode == 2));
     }
   } else if (state < 1.5) {
     timer += dt;
@@ -955,6 +967,69 @@ fn cs_veg_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
         let ratio = phys.maxBend / bLen;
         bend *= ratio;
         vel *= 0.82;
+      }
+    }
+
+    // 🌪️ Structural Wind-Load Breakage (Max Wind Tolerance Threshold + Probabilistic Overload Snap!):
+    // Small shockwaves only sway trees violently; full-charged blasts & tornadoes exceed maxWindLoad ->
+    // higher exceedance = higher breakage probability, snapping trees into rolling 3D wood logs & debris!
+    if (state < 1.5 || state > 5.5) {
+      let loadWind = gWind + lField.xy * 1.45;
+      let loadSpd = length(loadWind);
+      let brittleMul = (1.0 - burnAmt * 0.30) * select(1.0, 0.80, frostAmt > 0.45);
+      let sizeBonus = mix(0.88, 1.18, clamp((inst.base.w - 0.7) / 0.8, 0.0, 1.0));
+      let maxLoad = phys.maxWindLoad * inst.params.w * sizeBonus * brittleMul;
+
+      if (loadSpd > maxLoad) {
+        let excess = (loadSpd - maxLoad) / max(10.0, maxLoad * 0.50);
+        // Smooth hazard rate: barely over threshold = low chance (~3–8%); far over threshold = high snap probability!
+        let breakRate = (0.18 + excess * excess * 2.8) * min(excess, 3.0);
+        let pSnap = 1.0 - exp(-breakRate * dt);
+        let tickW = u32(time * 60.0);
+        let roll = vegPcg((idx * 4099u) ^ (tickW * 7919u) ^ 0x517cc1b7u);
+        if (roll < pSnap) {
+          let wDir = loadWind / max(loadSpd, 0.001);
+          let perpW = vec2<f32>(-wDir.y, wDir.x);
+          state = 5.0; // Felled / uprooted by wind!
+          timer = 0.0;
+          bend = wDir * 1.35;
+          vel = wDir * 7.5;
+
+          if (sp == 0) {
+            // Uprooted grass blades blown downwind (throttled to keep particle pool clean)
+            if ((idx & 3u) == 0u) {
+              let h0 = (idx * 29u) ^ (tickW * 17u);
+              let r1 = vegPcg(h0 + 1u);
+              let r2 = vegPcg(h0 + 2u);
+              let gVel = vec3<f32>(wDir.x * (5.0 + r1 * 5.0) + perpW.x * (r2 - 0.5) * 4.0, 3.0 + r2 * 3.5, wDir.y * (5.0 + r1 * 5.0) + perpW.y * (r2 - 0.5) * 4.0);
+              spawnDebrisParticle(inst.base.xyz + vec3<f32>(0.0, 0.35, 0.0), gVel, 0.09 + r1 * 0.05, 1.4 + r2 * 1.2, vec3<f32>(0.36, 0.74, 0.22), 4.0);
+            }
+          } else {
+            // Trees snap into 3–4 rolling 3D GPU wood logs propelled downwind!
+            if (sp == 1 || sp == 2 || sp == 3 || sp == 6 || sp == 7) {
+              spawnTreeWoodLogs(inst.base.xyz, wDir, sp, inst.base.w, idx, time);
+            }
+            // Splintered wood chips / leaves / icy shards burst!
+            let burstCnt = select(7u, 11u, isTree);
+            for (var k = 0u; k < burstCnt; k = k + 1u) {
+              let h0 = (idx * 43u) ^ (k * 131u) ^ (tickW * 19u);
+              let r1 = vegPcg(h0 + 1u);
+              let r2 = vegPcg(h0 + 2u);
+              let r3 = vegPcg(h0 + 3u);
+              let dCol = select(
+                select(vec3<f32>(0.64, 0.44, 0.24), vec3<f32>(0.24, 0.62, 0.20), k >= 3u && burnAmt < 0.5),
+                vec3<f32>(0.70, 0.92, 1.0),
+                frostAmt > 0.45
+              );
+              let pVel = vec3<f32>(
+                wDir.x * (4.5 + r1 * 7.5) + perpW.x * (r2 - 0.5) * 6.0,
+                3.2 + r3 * 4.8,
+                wDir.y * (4.5 + r1 * 7.5) + perpW.y * (r2 - 0.5) * 6.0
+              );
+              spawnDebrisParticle(inst.base.xyz + vec3<f32>(0.0, 0.8 + r2 * 2.6, 0.0), pVel, 0.11 + r1 * 0.08, 1.5 + r3 * 1.4, dCol, 5.0);
+            }
+          }
+        }
       }
     }
   }
@@ -1085,8 +1160,9 @@ fn cs_particle_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
   } else if (isAmbient) {
     // Each dust mote has its own finite lifetime (4..9s) & drag diversity (0.58..1.42x)
     // so compressible gust fronts or box edges NEVER bunch particles into regular stripes!
-    let weatherMode = i32(round(sim.u8.x)); // 0=clear, 1=rain, 2=snow, 3=freeze, 4=burn
-    let maxLife = select(4.0 + pcgFloat(idx * 17u + 3u) * 5.0, 0.95 + pcgFloat(idx * 17u + 3u) * 0.65, weatherMode == 1);
+    let weatherMode = i32(round(sim.u8.x)); // 0=clear, 1=rain, 2=snow, 3=freeze, 4=burn, 5=thunderstorm
+    let isRain = (weatherMode == 1 || weatherMode == 5);
+    let maxLife = select(4.0 + pcgFloat(idx * 17u + 3u) * 5.0, 0.85 + pcgFloat(idx * 17u + 3u) * 0.55, isRain);
     let dragMul = 0.58 + pcgFloat(idx * 31u + 7u) * 0.84;
     let ph = pcgFloat(idx * 53u + 11u) * 6.2831853;
     let boxHalf = 36.0;
@@ -1102,10 +1178,11 @@ fn cs_particle_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
       let ry = pcgFloat(seedBase + 3u);
       let spawnXZ = heroXZ + vec2<f32>((rx - 0.5) * boxHalf * 2.0, (rz - 0.5) * boxHalf * 2.0);
       let gndS = terrainHeight(spawnXZ.x, spawnXZ.y);
-      let spawnY = select(gndS + 0.40 + ry * 7.8, gndS + 9.0 + ry * 11.0, weatherMode == 1 || weatherMode == 2);
+      let spawnY = select(gndS + 0.40 + ry * 7.8, gndS + 9.0 + ry * 11.0, isRain || weatherMode == 2);
       pos = vec3<f32>(spawnXZ.x, spawnY, spawnXZ.y);
       let steadyG = sim.u1.xy * sim.u1.z;
-      let initVy = select(select(0.0, -3.2 - ry * 1.8, weatherMode == 2), -20.0 - ry * 6.0, weatherMode == 1);
+      let rainFall = select(-20.0 - ry * 6.0, -25.0 - ry * 7.0, weatherMode == 5);
+      let initVy = select(select(0.0, -3.2 - ry * 1.8, weatherMode == 2), rainFall, isRain);
       vel = vec3<f32>(steadyG.x * 0.65 * dragMul, initVy, steadyG.y * 0.65 * dragMul);
       life = maxLife;
     } else {
@@ -1128,10 +1205,11 @@ fn cs_particle_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
       let windLift = max(0.0, localSpd - 10.0) * 0.38;
 
       var targetVy = bob + clamp(thermalLift + windLift, -0.5, 9.5);
-      if (weatherMode == 1) { targetVy = -21.0 + windLift * 0.35; }       // 🌧️ Fast angled rain streaks!
-      else if (weatherMode == 2) { targetVy = -2.8 + bob * 1.8 + windLift * 0.5; } // 🌨️ Gently swirling snowflakes!
-      else if (weatherMode == 3) { targetVy = -0.85 + bob * 1.4; }        // 🧊 Drifting ice crystals!
-      else if (weatherMode == 4) { targetVy = 1.9 + bob + thermalLift; }  // 🔥 Rising inferno embers!
+      if (weatherMode == 1) { targetVy = -21.0 + windLift * 0.35; }
+      else if (weatherMode == 5) { targetVy = -26.0 + windLift * 0.35; }
+      else if (weatherMode == 2) { targetVy = -2.8 + bob * 1.8 + windLift * 0.5; }
+      else if (weatherMode == 3) { targetVy = -0.85 + bob * 1.4; }
+      else if (weatherMode == 4) { targetVy = 1.9 + bob + thermalLift; }
 
       var targetVel = vec3<f32>(
         totalW.x * 0.75 * dragMul + eddy.x,
@@ -1151,11 +1229,11 @@ fn cs_particle_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
         targetVel.z += pushVec.y;
       }
 
-      vel = mix(vel, targetVel, min(1.0, dt * select(4.8, 9.0, weatherMode == 1)));
+      vel = mix(vel, targetVel, min(1.0, dt * select(4.8, 9.5, isRain)));
       pos += vel * dt;
 
       let gnd = terrainHeight(pos.x, pos.z);
-      if (weatherMode == 1 || weatherMode == 2) {
+      if (isRain || weatherMode == 2) {
         if (pos.y < gnd + 0.15) { life = 0.0; } // Raindrop / snowflake hits ground -> respawn cleanly in sky!
       } else {
         if (pos.y < gnd + 0.30) { pos.y = gnd + 0.35; vel.y = abs(vel.y) * 0.4 + 0.15; }
@@ -1171,9 +1249,9 @@ fn cs_particle_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
                  + vec3<f32>(0.90, 0.96, 1.00) * pBiome.w2
                  + vec3<f32>(1.00, 0.45, 0.14) * pBiome.w3
                  + vec3<f32>(0.38, 0.98, 0.78) * pBiome.w4;
-    if (weatherMode == 1) {
-      col = vec3<f32>(0.68, 0.86, 1.0);
-      size = 0.042 + 0.020 * pcgFloat(idx * 71u + 19u);
+    if (isRain) {
+      col = select(vec3<f32>(0.68, 0.86, 1.0), vec3<f32>(0.72, 0.82, 1.0), weatherMode == 5);
+      size = select(0.042, 0.048, weatherMode == 5) + 0.020 * pcgFloat(idx * 71u + 19u);
       kind = 6.0; // Raindrop streak!
     } else if (weatherMode == 2) {
       col = vec3<f32>(0.95, 0.98, 1.0);
@@ -1283,6 +1361,14 @@ fn cs_particle_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
             size = 0.075 + r1 * 0.065;
             life = 0.50 + r2 * 0.55;
             kind = 2.0;
+          } else if (cKind == 10.0) {
+            // ⚡ Lightning / Thunder Skill: crackling electric violet-cyan sparks & ionized plasma!
+            pos = vec3<f32>(spawnXZ.x, gnd + 0.5 + r1 * 4.5, spawnXZ.y);
+            col = mix(vec3<f32>(0.74, 0.46, 1.0), vec3<f32>(0.94, 0.96, 1.0), r3);
+            vel = vec3<f32>(initXZ.x * 0.8 + (r2 - 0.5) * 7.0, 1.8 + r1 * 4.5, initXZ.y * 0.8 + (r4 - 0.5) * 7.0);
+            size = 0.065 + r1 * 0.065;
+            life = 0.25 + r2 * 0.35;
+            kind = 3.0;
           } else if (heatR > 0.1 || cKind == 1.0) {
             col = mix(vec3<f32>(1.0, 0.28, 0.04), vec3<f32>(1.0, 0.82, 0.20), r3);
             vel = vec3<f32>(initXZ.x * 0.5, 2.2 + r2 * 3.0, initXZ.y * 0.5);
@@ -1632,19 +1718,21 @@ fn fs_veg_main(in: VertOut) -> @location(0) vec4<f32> {
   let inShadowBounds = in.shadowCoord.x >= 0.0 && in.shadowCoord.x <= 1.0
                     && in.shadowCoord.y >= 0.0 && in.shadowCoord.y <= 1.0
                     && in.shadowCoord.z >= 0.0 && in.shadowCoord.z <= 1.0;
-  let shadow = select(1.0, mix(0.46, 1.0, rawShadow), ren.flags.z != 0u && inShadowBounds);
+  let shadow = select(1.0, mix(ren.skyAmbient.w, 1.0, rawShadow), ren.flags.z != 0u && inShadowBounds);
 
   let N = normalize(in.worldNormal);
   let L = normalize(ren.sunDir.xyz);
   let V = normalize(ren.camPos.xyz - in.worldPos);
 
-  // Stylized warm-sun + cool-sky hemisphere LowPoly lighting
+  // Physically-scaled Day-Night + Overcast Sky/Ground Hemisphere & Celestial Direct Lighting!
   let ndl = max(dot(N, L), 0.0);
   let backLight = max(dot(-N, L), 0.0) * 0.22 * in.metaInfo.y; // Foliage subsurface translucency!
   let hemi = N.y * 0.5 + 0.5;
-  let ambient = mix(vec3<f32>(0.15, 0.18, 0.22), vec3<f32>(0.38, 0.44, 0.54), hemi);
-  let sunCol = vec3<f32>(1.18, 1.06, 0.88);
-  var col = in.color * (ambient + sunCol * (ndl * shadow + backLight * shadow));
+  let flash = ren.groundAmbient.w;
+  let ambient = mix(ren.groundAmbient.rgb, ren.skyAmbient.rgb, hemi) + vec3<f32>(0.55, 0.68, 1.0) * flash * (0.45 + 0.55 * hemi);
+  let sunCol = ren.sunColor.rgb;
+  let lightSum = ambient + sunCol * (ndl * shadow + backLight * shadow);
+  var col = in.color * lightSum;
 
   // Fresh regrowing sprout vitality glow
   let regrowFlash = in.effects.w;
@@ -1704,11 +1792,11 @@ fn fs_veg_main(in: VertOut) -> @location(0) vec4<f32> {
     col += vec3<f32>(1.0, 1.0, 1.0) * spec * frost * 0.90;
   }
 
-  // Subtle atmospheric distance fog (Diablo 4 moody depth)
+  // Dynamic atmospheric distance fog + ACES Filmic Exposure Curve
   let dist = length(ren.camPos.xyz - in.worldPos);
-  let fog = smoothstep(48.0, 145.0, dist);
-  let fogCol = vec3<f32>(0.10, 0.13, 0.18);
-  col = mix(col, fogCol, fog * 0.72);
+  let fog = smoothstep(46.0, 142.0, dist);
+  col = mix(col, ren.fogColor.rgb, fog * ren.fogColor.w);
+  col = acesToneMap(col, ren.sunColor.w);
 
   return vec4<f32>(col, 1.0);
 }
@@ -1886,14 +1974,17 @@ fn fs_terrain(in: VertOut) -> @location(0) vec4<f32> {
   let inShadowBounds = in.shadowCoord.x >= 0.0 && in.shadowCoord.x <= 1.0
                     && in.shadowCoord.y >= 0.0 && in.shadowCoord.y <= 1.0
                     && in.shadowCoord.z >= 0.0 && in.shadowCoord.z <= 1.0;
-  let shadow = select(1.0, mix(0.42, 1.0, rawShadow), ren.flags.z != 0u && inShadowBounds);
+  let shadow = select(1.0, mix(ren.skyAmbient.w, 1.0, rawShadow), ren.flags.z != 0u && inShadowBounds);
 
   let N = normalize(in.worldNormal);
   let L = normalize(ren.sunDir.xyz);
   let ndl = max(dot(N, L), 0.0);
-  let ambient = vec3<f32>(0.24, 0.28, 0.34);
-  let sunCol = vec3<f32>(1.12, 1.00, 0.84);
-  var col = in.color * (ambient + sunCol * ndl * shadow);
+  let hemi = N.y * 0.5 + 0.5;
+  let flash = ren.groundAmbient.w;
+  let ambient = mix(ren.groundAmbient.rgb, ren.skyAmbient.rgb, hemi) + vec3<f32>(0.55, 0.68, 1.0) * flash * (0.45 + 0.55 * hemi);
+  let sunCol = ren.sunColor.rgb;
+  let lightSum = ambient + sunCol * ndl * shadow;
+  var col = in.color * lightSum;
 
   // Sample local wind & thermal/frost field + Lava biome molten magma channels!
   let lf = sampleWindTerrain(in.worldPos.xz);
@@ -1933,16 +2024,16 @@ fn fs_terrain(in: VertOut) -> @location(0) vec4<f32> {
     col += vec3<f32>(0.38, 0.52, 0.68) * wetSpec * 0.90;
   }
   if (snowW > 0.01) {
-    // 🌨️ Snowfall: organic patchy-to-full progressive white snow blanket
+    // 🌨️ Snowfall: organic patchy-to-full progressive white snow blanket (lit by real celestial + sky light!)
     let sn = valueNoise2(in.worldPos.xz * 0.14);
     let snMask = smoothstep(0.0, 0.72, snowW * (0.65 + 0.65 * sn));
-    col = mix(col, vec3<f32>(0.88, 0.93, 0.99) * (0.56 + 0.54 * ndl * shadow), snMask * 0.88);
+    col = mix(col, vec3<f32>(0.88, 0.92, 0.98) * lightSum, snMask * 0.88);
   }
   if (iceW > 0.01) {
     // 🧊 Deep Freeze: smooth glassy cyan glacial ice rime across terrain
     let iceSpec = pow(max(dot(N, H), 0.0), 28.0) * iceW * shadow;
-    col = mix(col, vec3<f32>(0.50, 0.82, 0.98) * (0.55 + 0.55 * ndl * shadow), iceW * 0.70);
-    col += vec3<f32>(0.65, 0.94, 1.0) * iceSpec * 0.95;
+    col = mix(col, vec3<f32>(0.52, 0.82, 0.98) * lightSum, iceW * 0.70);
+    col += (vec3<f32>(0.45, 0.78, 1.0) * sunCol) * iceSpec * 0.85;
   }
   if (burnW > 0.01) {
     // 🔥 Inferno: smooth warm glowing ember haze & scorched tint
@@ -1954,7 +2045,7 @@ fn fs_terrain(in: VertOut) -> @location(0) vec4<f32> {
   if (localSnowT > 0.02) {
     let snN = valueNoise2(in.worldPos.xz * 0.25);
     let snBlend = smoothstep(0.03, 0.55, localSnowT * (0.8 + 0.4 * snN));
-    let snowLit = vec3<f32>(0.90, 0.94, 0.99) * (0.58 + 0.54 * ndl * shadow);
+    let snowLit = vec3<f32>(0.90, 0.94, 0.99) * lightSum;
     col = mix(col, snowLit, snBlend * 0.90);
   }
   if (lf.z > 0.08) {
@@ -2042,10 +2133,11 @@ fn fs_terrain(in: VertOut) -> @location(0) vec4<f32> {
     col = mix(col, ren.cursorColor.rgb, clamp((ring * 0.85 + innerDot * 0.55 + fill) * ren.cursorColor.w, 0.0, 0.9));
   }
 
-  // Distance fog
+  // Dynamic Distance Fog + ACES Filmic Exposure Curve
   let dist = length(ren.camPos.xyz - in.worldPos);
-  let fog = smoothstep(48.0, 145.0, dist);
-  col = mix(col, vec3<f32>(0.10, 0.13, 0.18), fog * 0.72);
+  let fog = smoothstep(46.0, 142.0, dist);
+  col = mix(col, ren.fogColor.rgb, fog * ren.fogColor.w);
+  col = acesToneMap(col, ren.sunColor.w);
 
   return vec4<f32>(col, 1.0);
 }
@@ -2116,13 +2208,16 @@ fn fs_prop(in: VertOut) -> @location(0) vec4<f32> {
   let V = normalize(ren.camPos.xyz - in.worldPos);
   let H = normalize(L + V);
   let ndl = max(dot(N, L), 0.0);
-  let ambient = vec3<f32>(0.30, 0.34, 0.42);
-  let sunCol = vec3<f32>(1.15, 1.04, 0.88);
-  var col = in.color * prop.tint.rgb * (ambient + sunCol * ndl);
+  let hemi = N.y * 0.5 + 0.5;
+  let flash = ren.groundAmbient.w;
+  let ambient = mix(ren.groundAmbient.rgb, ren.skyAmbient.rgb, hemi) * 1.15 + vec3<f32>(0.55, 0.68, 1.0) * flash * (0.45 + 0.55 * hemi);
+  let sunCol = ren.sunColor.rgb;
+  let lightSum = ambient + sunCol * ndl;
+  var col = in.color * prop.tint.rgb * lightSum;
 
-  // Glowing arcane crystals / flames / frost shards / enchanted weapon edges (partMask > 1.5)
+  // Glowing arcane crystals / flames / frost shards / enchanted weapon edges / lightning runes (partMask > 1.5)
   if (in.partMask > 1.5) {
-    col = mix(col, prop.accent.rgb * 1.45, clamp(prop.accent.w, 0.0, 1.0));
+    col = mix(col, prop.accent.rgb * 1.85, clamp(prop.accent.w, 0.0, 1.0));
   }
 
   // Smooth Global Weather Effects on ALL 3D Objects (Wetness, Snow Caps, Ice Crust, Heat Scorch!)
@@ -2132,31 +2227,28 @@ fn fs_prop(in: VertOut) -> @location(0) vec4<f32> {
   let burnW = ren.weatherWeights.w;
 
   if (wetW > 0.01 && in.partMask < 1.5) {
-    // 🌧️ Wet glossy rain sheen on crates, boulders, metal, props & armor!
     let wetSpec = pow(max(dot(N, H), 0.0), 42.0) * wetW;
     let wetFres = pow(1.0 - max(dot(N, V), 0.0), 3.0) * wetW * 0.25;
     col = mix(col, col * vec3<f32>(0.72, 0.78, 0.88), wetW * 0.55);
-    col += vec3<f32>(0.65, 0.82, 1.0) * (wetSpec * 0.85 + wetFres);
+    col += (vec3<f32>(0.55, 0.72, 0.92) * (sunCol + ambient * 0.8)) * (wetSpec * 0.85 + wetFres);
   }
   if (snowW > 0.01 && in.partMask < 1.5) {
-    // 🌨️ White snow accumulating on upward-facing surfaces of 3D objects!
     let topSnow = smoothstep(0.24, 0.72, N.y) * snowW;
-    col = mix(col, vec3<f32>(0.92, 0.96, 1.0) * (0.58 + 0.52 * ndl), topSnow * 0.88);
+    col = mix(col, vec3<f32>(0.90, 0.94, 0.99) * lightSum, topSnow * 0.88);
   }
   if (iceW > 0.01 && in.partMask < 1.5) {
-    // 🧊 Translucent glassy cyan ice crust freezing scene objects!
     let fres = pow(1.0 - max(dot(N, V), 0.0), 2.4);
     let spec = pow(max(dot(N, H), 0.0), 30.0);
-    col = mix(col, vec3<f32>(0.54, 0.86, 1.0) * (0.58 + 0.52 * ndl), iceW * 0.62);
-    col += vec3<f32>(0.55, 0.94, 1.0) * fres * iceW * 0.75 + vec3<f32>(1.0) * spec * iceW * 0.70;
+    col = mix(col, vec3<f32>(0.54, 0.86, 1.0) * lightSum, iceW * 0.62);
+    col += vec3<f32>(0.45, 0.84, 1.0) * (ambient + sunCol * 0.5) * fres * iceW + sunCol * spec * iceW * 0.65;
   }
   if (burnW > 0.01 && in.partMask < 1.5) {
-    // 🔥 Scorching warm ember rim & heat glow during Inferno weather!
     let fres = pow(1.0 - max(dot(N, V), 0.0), 2.2);
     col = mix(col, col * vec3<f32>(1.15, 0.78, 0.58), burnW * 0.45);
     col += vec3<f32>(1.0, 0.36, 0.06) * fres * burnW * 0.55;
   }
 
+  col = acesToneMap(col, ren.sunColor.w);
   return vec4<f32>(col, prop.tint.a);
 }
 
@@ -2335,13 +2427,14 @@ fn cs_log_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
   let lf = sampleWindLog(pos.xz);
   let localSpd = length(lf.xy);
   let wMode = i32(round(sim.u8.x));
+  let isRain = (wMode == 1 || wMode == 5);
   var heat = lf.z + select(0.0, 0.55, wMode == 4);
   var frost = lf.w + select(0.0, 0.45, wMode == 3);
-  if (wMode == 1) { heat *= 0.15; } // Rain suppresses fire!
+  if (isRain) { heat *= 0.20; } // Rain / Thunderstorm suppresses fire!
 
   // 🔥 Flammable Wood Log Ignition & Self-Sustaining Fire (extinguished by Rain or Ice!)
-  if (frost > 0.25 || wMode == 1) {
-    burnAmt = max(0.0, burnAmt - dt * select(3.0, 1.8, wMode == 1));
+  if (frost > 0.25 || isRain) {
+    burnAmt = max(0.0, burnAmt - dt * select(3.0, 1.8, isRain));
     if (frost > 0.25) { frostAmt = min(1.0, frostAmt + frost * dt * 1.1); }
   } else {
     frostAmt = max(0.0, frostAmt - dt * 0.14);
@@ -2395,7 +2488,7 @@ fn cs_log_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
   else if (sp == 7) { massKg = 68.0; } // Fibrous Palm trunk
   let radScale = clamp(rad / 0.24, 0.75, 1.55);
   massKg *= radScale * radScale;
-  if (wMode == 1) { massKg *= 1.25; }  // Waterlogged timber is noticeably heavier in rain!
+  if (isRain) { massKg *= 1.25; }  // Waterlogged timber is noticeably heavier in rain/storms!
   let invMass = 1.0 / massKg;
 
   let gnd = terrainHeight(pos.x, pos.z) + rad;
@@ -2459,7 +2552,7 @@ fn cs_log_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
     let slope = terrainSlopeXZ(pos.x, pos.z);
     vel.x -= slope.x * 10.5 * dt;
     vel.z -= slope.y * 10.5 * dt;
-    let dampCoeff = select(select(2.4 + sqrt(massKg) * 0.14, 0.38, wMode == 3), 3.4 + sqrt(massKg) * 0.18, wMode == 1);
+    let dampCoeff = select(select(2.4 + sqrt(massKg) * 0.14, 0.38, wMode == 3), 3.4 + sqrt(massKg) * 0.18, isRain);
     let rollDamp = exp(-dt * dampCoeff);
     vel.x *= rollDamp;
     vel.z *= rollDamp;
@@ -2605,46 +2698,51 @@ fn fs_log_main(in: VertOut) -> @location(0) vec4<f32> {
   let inShadowBounds = in.shadowCoord.x >= 0.0 && in.shadowCoord.x <= 1.0
                     && in.shadowCoord.y >= 0.0 && in.shadowCoord.y <= 1.0
                     && in.shadowCoord.z >= 0.0 && in.shadowCoord.z <= 1.0;
-  let shadow = select(1.0, mix(0.46, 1.0, rawShadow), ren.flags.z != 0u && inShadowBounds);
+  let shadow = select(1.0, mix(ren.skyAmbient.w, 1.0, rawShadow), ren.flags.z != 0u && inShadowBounds);
 
   let N = normalize(in.worldNormal);
   let L = normalize(ren.sunDir.xyz);
   let ndl = max(dot(N, L), 0.0);
-  let ambient = vec3<f32>(0.24, 0.27, 0.34);
-  var col = in.color * (ambient + vec3<f32>(1.15, 1.04, 0.88) * ndl * shadow);
+  let hemi = N.y * 0.5 + 0.5;
+  let flash = ren.groundAmbient.w;
+  let ambient = mix(ren.groundAmbient.rgb, ren.skyAmbient.rgb, hemi) + vec3<f32>(0.55, 0.68, 1.0) * flash * (0.45 + 0.55 * hemi);
+  let sunCol = ren.sunColor.rgb;
+  let lightSum = ambient + sunCol * ndl * shadow;
+  var col = in.color * lightSum;
 
   // 🔥 Ignited Burning Wood Log: dark charring + pulsing glowing orange-yellow fire cracks!
   let burnAmt = in.fx.x;
   if (burnAmt > 0.02) {
     let time = ren.extra.x;
-    col = mix(col, vec3<f32>(0.06, 0.045, 0.04), smoothstep(0.05, 0.72, burnAmt));
+    col = mix(col, vec3<f32>(0.06, 0.045, 0.04) * lightSum, smoothstep(0.05, 0.72, burnAmt));
     if (burnAmt >= 0.22) {
       let flicker = 0.68 + 0.32 * sin(time * 17.0 + in.worldPos.x * 5.0 + in.worldPos.z * 4.3);
       let crackN = valueNoise2(in.worldPos.xz * 2.6 + vec2<f32>(0.0, -time * 3.8));
       let ember = smoothstep(0.18, 0.78, crackN);
       let glow = mix(vec3<f32>(1.0, 0.22, 0.02), vec3<f32>(1.0, 0.88, 0.28), ember * flicker);
-      col += glow * ember * clamp(burnAmt * 1.4, 0.35, 1.35) * 1.35;
+      col += glow * ember * clamp(burnAmt * 1.4, 0.35, 1.35) * 1.45;
     }
   }
   let frost = max(in.fx.y, ren.weatherWeights.z * 0.85);
   if (frost > 0.02) {
-    col = mix(col, vec3<f32>(0.62, 0.90, 1.0), frost * 0.72);
+    col = mix(col, vec3<f32>(0.62, 0.90, 1.0) * lightSum, frost * 0.72);
   }
   if (ren.weatherWeights.x > 0.01) {
     let V = normalize(ren.camPos.xyz - in.worldPos);
     let H = normalize(L + V);
     let wetSpec = pow(max(dot(N, H), 0.0), 38.0) * ren.weatherWeights.x * shadow;
     col = mix(col, col * vec3<f32>(0.72, 0.78, 0.86), ren.weatherWeights.x * 0.55);
-    col += vec3<f32>(0.6, 0.78, 0.95) * wetSpec * 0.8;
+    col += (vec3<f32>(0.55, 0.74, 0.95) * (sunCol + ambient * 0.6)) * wetSpec * 0.8;
   }
   if (ren.weatherWeights.y > 0.01) {
     let topSnow = smoothstep(0.25, 0.72, N.y) * ren.weatherWeights.y;
-    col = mix(col, vec3<f32>(0.92, 0.96, 1.0) * (0.58 + 0.52 * ndl * shadow), topSnow * 0.85);
+    col = mix(col, vec3<f32>(0.90, 0.94, 0.99) * lightSum, topSnow * 0.85);
   }
 
   let dist = length(ren.camPos.xyz - in.worldPos);
-  let fog = smoothstep(48.0, 145.0, dist);
-  col = mix(col, vec3<f32>(0.10, 0.13, 0.18), fog * 0.72);
+  let fog = smoothstep(46.0, 142.0, dist);
+  col = mix(col, ren.fogColor.rgb, fog * ren.fogColor.w);
+  col = acesToneMap(col, ren.sunColor.w);
   return vec4<f32>(col, 1.0);
 }
 

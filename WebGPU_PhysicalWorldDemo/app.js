@@ -69,15 +69,17 @@
     { key: '8', id: 'fire',  name: '火', icon: '🔥', color: '#ff6a33', rgb: [1.0,  0.40, 0.12], windMul: 1.0,  heat: 6.2, frost: 0,   snow: 0,   cKind: 1, desc: '炽热灼烧成秃树+热升力；配合[降雨]=流星雨' },
     { key: '9', id: 'ice',   name: '冰', icon: '❄️', color: '#6be4ff', rgb: [0.42, 0.90, 1.0],  windMul: 0.95, heat: 0,   frost: 6.8, snow: 0,   cKind: 2, desc: '极寒冰冻锁死树木与怪物；配合[降雨]=冰雹' },
     { key: '0', id: 'water', name: '水', icon: '💧', color: '#3eb8ff', rgb: [0.26, 0.76, 1.0],  windMul: 0.92, heat: 0,   frost: 0,   snow: 0,   cKind: 8, desc: '水波灭火降温润湿；配合[降雨]=降雨复苏(植被再生!)' },
-    { key: '-', id: 'snow',  name: '雪', icon: '🌨️', color: '#e2f6ff', rgb: [0.88, 0.96, 1.0],  windMul: 1.05, heat: 0,   frost: 0,   snow: 1.6, cKind: 5, desc: '区域覆盖积雪(不锁死树木)，击中怪物才施加冻结；配合[降雨]=暴风雪' },
+    { key: '-', id: 'snow',      name: '雪', icon: '🌨️', color: '#e2f6ff', rgb: [0.88, 0.96, 1.0],  windMul: 1.05, heat: 0,   frost: 0,   snow: 1.6, cKind: 5,  desc: '区域覆盖积雪(不锁死树木)，击中怪物才施加冻结；配合[降雨]=暴风雪' },
+    { key: '=', id: 'lightning', name: '雷', icon: '⚡', color: '#c882ff', rgb: [0.78, 0.56, 1.0],  windMul: 1.08, heat: 0,   frost: 0,   snow: 0,   cKind: 10, desc: '高压雷电麻痹并跳跃连锁电弧(金属导电/雨天增幅)；配合[降雨]=雷暴天劫' },
   ];
 
   const DOWNPOUR_NAMES = {
-    wind:  { icon: '🏜️', name: '沙尘暴',   desc: '呼啸狂暴沙尘风暴，漫天黄沙剧烈吹弯树木并吹飞滚物' },
-    fire:  { icon: '☄️', name: '流星雨',   desc: '连续降下多颗炽热火流星，砸断树林变木桩并引发火海(无风力)' },
-    ice:   { icon: '🧊', name: '冰雹',     desc: '高速倾泻锋利冰雹，砸击怪物并将整片森林冻僵(无风力)' },
-    water: { icon: '🌧️', name: '降雨复苏', desc: '降下治愈甘霖，瞬间灭火并令烧秃的树木与草丛破土重生(无风力)' },
-    snow:  { icon: '🌨️', name: '暴风雪',   desc: '漫天飞雪覆盖地表与树冠(树仍随风摆动)，击中怪物则冻结(无风力)' },
+    wind:      { icon: '🏜️', name: '沙尘暴',   desc: '呼啸狂暴沙尘风暴，漫天黄沙剧烈吹弯树木并吹飞滚物' },
+    fire:      { icon: '☄️', name: '流星雨',   desc: '连续降下多颗炽热火流星，砸断树林变木桩并引发火海(无风力)' },
+    ice:       { icon: '🧊', name: '冰雹',     desc: '高速倾泻锋利冰雹，砸击怪物并将整片森林冻僵(无风力)' },
+    water:     { icon: '🌧️', name: '降雨复苏', desc: '降下治愈甘霖，瞬间灭火并令烧秃的树木与草丛破土重生(无风力)' },
+    snow:      { icon: '🌨️', name: '暴风雪',   desc: '漫天飞雪覆盖地表与树冠(树仍随风摆动)，击中怪物则冻结(无风力)' },
+    lightning: { icon: '⛈️', name: '雷暴天劫', desc: '区域内高频降下高压天雷(无风力)，优先劈中金属并引发连锁电弧！' },
   };
 
   // ===================== 7 Weapons x 3 Unique Modifications = 21 Mod-Driven Charged Attacks! =====================
@@ -170,8 +172,9 @@
     { id: 0, name: '无附魔',   icon: '✨', rgb: [0.95, 0.92, 0.68], hex: '#ffe89c', heat: 0,   frost: 0,   windMul: 1.0,  cKind: -1 },
     { id: 1, name: '烈焰附魔', icon: '🔥', rgb: [1.0,  0.40, 0.10], hex: '#ff6a33', heat: 5.8, frost: 0,   windMul: 1.0,  cKind: 1  },
     { id: 2, name: '寒冰附魔', icon: '❄️', rgb: [0.45, 0.92, 1.0],  hex: '#6be4ff', heat: 0,   frost: 6.4, windMul: 1.0,  cKind: 2  },
-    { id: 3, name: '疾风附魔', icon: '⚡', rgb: [0.45, 1.0,  0.88], hex: '#69ffe0', heat: 0,   frost: 0,   windMul: 2.15, cKind: 0  },
+    { id: 3, name: '疾风附魔', icon: '💨', rgb: [0.45, 1.0,  0.88], hex: '#69ffe0', heat: 0,   frost: 0,   windMul: 2.15, cKind: 0  },
     { id: 4, name: '自然附魔', icon: '🌿', rgb: [0.34, 1.0,  0.54], hex: '#5ee389', heat: 0,   frost: 0,   windMul: 1.0,  cKind: 3  },
+    { id: 5, name: '雷电附魔', icon: '⚡', rgb: [0.78, 0.56, 1.0],  hex: '#c882ff', heat: 0,   frost: 0,   windMul: 1.08, cKind: 10 },
   ];
 
   const WEATHERS = [
@@ -180,6 +183,7 @@
     { id: 2, name: '下雪', icon: '🌨️' },
     { id: 3, name: '结冰', icon: '🧊' },
     { id: 4, name: '燃烧', icon: '🔥' },
+    { id: 5, name: '雷雨', icon: '⛈️' },
   ];
 
   const MATERIAL_LABELS = {
@@ -358,6 +362,8 @@
   const shockRingVfxMesh = uploadMesh(WF.Meshes.createShockRingMesh(), 'mesh_vfx_ring');
   const windConeVfxMesh = uploadMesh(WF.Meshes.createWindConeMesh(), 'mesh_vfx_cone');
   const slashArcVfxMesh = uploadMesh(WF.Meshes.createSlashArcMesh(), 'mesh_vfx_slash');
+  const lightningBoltMesh = uploadMesh(WF.Meshes.createLightningBoltMesh(), 'mesh_vfx_lbolt');
+  const lightningArcMesh  = uploadMesh(WF.Meshes.createLightningArcMesh(),  'mesh_vfx_larc');
 
   // ===================== Simulation & Render GPU Buffers =====================
   const simUniformBuf = device.createBuffer({
@@ -365,7 +371,7 @@
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const renderUniformBuf = device.createBuffer({
-    size: 272,
+    size: 336, // 84 floats: viewProj, lightViewProj, cam, sunDir, flags, cursor, extra, weatherWeights, sunColor, skyAmbient, groundAmbient, fogColor
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
 
@@ -1002,6 +1008,15 @@
     weatherMode: 0,     // 0=Clear, 1=Rain, 2=Snow, 3=Freeze, 4=Burn
     weatherAccum: 0.0,
     weatherWeights: [0, 0, 0, 0], // Smooth 0..1 continuous transition weights: [wet, snow, ice, burn]
+    overcastWeight: 0,            // Smooth 0..1 overcast sky dimming (Rain/Thunderstorm/Snow)
+    stormWeight: 0,               // Smooth 0..1 deep thunderstorm gloom
+    lightningFlash: 0,            // Global sky flash intensity from lightning strikes
+    thunderTimer: 2.0,            // Countdown to next random thunderstorm lightning strike
+    dayNight: {
+      timeHours: 10.0,            // 0..24h real-time clock (starts at crisp 10:00 AM!)
+      paused: false,
+      speed: 1.0,                 // 1.0x = 6 real minutes (360s) for a complete 24-hour cycle!
+    },
     weapon: 'sword',    // 'sword' | 'axe' | 'spear' | 'staff' | 'dualblades' | 'crossbow' | 'gun'
     weaponMods: {
       sword: 'standard', axe: 'heavy', spear: 'pierce', staff: 'orb',
@@ -1375,6 +1390,304 @@
     }
   }
 
+  // ===================== Skill-Specific Real Newtonian Impulse (N·s / kg) on All Scene Objects =====================
+  // Distinct force profiles: 'radial' (Meteor/Shockwave/Blast), 'pull' (Gravity Well), 'vortex' (Tornado)
+  function applyWorldImpactImpulse(originX, originZ, radius, impactForce, liftRatio = 0.45, mode = 'radial') {
+    if (!impactForce || impactForce <= 1) return;
+    const applyToBody = (body, massKg, objRad, maxH, maxV) => {
+      const dx = body.x - originX, dz = body.z - originZ;
+      const d = Math.hypot(dx, dz);
+      const effR = radius + objRad;
+      if (d > effR) return;
+      const fall = Math.pow(Math.max(0, 1.0 - d / Math.max(effR, 0.5)), 0.65);
+      const invD = d > 0.15 ? 1.0 / d : 0.0;
+      const outX = invD > 0 ? dx * invD : Math.cos(body.spin || 0);
+      const outZ = invD > 0 ? dz * invD : Math.sin(body.spin || 0);
+
+      const J = impactForce * fall;
+      const dvH = Math.min(maxH, J / Math.max(2.0, massKg));
+      const dvV = Math.min(maxV, (J * liftRatio) / Math.max(2.0, massKg));
+
+      if (mode === 'pull') {
+        // Gravity Well inward suction toward singularity core!
+        if (d > 1.2) {
+          body.vx -= outX * dvH;
+          body.vz -= outZ * dvH;
+          if (dvV > 0.4) body.vy = Math.min(maxV, (body.vy || 0) + dvV * 0.45);
+        }
+      } else if (mode === 'vortex') {
+        // Tornado tangential orbit + inward pull + vortex lift
+        const tangX = -outZ, tangZ = outX;
+        body.vx += (tangX * 0.88 - outX * 0.28) * dvH;
+        body.vz += (tangZ * 0.88 - outZ * 0.28) * dvH;
+        if (dvV > 0.35) body.vy = Math.min(maxV, (body.vy || 0) + dvV);
+      } else {
+        // Radial explosive / seismic crater catapult (Meteor / Shockwave / Projectile)
+        body.vx += outX * dvH;
+        body.vz += outZ * dvH;
+        if (dvV > 0.45) body.vy = Math.max(body.vy || 0, Math.min(maxV, (body.vy || 0) * 0.35 + dvV));
+      }
+    };
+
+    // 1. Dynamic Interactive 3D Objects (24kg Orb, 45kg Wood Crate, 260kg Cast-Iron Crate)
+    for (const obj of interactiveObjects) {
+      if ((obj.kind !== 'orb' && obj.kind !== 'crate' && obj.kind !== 'metalcrate') || obj === draggingObj) continue;
+      const massKg = (obj.mass || OBJ_DEFAULT_MASS[obj.kind] || 45) + (obj.kind === 'crate' ? (obj.wet || 0) * 13 : 0);
+      const maxH = obj.kind === 'metalcrate' ? 16.0 : obj.kind === 'crate' ? 20.0 : 24.0;
+      const maxV = obj.kind === 'metalcrate' ? 7.5 : obj.kind === 'crate' ? 9.5 : 11.0;
+      applyToBody(obj, massKg, 0.85, maxH, maxV);
+    }
+
+    // 2. Movable Streamed Biome Props (4kg Tumbleweed .. 360kg Sandstone Boulders!)
+    for (let cid = 0; cid < C.CHUNK_COUNT; cid++) {
+      const list = chunkProps[cid];
+      if (!list || list.length === 0) continue;
+      for (const p of list) {
+        if (!p.alive || p.staticRoot || p.indestructible) continue;
+        const massKg = Math.max(2.0, (p.mass || 60) + (p.material === 'wood' ? (p.wet || 0) * 6 : 0));
+        const maxH = massKg > 180 ? 15.0 : massKg > 40 ? 19.0 : 25.0;
+        const maxV = massKg > 180 ? 6.8 : massKg > 40 ? 9.0 : 12.0;
+        applyToBody(p, massKg, p.radius || 0.8, maxH, maxV);
+      }
+    }
+  }
+
+  // Distinct Kinetic Force Scaling per Skill Type × Charge Ratio (0.55x tap -> 2.2x full charge) × Strength Slider!
+  function getSkillImpactForce(sk, chargeRatio, el = null) {
+    const defSk = DEFAULT_SKILLS.find((s) => s.type === sk.type) || sk;
+    const strMul = Math.max(0.25, sk.strength / Math.max(1, defSk.strength || 50));
+    const chgMul = 0.55 + 1.65 * Math.max(0, Math.min(1, chargeRatio));
+    if (sk.type === 'meteor')     return Math.round(35500 * strMul * chgMul); // ~19.5kN tap -> ~78kN full charge (blasts Elites & Boss corpses!)
+    if (sk.type === 'shockwave')  return Math.round(8800  * strMul * chgMul); // ~4.8kN tap  -> ~19.4kN full charge (broad radial sweep)
+    if (sk.type === 'gravity')    return Math.round(14000 * strMul * chgMul); // ~7.7kN tap  -> ~30.8kN inward singularity pull!
+    if (sk.type === 'tornado')    return Math.round(11500 * strMul * chgMul); // ~6.3kN tap  -> ~25.3kN vortex orbit lift!
+    if (sk.type === 'projectile') return Math.round(4200  * strMul * chgMul); // ~2.3kN tap  -> ~9.2kN focused blast
+    if (sk.type === 'downpour') {
+      if (el?.id === 'fire')      return Math.round(18000 * strMul * chgMul); // Meteor shower rocks pack heavy crater punch!
+      if (el?.id === 'lightning') return Math.round(14500 * strMul * chgMul); // Sky thunderbolts pack sharp thunderclap shock!
+      if (el?.id === 'ice')       return Math.round(650   * chgMul);          // Hailstone pelting micro-impacts
+      return 0;
+    }
+    return Math.round(4000 * strMul * chgMul);
+  }
+
+  // ===================== ⚡ Lightning Bolts, Chain-Lightning Arcs & Metal Rod Conduction =====================
+  function triggerChainLightning(originX, originZ, jumpRange = 11.5, dmg = 1.1, maxJumps = 4, isCharged = false) {
+    const isWet = state.weatherMode === 1 || state.weatherMode === 5 || state.weatherWeights[0] > 0.35;
+    const effRange = jumpRange * (isWet ? 1.38 : 1.0); // Wet weather conducts lightning further!
+    const effDmg = dmg * (isWet ? 1.32 : 1.0) * (isCharged ? 52 : 36);
+    const targets = WF.Monsters?.findChainTargets?.(originX, originZ, effRange, maxJumps) || [];
+    let ax = originX, ay = WF.terrainHeight(originX, originZ) + 1.3, az = originZ;
+    for (let ti = 0; ti < targets.length; ti++) {
+      const m = targets[ti];
+      const bx = m.x, by = m.y + m.scale * 1.05, bz = m.z;
+      dynamicSkills.push({
+        kind: 'lightningArc',
+        ax, ay, az, bx, by, bz,
+        x: (ax + bx) * 0.5, z: (az + bz) * 0.5,
+        age: 0, maxAge: 0.24, rgb: [0.82, 0.62, 1.0],
+      });
+      WF.Monsters?.shockMonsterDirect?.(m, effDmg * Math.pow(0.86, ti), ax, az, isWet ? 3.2 : 2.2, isCharged ? 2200 : 950);
+      ax = bx; ay = by; az = bz;
+    }
+    // Also arc to nearby metallic objects (Lightning Rod / Metal Conduction sparks!)
+    for (const obj of interactiveObjects) {
+      if (obj.material !== 'metal') continue;
+      const dm = Math.hypot(obj.x - originX, obj.z - originZ);
+      if (dm > 0.4 && dm < effRange * 0.85) {
+        const oy = (Number.isFinite(obj.y) ? obj.y : WF.terrainHeight(obj.x, obj.z)) + 0.9;
+        dynamicSkills.push({
+          kind: 'lightningArc',
+          ax: originX, ay: WF.terrainHeight(originX, originZ) + 1.2, az: originZ,
+          bx: obj.x, by: oy, bz: obj.z,
+          x: obj.x, z: obj.z, age: 0, maxAge: 0.22, rgb: [0.68, 0.88, 1.0],
+        });
+        emitPropBurstParticles({ kind: 'boulder', x: obj.x, y: oy, z: obj.z, radius: 0.5, vx: 0, vz: 0 }, 8);
+        break;
+      }
+    }
+  }
+
+  function spawnLightningBolt(tx, tz, opts = {}) {
+    let sx = tx, sz = tz;
+    // Metallic Lightning-Rod Attraction: tall metal crates/fans/orbs within 8.5m draw sky bolts!
+    if (opts.preferMetal) {
+      let bestM = null, bestD = 8.5;
+      for (const obj of interactiveObjects) {
+        if (obj.material !== 'metal') continue;
+        const d = Math.hypot(obj.x - tx, obj.z - tz);
+        if (d < bestD) { bestD = d; bestM = obj; }
+      }
+      if (bestM) { sx = bestM.x; sz = bestM.z; }
+    }
+
+    const gnd = WF.terrainHeight(sx, sz);
+    const boltRadius = opts.radius || 5.2;
+    const boltForce = opts.impactForce || 14500;
+    const boltDmg = opts.dmg || 2.8;
+    const isWet = state.weatherMode === 1 || state.weatherMode === 5 || state.weatherWeights[0] > 0.35;
+
+    // 1. 3D Forked Sky-to-Ground Bolt VFX + Global Atmospheric Sky Flash + Camera Micro-Shake!
+    dynamicSkills.push({
+      kind: 'lightningBolt',
+      x: sx, y: gnd, z: sz,
+      height: opts.height || 30.0,
+      thickness: opts.thickness || 1.15,
+      yaw: Math.random() * Math.PI * 2,
+      age: 0, maxAge: 0.30,
+      rgb: [0.84, 0.66, 1.0],
+    });
+    // Electric spark burst & localized direct-strike scorch heat (can ignite dry trees/crates!)
+    dynamicSkills.push({
+      kind: 'shockwave', elemId: 'lightning',
+      x: sx, z: sz, vx: 0, vz: 0,
+      radius: 0.8, maxRadius: boltRadius,
+      strength: opts.noWind ? 0 : 24,
+      heat: isWet ? 1.8 : 4.2, frost: 0, snow: 0,
+      falloff: 0.8, cKind: 10,
+      age: 0, maxAge: 0.34, rgb: [0.80, 0.58, 1.0],
+    });
+    state.lightningFlash = Math.max(state.lightningFlash, opts.flash !== undefined ? opts.flash : 0.85);
+    camShake = Math.max(camShake, opts.shake !== undefined ? opts.shake : 0.24);
+
+    // 2. Physical Thunderclap Impulse + Monster Shock + Chain Lightning!
+    applyWorldImpactImpulse(sx, sz, boltRadius * 1.15, boltForce, 0.52, 'radial');
+    hitBiomePropsWithSlash(sx, sz, boltRadius * 0.75, 0, 1, -1.1, 2.2, 1.3);
+    WF.Monsters?.onPlayerAttack?.({
+      x: sx, z: sz, dirX: 0, dirZ: 1, radius: boltRadius * 0.95, cosHalf: -1.1,
+      dmg: boltDmg * (isWet ? 1.35 : 1.0), attackType: 'lightning', enchantId: 5,
+      isCharged: true, impactForce: boltForce, liftRatio: 0.50,
+    });
+    triggerChainLightning(sx, sz, opts.chainRange || 11.0, boltDmg * 0.55, opts.chainJumps || 4, true);
+
+    // 3. Brief visual feedback if Hero stands right on a random thunderstorm strike
+    if (opts.canZapHero && Math.hypot(hero.x - sx, hero.z - sz) < 2.6) {
+      triggerHeroHit(0.55);
+    }
+  }
+
+  // ===================== 🌅 Physically-Based Real-Time Day–Night + Weather Lighting Model =====================
+  // 6 real minutes (360s) = 24h cycle | Kasten–Young air-mass Rayleigh extinction + smooth ACES eye-adaptation!
+  function evaluateDayNightLighting(timeHours, weatherWeights, overcastW, stormW, flash) {
+    const h = ((timeHours % 24) + 24) % 24;
+    // Solar hour angle: 6:00 sunrise (0), 12:00 zenith (pi/2), 18:00 sunset (pi), 00:00 nadir (3pi/2)
+    const theta = ((h - 6.0) / 24.0) * Math.PI * 2.0;
+    const sinElev = Math.sin(theta) * 0.915; // Peak mid-latitude noon elevation ~66.2 deg
+    const cosElev = Math.sqrt(Math.max(0.0, 1.0 - sinElev * sinElev));
+    const sunX = Math.cos(theta) * cosElev;
+    const sunY = sinElev;
+    const sunZ = 0.36 * cosElev + 0.14; // Slight southern tilt so low-angle shadows sweep cleanly across top-down view!
+    const sLen = Math.hypot(sunX, sunY, sunZ) || 1;
+    const sunVec = [sunX / sLen, sunY / sLen, sunZ / sLen];
+    const elevDeg = Math.asin(Math.max(-1, Math.min(1, sunVec[1]))) * (180 / Math.PI);
+
+    // Smooth day/twilight/night factors
+    const dayVis = Math.max(0, Math.min(1, (elevDeg + 3.0) / 14.0));
+    const nightVis = Math.max(0, Math.min(1, (-elevDeg + 2.0) / 14.0));
+    const twilight = Math.exp(-Math.pow((elevDeg - 1.0) / 8.5, 2.0));
+
+    // Kasten–Young Optical Air Mass -> Physical Rayleigh Wavelength Transmittance T(lambda) = exp(-beta * m)
+    let sunR = 0, sunG = 0, sunB = 0;
+    if (elevDeg > -2.0) {
+      const eClamped = Math.max(0.8, elevDeg);
+      const airMass = Math.min(28.0, 1.0 / (Math.sin(eClamped * Math.PI / 180) + 0.15 * Math.pow(eClamped + 3.885, -1.253)));
+      const sunFade = Math.max(0, Math.min(1, (elevDeg + 2.0) / 7.0));
+      // Rayleigh scattering removes blue first at low horizon angles -> warm amber-orange golden hour!
+      const tR = Math.exp(-0.085 * airMass);
+      const tG = Math.exp(-0.185 * airMass);
+      const tB = Math.exp(-0.360 * airMass);
+      const directScale = 2.05 * sunFade * (0.45 + 0.55 * Math.sin(eClamped * Math.PI / 180));
+      sunR = tR * directScale;
+      sunG = tG * directScale;
+      sunB = tB * directScale;
+    }
+
+    // Moon trajectory (opposite side of sky during night)
+    const moonX = -sunVec[0], moonY = Math.max(0.28, -sunVec[1]), moonZ = -sunVec[2] * 0.6 + 0.35;
+    const mLen = Math.hypot(moonX, moonY, moonZ) || 1;
+    const moonVec = [moonX / mLen, moonY / mLen, moonZ / mLen];
+    const moonIntensity = nightVis * 0.38;
+    const moonR = 0.52 * moonIntensity, moonG = 0.66 * moonIntensity, moonB = 0.96 * moonIntensity;
+
+    // Active directional light (Sun during day/dusk, Moon during night — clamped elevation >= 15 deg for clean shadow maps!)
+    const useSun = dayVis >= nightVis;
+    const rawL = useSun ? sunVec : moonVec;
+    const minY = 0.27; // >= 15.6 deg shadow angle avoids grazing top-down shadow acne
+    const lY = Math.max(minY, rawL[1]);
+    const hScale = Math.sqrt(Math.max(0.01, 1.0 - lY * lY)) / Math.max(0.01, Math.hypot(rawL[0], rawL[2]));
+    const lightDir = [rawL[0] * hScale, lY, rawL[2] * hScale];
+
+    // Overcast Cloud Attenuation (Rain = 0.78 overcast, Thunderstorm = 1.0 heavy storm cloud deck!)
+    const cloudDim = Math.max(0, Math.min(1, overcastW * 0.80 + stormW * 0.20));
+    const directCloudKeep = 1.0 - cloudDim * 0.84; // Heavy rain/storm suppresses harsh direct sun!
+    let dirR = (sunR + moonR) * directCloudKeep;
+    let dirG = (sunG + moonG) * directCloudKeep;
+    let dirB = (sunB + moonB) * directCloudKeep;
+
+    // Hemisphere Sky & Ground Ambient Radiance across Day / Golden-Blue Twilight / Moonlit Night
+    let skyR = 0.44 * dayVis + 0.42 * twilight + 0.08 * nightVis;
+    let skyG = 0.58 * dayVis + 0.29 * twilight + 0.12 * nightVis;
+    let skyB = 0.82 * dayVis + 0.42 * twilight + 0.24 * nightVis;
+
+    let gndR = 0.20 * dayVis + 0.16 * twilight + 0.045 * nightVis;
+    let gndG = 0.22 * dayVis + 0.13 * twilight + 0.055 * nightVis;
+    let gndB = 0.22 * dayVis + 0.16 * twilight + 0.095 * nightVis;
+
+    // Overcast Rain & Storm Sky Mood Shift (cool moody slate clouds, darker in Thunderstorm!)
+    if (cloudDim > 0.01) {
+      const stormDark = 1.0 - stormW * 0.42;
+      const oLuma = (0.36 * dayVis + 0.18 * twilight + 0.09 * nightVis) * stormDark;
+      skyR = skyR * (1 - cloudDim) + (oLuma * 0.76) * cloudDim;
+      skyG = skyG * (1 - cloudDim) + (oLuma * 0.86) * cloudDim;
+      skyB = skyB * (1 - cloudDim) + (oLuma * 1.06) * cloudDim;
+      gndR = gndR * (1 - cloudDim) + (oLuma * 0.44) * cloudDim;
+      gndG = gndG * (1 - cloudDim) + (oLuma * 0.50) * cloudDim;
+      gndB = gndB * (1 - cloudDim) + (oLuma * 0.62) * cloudDim;
+    }
+
+    // Inferno Burn weather warm ember sky tint
+    const burnW = weatherWeights[3] || 0;
+    if (burnW > 0.01) {
+      skyR += 0.32 * burnW; skyG += 0.11 * burnW; skyB -= 0.06 * burnW;
+      gndR += 0.16 * burnW; gndG += 0.05 * burnW;
+    }
+
+    // Atmospheric Horizon Fog Color
+    let fogR = 0.28 * dayVis + 0.34 * twilight + 0.04 * nightVis;
+    let fogG = 0.38 * dayVis + 0.22 * twilight + 0.06 * nightVis;
+    let fogB = 0.54 * dayVis + 0.30 * twilight + 0.13 * nightVis;
+    if (cloudDim > 0.01) {
+      const fBase = (0.20 * dayVis + 0.10 * twilight + 0.035 * nightVis) * (1.0 - stormW * 0.45);
+      fogR = fogR * (1 - cloudDim) + fBase * 0.78 * cloudDim;
+      fogG = fogG * (1 - cloudDim) + fBase * 0.88 * cloudDim;
+      fogB = fogB * (1 - cloudDim) + fBase * 1.08 * cloudDim;
+    }
+    if (burnW > 0.01) { fogR += 0.18 * burnW; fogG += 0.06 * burnW; }
+    // Brief sky fog flash during lightning!
+    fogR += flash * 0.32; fogG += flash * 0.38; fogB += flash * 0.55;
+
+    // Shadow contrast softens naturally under overcast rain clouds & moonlit night
+    const shadowMin = Math.min(0.84, 0.38 + cloudDim * 0.38 + nightVis * 0.22);
+    const fogStrength = Math.min(0.92, 0.66 + cloudDim * 0.20 + nightVis * 0.08);
+
+    // Smooth Physical Eye-Adaptation Exposure Curve (prevents noon blowout & keeps night/storms rich & readable!)
+    const sceneLuma = (dirR * 0.299 + dirG * 0.587 + dirB * 0.114) * 0.55
+                    + ((skyR + gndR) * 0.5 * 0.299 + (skyG + gndG) * 0.5 * 0.587 + (skyB + gndB) * 0.5 * 0.114);
+    const exposure = Math.max(0.86, Math.min(2.15, Math.pow(0.82 / Math.max(sceneLuma, 0.10), 0.44) * 1.02));
+
+    // Tone-mapped clearValue matching ACES fog horizon seamlessly
+    const tm = (v) => { const x = Math.max(0, v * exposure); return Math.min(1, (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)); };
+    return {
+      lightDir,
+      elevDeg,
+      sunColor:      [dirR, dirG, dirB, exposure],
+      skyAmbient:    [Math.max(0, skyR), Math.max(0, skyG), Math.max(0, skyB), shadowMin],
+      groundAmbient: [Math.max(0, gndR), Math.max(0, gndG), Math.max(0, gndB), flash],
+      fogColor:      [Math.max(0, fogR), Math.max(0, fogG), Math.max(0, fogB), fogStrength],
+      clearRgb:      [tm(fogR), tm(fogG), tm(fogB)],
+    };
+  }
+
   const delayedActions = [];
 
   function spawnEnchantBonusAt(x, z, rad, ench, scale = 1.0) {
@@ -1396,6 +1709,13 @@
         strength: 16 * scale, heat: 0, frost: 0, falloff: 0.85, cKind: 3,
         age: 0, maxAge: 1.15, rgb: ench.rgb,
       });
+    } else if (ench.id === 5) {
+      // ⚡ Lightning Enchant: chain lightning arcs + sky thunderbolt on charged strikes!
+      if (scale >= 1.15) {
+        spawnLightningBolt(x, z, { radius: Math.max(4.5, rad * 0.72), impactForce: 11000 * scale, dmg: 1.8 * scale, chainRange: 12.0, chainJumps: 5, flash: 0.55, shake: 0.16 });
+      } else {
+        triggerChainLightning(x, z, Math.max(9.5, rad * 1.35), 0.85 * scale, 4, false);
+      }
     }
   }
 
@@ -1430,7 +1750,7 @@
       falloff: 0.75,
       cKind: ench.cKind >= 0 ? ench.cKind : 0,
       enchantId: ench.id,
-      elemId: ench.id === 4 ? 'rain' : ench.id === 1 ? 'fire' : ench.id === 2 ? 'ice' : 'wind',
+      elemId: ench.id === 5 ? 'lightning' : ench.id === 4 ? 'rain' : ench.id === 1 ? 'fire' : ench.id === 2 ? 'ice' : 'wind',
       hitStepTimer: 0,
       age: 0,
       maxAge: grenade ? 1.45 : (range / Math.max(speed, 1) + 0.06),
@@ -1447,11 +1767,22 @@
     state.pendingAttack = { dirX, dirZ, cosHalf, dmgScale: dmg, enchant: ench.id };
 
     hitBiomePropsWithSlash(originX, originZ, rad, dirX, dirZ, cosHalf, dmg, opts.knockMul || 1.0);
-    const atkStyle = ench.id === 1 ? 'fire' : ench.id === 2 ? 'ice' : ench.id === 3 ? 'vortex' : (opts.blast ? 'blast' : 'slash');
+    const atkStyle = ench.id === 5 ? 'lightning' : ench.id === 1 ? 'fire' : ench.id === 2 ? 'ice' : ench.id === 3 ? 'vortex' : (opts.blast ? 'blast' : 'slash');
+    const meleeForce = Math.round((opts.isCharged ? 1850 : 420) * Math.max(0.5, dmg) * (opts.knockMul || 1.0) * (opts.blast ? 1.85 : 1.0));
+    const meleeLift = opts.blast ? 0.55 : (opts.isCharged ? 0.35 : 0.22);
+    if (opts.blast || opts.isCharged) {
+      applyWorldImpactImpulse(originX, originZ, rad * 0.95, meleeForce * 0.75, meleeLift, 'radial');
+    }
     WF.Monsters?.onPlayerAttack?.({
       x: originX, z: originZ, dirX, dirZ, radius: rad, cosHalf,
       dmg, attackType: atkStyle, enchantId: ench.id, isCharged: !!opts.isCharged,
+      impactForce: meleeForce, liftRatio: meleeLift,
     });
+    if (ench.id === 5) {
+      const lx = originX + dirX * Math.min(rad * 0.55, 4.5);
+      const lz = originZ + dirZ * Math.min(rad * 0.55, 4.5);
+      spawnEnchantBonusAt(lx, lz, rad, ench, opts.isCharged ? 1.35 : 0.85);
+    }
 
     const yaw = Math.atan2(dirX, dirZ);
     dynamicSkills.push({
@@ -1868,7 +2199,7 @@
         const gnd = WF.terrainHeight(tx2, tz2);
         dynamicSkills.push({
           kind: 'meteor',
-          elemId: ench.id === 4 ? 'rain' : ench.id === 1 ? 'fire' : ench.id === 2 ? 'ice' : 'wind',
+          elemId: ench.id === 5 ? 'lightning' : ench.id === 4 ? 'rain' : ench.id === 1 ? 'fire' : ench.id === 2 ? 'ice' : 'wind',
           x: tx2 - dirX * 4.5, y: gnd + 24.0, z: tz2 - dirZ * 4.5,
           targetX: tx2, targetZ: tz2, vx: dirX * 7.0, vy: -36.0, vz: dirZ * 7.0,
           radius: Math.max(11, rad), strength: windStr * 1.35,
@@ -2056,7 +2387,9 @@
     const { scale, effRadius, maxRange, tx, tz, dirX, dirZ, dist } = aim;
     hero.yaw = Math.atan2(dirX, dirZ);
 
-    const effStr = sk.strength * el.windMul * (0.75 + 0.45 * chargeRatio);
+    // Wind strength scales clearly from 55% (tap click -> trees only sway!) to 150% (full charge -> exceeds tree breaking threshold!)
+    const effStr = sk.strength * el.windMul * (0.55 + 0.95 * chargeRatio);
+    const effForce = getSkillImpactForce(sk, chargeRatio, el);
     const effHeat = Math.max(sk.heat, el.heat);
     const effFrost = Math.max(sk.frost, el.frost);
     const effSnow = el.snow || 0;
@@ -2072,17 +2405,25 @@
         falloff: sk.falloff, cKind: effCKind,
         age: 0, maxAge: Math.max(0.4, sk.duration), rgb,
       });
-      const swStyle = el.id === 'fire' ? 'fire' : (el.id === 'ice' || el.id === 'snow') ? 'ice' : 'blast';
+      // Radial high-velocity sweep on scene objects, crates, rocks, monsters & ragdoll corpses!
+      applyWorldImpactImpulse(tx, tz, effRadius, effForce, 0.34, 'radial');
+      const swStyle = el.id === 'lightning' ? 'lightning' : el.id === 'fire' ? 'fire' : (el.id === 'ice' || el.id === 'snow') ? 'ice' : 'blast';
       WF.Monsters?.onPlayerAttack?.({
-        x: tx, z: tz, dirX, dirZ, radius: effRadius * 0.88, cosHalf: -1.1,
-        dmg: 2.0 + 1.4 * chargeRatio, attackType: swStyle, enchantId: el.id === 'fire' ? 1 : (el.id === 'ice' || el.id === 'snow') ? 2 : 0, isCharged: chargeRatio >= 0.5,
+        x: tx, z: tz, dirX, dirZ, radius: effRadius * 0.92, cosHalf: -1.1,
+        dmg: 2.0 + 1.8 * chargeRatio, attackType: swStyle,
+        enchantId: el.id === 'lightning' ? 5 : el.id === 'fire' ? 1 : (el.id === 'ice' || el.id === 'snow') ? 2 : 0,
+        isCharged: chargeRatio >= 0.5, impactForce: effForce, liftRatio: 0.34,
       });
+      if (el.id === 'lightning') {
+        triggerChainLightning(tx, tz, effRadius * 0.95, 1.5 + 1.2 * chargeRatio, Math.round(4 + 3 * chargeRatio), chargeRatio >= 0.5);
+        state.lightningFlash = Math.max(state.lightningFlash, 0.45 + 0.35 * chargeRatio);
+      }
     } else if (sk.type === 'gravity') {
-      // Persistent Gravity Well Zone scaling from 50% -> 150% radius & cast range!
+      // Persistent Gravity Well Zone scaling from 50% -> 150% radius, cast range & inward singularity pull!
       dynamicSkills.push({
         kind: 'gravityWell', elemId: el.id,
         x: tx, z: tz, vx: 0, vz: 0,
-        radius: effRadius,
+        radius: effRadius, impactForce: effForce,
         strength: -effStr, heat: effHeat, frost: effFrost, snow: effSnow,
         falloff: sk.falloff, cKind: effCKind === 0 ? 4 : effCKind,
         age: 0, maxAge: Math.max(1.4, (sk.duration || 3.6) * (0.65 + 0.65 * chargeRatio)), rgb,
@@ -2095,7 +2436,7 @@
         x: hero.x + dirX * 1.4, y: WF.terrainHeight(hero.x, hero.z) + 1.8, z: hero.z + dirZ * 1.4,
         vx: dirX * boltSpd, vz: dirZ * boltSpd,
         targetX: hero.x + dirX * travelDist, targetZ: hero.z + dirZ * travelDist,
-        radius: effRadius, strength: effStr, dmgScale: 1.4 + 1.2 * chargeRatio,
+        radius: effRadius, strength: effStr, dmgScale: 1.5 + 1.4 * chargeRatio, impactForce: effForce,
         heat: effHeat, frost: effFrost, snow: effSnow, falloff: sk.falloff, cKind: effCKind,
         age: 0, maxAge: travelDist / boltSpd + 0.05, spin: 0, rgb,
       });
@@ -2107,6 +2448,7 @@
         targetX: tx, targetZ: tz,
         vx: dirX * 7.5, vy: -36.0, vz: dirZ * 7.5,
         radius: effRadius, strength: effStr, visualScale: 1.55 + 1.45 * chargeRatio,
+        impactForce: effForce, liftRatio: 0.85, dmgScale: 3.4 + 2.8 * chargeRatio,
         heat: effHeat, frost: effFrost, snow: effSnow, falloff: sk.falloff, cKind: effCKind,
         age: 0, maxAge: 2.5, spin: 0, rgb,
       });
@@ -2118,6 +2460,7 @@
         x: hero.x + dirX * 2.8, z: hero.z + dirZ * 2.8,
         vx: dirX * spd, vz: dirZ * spd,
         radius: effRadius, strength: effStr, spread: sk.spread, visualScale: 0.62 + 0.72 * chargeRatio,
+        impactForce: effForce,
         heat: effHeat, frost: effFrost, snow: effSnow, falloff: sk.falloff, cKind: effCKind,
         age: 0, maxAge: dur, spin: 0, rgb,
       });
@@ -2146,6 +2489,7 @@
                 x: mx - 4.5, y: mg + 25.0, z: mz - 3.5,
                 targetX: mx, targetZ: mz, vx: 6.5, vy: -35.0, vz: 5.0,
                 radius: Math.max(6.5, effRadius * 0.52), strength: 0, visualScale: 1.4 + 1.1 * chargeRatio,
+                impactForce: effForce, liftRatio: 0.72, dmgScale: 2.6 + 1.8 * chargeRatio,
                 heat: 6.5, frost: 0, snow: 0, falloff: 0.68, cKind: 1.0,
                 age: 0, maxAge: 2.2, spin: 0, rgb: [1.0, 0.40, 0.12],
               });
@@ -2175,6 +2519,15 @@
           x: tx, z: tz, dirX, dirZ, radius: effRadius,
           strength: 0, heat: 0, frost: 0, snow: 2.2, falloff: 0.72, cKind: 5.0,
           age: 0, maxAge: dur, rgb: [0.88, 0.96, 1.0],
+        });
+      } else if (el.id === 'lightning') {
+        // ⛈️ 雷 + 降雨 = 雷暴天劫 (Thunderstorm): ZERO wind force, rapid high-voltage sky lightning strikes!
+        dynamicSkills.push({
+          kind: 'downpourZone', subType: 'thunderstorm', elemId: 'lightning',
+          x: tx, z: tz, dirX, dirZ, radius: effRadius,
+          strength: 0, heat: 0, frost: 0, snow: 0, falloff: 0.75, cKind: 10.0,
+          impactForce: effForce, boltCd: 0.05,
+          age: 0, maxAge: dur, rgb: [0.80, 0.58, 1.0],
         });
       }
     }
@@ -2331,10 +2684,39 @@
     btn.addEventListener('click', () => {
       const wid = +btn.dataset.weather;
       state.weatherMode = wid;
-      const wInfo = WEATHERS[wid];
+      const wInfo = WEATHERS.find((w) => w.id === wid) || WEATHERS[0];
       document.getElementById('val-weather').textContent = `${wInfo.icon} ${wInfo.name}`;
       document.querySelectorAll('[data-weather]').forEach((b) => b.classList.toggle('active', +b.dataset.weather === wid));
+      if (wid === 5) state.thunderTimer = 0.6;
       showToast(`🌦️ 正在平滑过渡至环境模式：${wInfo.icon} ${wInfo.name}`);
+    });
+  });
+
+  // Real-Time Day-Night Cycle Controls (6 real minutes = full 24h cycle!)
+  const rngTod = document.getElementById('rng-tod');
+  const btnTodPause = document.getElementById('btn-tod-pause');
+  if (rngTod) {
+    rngTod.addEventListener('input', () => { state.dayNight.timeHours = +rngTod.value; });
+  }
+  if (btnTodPause) {
+    btnTodPause.addEventListener('click', () => {
+      state.dayNight.paused = !state.dayNight.paused;
+      btnTodPause.textContent = state.dayNight.paused ? '▶ 继续' : '⏸ 暂停';
+      btnTodPause.classList.toggle('active', state.dayNight.paused);
+    });
+  }
+  document.querySelectorAll('[data-tod-spd]').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.dayNight.speed = +b.dataset.todSpd;
+      document.querySelectorAll('[data-tod-spd]').forEach((x) => x.classList.toggle('active', +x.dataset.todSpd === state.dayNight.speed));
+      showToast(`⏱️ 昼夜流速：${state.dayNight.speed}× (${(360 / state.dayNight.speed).toFixed(0)}秒 = 24小时)`);
+    });
+  });
+  document.querySelectorAll('[data-tod-set]').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.dayNight.timeHours = +b.dataset.todSet;
+      if (rngTod) rngTod.value = state.dayNight.timeHours.toFixed(2);
+      showToast(`🌅 已切换时刻至 ${b.textContent}`);
     });
   });
 
@@ -3055,6 +3437,7 @@
     else if (e.key === '9') { selectElement(2); }
     else if (e.key === '0') { selectElement(3); }
     else if (e.key === '-' || e.key === '_') { selectElement(4); }
+    else if (e.key === '=' || e.key === '+') { selectElement(5); }
     else if (k === 'z') {
       const nextIdx = (WEAPON_KEYS.indexOf(state.weapon) + 1) % WEAPON_KEYS.length;
       selectWeapon(WEAPON_KEYS[nextIdx]);
@@ -3230,7 +3613,7 @@
   let frameCounter = 0;
 
   const simUniformData = new Float32Array(36);
-  const renderUniformBufCPU = new ArrayBuffer(272);
+  const renderUniformBufCPU = new ArrayBuffer(336);
   const renderUFloat = new Float32Array(renderUniformBufCPU);
   const renderUUint  = new Uint32Array(renderUniformBufCPU);
   const emitterArray = new Float32Array(C.MAX_EMITTERS * 16);
@@ -3379,6 +3762,8 @@
       const colHex = el.id === 'wind' ? sk.color : el.color;
       const skLabel = sk.type === 'downpour' ? DOWNPOUR_NAMES[el.id].name : `${el.name}·${sk.name}`;
       const pctScale = Math.round(skillAimPreview.scale * 100);
+      const liveForce = getSkillImpactForce(sk, skillChargeRatio, el);
+      const forceTag = liveForce >= 1000 ? ` · 冲击力 ${(liveForce / 1000).toFixed(1)}kN` : '';
       chgWrap.classList.add('show');
       chgWrap.style.borderColor = colHex;
       const fill = document.getElementById('charge-fill');
@@ -3387,8 +3772,8 @@
         ? `linear-gradient(90deg, #fff, ${colHex}, #fff)`
         : `linear-gradient(90deg, ${colHex}aa, ${colHex})`;
       document.getElementById('charge-bar-label').textContent = skillChargeRatio >= 0.99
-        ? `${el.icon} 满蓄力 150%！【${skLabel}】半径 ${skillAimPreview.effRadius.toFixed(1)}m · 射程 ${skillAimPreview.maxRange.toFixed(1)}m（松开放出 / 移动取消）`
-        : `${el.icon} 蓄力【${skLabel}】×${pctScale}% · 半径 ${skillAimPreview.effRadius.toFixed(1)}m · 射程 ${skillAimPreview.maxRange.toFixed(1)}m（移动取消）`;
+        ? `${el.icon} 满蓄力 150%！【${skLabel}】半径 ${skillAimPreview.effRadius.toFixed(1)}m · 射程 ${skillAimPreview.maxRange.toFixed(1)}m${forceTag}（松开放出 / 移动取消）`
+        : `${el.icon} 蓄力【${skLabel}】×${pctScale}% · 半径 ${skillAimPreview.effRadius.toFixed(1)}m · 射程 ${skillAimPreview.maxRange.toFixed(1)}m${forceTag}（移动取消）`;
     } else if (atk.charging) {
       atk.chargeElapsed += dt;
       if (atk.chargeElapsed >= 0.14) {
@@ -3434,15 +3819,44 @@
     const windRad = (state.windAngleDeg * Math.PI) / 180;
     const gwDirX = Math.cos(windRad), gwDirZ = Math.sin(windRad);
 
-    // Smoothly transition all 4 independent weather weights [wet, snow, ice, burn] (~3.3s natural blend!)
+    // Smoothly transition all 4 independent weather weights [wet, snow, ice, burn] + overcast/storm weights (~3.3s blend!)
     for (let wi = 0; wi < 4; wi++) {
-      const target = state.weatherMode === wi + 1 ? 1.0 : 0.0;
+      const target = (wi === 0 && (state.weatherMode === 1 || state.weatherMode === 5))
+        ? 1.0
+        : (state.weatherMode === wi + 1 ? 1.0 : 0.0);
       const rate = target > state.weatherWeights[wi] ? 0.30 : 0.36;
       const diff = target - state.weatherWeights[wi];
       if (Math.abs(diff) <= rate * dt) state.weatherWeights[wi] = target;
       else state.weatherWeights[wi] += Math.sign(diff) * rate * dt;
     }
+    const targetOvercast = state.weatherMode === 5 ? 1.0 : state.weatherMode === 1 ? 0.80 : state.weatherMode === 2 ? 0.36 : state.weatherMode === 3 ? 0.22 : 0.0;
+    const targetStorm = state.weatherMode === 5 ? 1.0 : 0.0;
+    state.overcastWeight += (targetOvercast - state.overcastWeight) * Math.min(1, dt * 0.85);
+    state.stormWeight += (targetStorm - state.stormWeight) * Math.min(1, dt * 0.85);
     state.weatherAccum = Math.max(state.weatherWeights[0], state.weatherWeights[1], state.weatherWeights[2], state.weatherWeights[3]);
+    if (state.lightningFlash > 0) state.lightningFlash = Math.max(0, state.lightningFlash - dt * 4.2);
+
+    // 🌅 Real-Time Physically-Based Day–Night Clock (6 real minutes = 360s = complete 24h cycle!)
+    if (!state.dayNight.paused) {
+      state.dayNight.timeHours = (state.dayNight.timeHours + (24.0 / 360.0) * state.dayNight.speed * dt) % 24.0;
+    }
+
+    // ⛈️ Global Thunderstorm Weather: Random High-Voltage Sky Lightning Strikes (drawn to metal rods!)
+    if (state.weatherMode === 5) {
+      state.thunderTimer -= dt;
+      if (state.thunderTimer <= 0) {
+        state.thunderTimer = 1.6 + Math.random() * 2.2;
+        const ang = Math.random() * Math.PI * 2;
+        const dist = 4.5 + Math.sqrt(Math.random()) * 32.0;
+        const lx = hero.x + Math.cos(ang) * dist;
+        const lz = hero.z + Math.sin(ang) * dist;
+        spawnLightningBolt(lx, lz, {
+          preferMetal: true, noWind: true, canZapHero: true,
+          radius: 5.5, impactForce: 14000, dmg: 2.6,
+          chainRange: 12.5, chainJumps: 4, flash: 1.05, shake: 0.26,
+        });
+      }
+    }
     if (state.weaponSwingTimer > 0) state.weaponSwingTimer = Math.max(0, state.weaponSwingTimer - dt);
     if (state.weaponSpinTimer > 0)  state.weaponSpinTimer  = Math.max(0, state.weaponSpinTimer - dt);
     if (state.muzzleFlashTimer > 0) state.muzzleFlashTimer = Math.max(0, state.muzzleFlashTimer - dt);
@@ -3556,11 +3970,15 @@
               state.pendingAttack = { dirX: ds.dirX, dirZ: ds.dirZ, cosHalf: -1.1, dmgScale: ds.dmgScale, enchant: ds.enchantId || 0 };
             }
             hitBiomePropsWithSlash(ix, iz, ds.radius, ds.dirX, ds.dirZ, -1.1, ds.dmgScale, ds.grenade ? 2.2 : 1.2);
+            const wpnImpactForce = Math.round((ds.grenade ? 11500 : ds.isCharged ? 4800 : 1200) * Math.max(0.6, ds.dmgScale || 1.0));
+            const wpnLift = ds.grenade ? 0.68 : 0.35;
+            applyWorldImpactImpulse(ix, iz, ds.grenade ? ds.radius * 1.2 : ds.radius, wpnImpactForce, wpnLift, 'radial');
             // Apply splash damage to any OTHER monsters inside impact radius (excluding monsters already hit directly by this projectile!)
             WF.Monsters?.onPlayerAttack?.({
               x: ix, z: iz, dirX: ds.dirX, dirZ: ds.dirZ, radius: ds.radius, cosHalf: -1.1,
               dmg: ds.dmgScale * (ds.grenade ? 1.8 : 1.0), attackType: pStyle, enchantId: ds.enchantId || 0,
               isCharged: !!ds.isCharged || !!ds.grenade, excludeIds: ds.hitIds,
+              impactForce: wpnImpactForce, liftRatio: wpnLift,
             });
             dynamicSkills.push({
               kind: 'shockwave', elemId: ds.elemId,
@@ -3569,8 +3987,8 @@
               strength: ds.strength * (ds.grenade ? 1.6 : 1.0), heat: ds.heat, frost: ds.frost,
               falloff: 0.72, cKind: ds.cKind, age: 0, maxAge: ds.grenade ? 0.65 : 0.35, rgb: ds.rgb,
             });
-            if (ds.enchantId === 3 || ds.enchantId === 4) {
-              spawnEnchantBonusAt(ix, iz, ds.radius, ENCHANTS[ds.enchantId], ds.grenade ? 1.4 : 0.85);
+            if (ds.enchantId === 3 || ds.enchantId === 4 || ds.enchantId === 5) {
+              spawnEnchantBonusAt(ix, iz, ds.radius, ENCHANTS[ds.enchantId], ds.grenade ? 1.4 : (ds.isCharged ? 1.25 : 0.85));
             }
           }
           dynamicSkills.splice(i, 1);
@@ -3618,6 +4036,8 @@
             state.pendingAttack = { dirX: 0, dirZ: 1, cosHalf: -1.1, dmgScale: ds.dmgScale || 1.2, enchant: ds.enchantId || 0 };
             hitBiomePropsWithSlash(ix, iz, ds.radius, 0, 1, -1.1, ds.dmgScale || 1.2, 1.3);
           }
+          const projForce = ds.impactForce || 4800;
+          applyWorldImpactImpulse(ix, iz, ds.radius, projForce, 0.45, 'radial');
           dynamicSkills.push({
             kind: 'shockwave', elemId: ds.elemId,
             x: ix, z: iz, vx: 0, vz: 0,
@@ -3626,13 +4046,17 @@
             falloff: ds.falloff || 0.72, cKind: ds.cKind,
             age: 0, maxAge: 0.75, rgb: ds.rgb,
           });
-          const pStyle = ds.elemId === 'fire' || ds.enchantId === 1 ? 'fire' : (ds.elemId === 'ice' || ds.elemId === 'snow' || ds.enchantId === 2) ? 'ice' : 'blast';
+          const pStyle = ds.elemId === 'lightning' || ds.enchantId === 5 ? 'lightning' : ds.elemId === 'fire' || ds.enchantId === 1 ? 'fire' : (ds.elemId === 'ice' || ds.elemId === 'snow' || ds.enchantId === 2) ? 'ice' : 'blast';
           WF.Monsters?.onPlayerAttack?.({
-            x: ix, z: iz, dirX: 0, dirZ: 1, radius: ds.radius * 0.85, cosHalf: -1.1,
-            dmg: ds.fromStaff ? (ds.dmgScale || 1.2) : 2.8, attackType: pStyle,
-            enchantId: ds.enchantId || (ds.elemId === 'fire' ? 1 : (ds.elemId === 'ice' || ds.elemId === 'snow') ? 2 : 0),
+            x: ix, z: iz, dirX: 0, dirZ: 1, radius: ds.radius * 0.90, cosHalf: -1.1,
+            dmg: ds.fromStaff ? (ds.dmgScale || 1.2) : (ds.dmgScale || 2.8), attackType: pStyle,
+            enchantId: ds.enchantId || (ds.elemId === 'lightning' ? 5 : ds.elemId === 'fire' ? 1 : (ds.elemId === 'ice' || ds.elemId === 'snow') ? 2 : 0),
             isCharged: !ds.fromStaff, excludeIds: ds.hitIds,
+            impactForce: projForce, liftRatio: 0.45,
           });
+          if (ds.elemId === 'lightning' || ds.enchantId === 5) {
+            spawnLightningBolt(ix, iz, { radius: Math.max(5.0, ds.radius * 0.65), impactForce: projForce * 0.65, dmg: 1.6, chainRange: 12.0, chainJumps: 4, flash: 0.55, shake: 0.16, noWind: true });
+          }
           dynamicSkills.splice(i, 1);
           continue;
         }
@@ -3645,17 +4069,27 @@
         const gnd = WF.terrainHeight(ds.x, ds.z) + 1.1;
         if (ds.y <= gnd || ds.age >= ds.maxAge) {
           const ix = ds.x, iz = ds.z;
+          const mForce = ds.impactForce || 38000;
+          const mLift = ds.liftRatio || 0.85;
+          camShake = Math.max(camShake, Math.min(0.65, 0.24 + mForce / 140000));
           state.pendingBrushAction = 4;
           state.pendingBrushPos = [ix, iz];
-          state.pendingBrushRad = ds.radius * 0.72;
-          const mEnch = ds.elemId === 'fire' ? 1 : ds.elemId === 'ice' ? 2 : 0;
-          state.pendingAttack = { dirX: 0, dirZ: 1, cosHalf: -1.1, dmgScale: 4.5, enchant: mEnch };
-          hitBiomePropsWithSlash(ix, iz, ds.radius * 0.85, 0, 1, -1.1, 4.5, 2.2);
-          const mStyle = ds.elemId === 'fire' ? 'fire' : (ds.elemId === 'ice' || ds.elemId === 'snow') ? 'ice' : 'blast';
+          state.pendingBrushRad = ds.radius * 0.78;
+          const mEnch = ds.elemId === 'lightning' ? 5 : ds.elemId === 'fire' ? 1 : ds.elemId === 'ice' ? 2 : 0;
+          state.pendingAttack = { dirX: 0, dirZ: 1, cosHalf: -1.1, dmgScale: ds.dmgScale || 4.5, enchant: mEnch };
+          hitBiomePropsWithSlash(ix, iz, ds.radius * 0.85, 0, 1, -1.1, ds.dmgScale || 4.5, 2.2);
+          // 🪨 Seismic Meteor Crater Catapult: blasts crates, 260kg iron boxes, 360kg boulders, Elites & even 9-ton Boss corpses!
+          applyWorldImpactImpulse(ix, iz, ds.radius * 1.10, mForce, mLift, 'radial');
+          const mStyle = ds.elemId === 'lightning' ? 'lightning' : ds.elemId === 'fire' ? 'fire' : (ds.elemId === 'ice' || ds.elemId === 'snow') ? 'ice' : 'blast';
           WF.Monsters?.onPlayerAttack?.({
-            x: ix, z: iz, dirX: 0, dirZ: 1, radius: ds.radius * 0.9, cosHalf: -1.1,
-            dmg: 4.2, attackType: mStyle, enchantId: ds.elemId === 'fire' ? 1 : (ds.elemId === 'ice' || ds.elemId === 'snow') ? 2 : 0, isCharged: true,
+            x: ix, z: iz, dirX: 0, dirZ: 1, radius: ds.radius * 0.96, cosHalf: -1.1,
+            dmg: ds.dmgScale || 4.2, attackType: mStyle,
+            enchantId: mEnch,
+            isCharged: true, impactForce: mForce, liftRatio: mLift,
           });
+          if (ds.elemId === 'lightning') {
+            spawnLightningBolt(ix, iz, { radius: ds.radius * 0.75, impactForce: 14000, dmg: 2.2, chainRange: 14.0, chainJumps: 5, flash: 0.95, shake: 0.30, height: 34.0, thickness: 1.45, noWind: true });
+          }
           dynamicSkills.push({
             kind: 'shockwave', elemId: ds.elemId,
             x: ix, z: iz, vx: 0, vz: 0,
@@ -3670,8 +4104,22 @@
       } else if (ds.age >= ds.maxAge) {
         dynamicSkills.splice(i, 1);
         continue;
+      } else if (ds.kind === 'gravityWell') {
+        // 🌀 Periodic Singularity Pull on all scene objects, boulders & Elite/Boss corpses!
+        if (frameCounter % 6 === 0) {
+          const pullF = (ds.impactForce || 14000) * 0.14;
+          applyWorldImpactImpulse(ds.x, ds.z, ds.radius, pullF, 0.12, 'pull');
+          WF.Monsters?.onPlayerAttack?.({
+            x: ds.x, z: ds.z, dirX: 0, dirZ: 1, radius: ds.radius, cosHalf: -1.1,
+            dmg: 0, attackType: 'vortex', enchantId: 0, isCharged: false,
+            impactForce: pullF * 1.4, liftRatio: 0.12, pullInward: true, corpseAndPullOnly: true,
+          });
+        }
+        if (ds.elemId === 'lightning' && frameCounter % 24 === 0) {
+          triggerChainLightning(ds.x, ds.z, ds.radius * 0.92, 1.1, 4, true);
+        }
       } else if (ds.kind === 'downpourZone') {
-        // Periodic ticks for [6] Downpour Weather Zones (Healing Rain regrows, Hailstorm batters, Blizzard freezes Monsters!)
+        // Periodic ticks for [6] Downpour Weather Zones (Healing Rain, Hailstorm, Blizzard, Thunderstorm!)
         if (ds.subType === 'healingrain' && frameCounter % 18 === 0 && state.pendingBrushAction === 0) {
           state.pendingBrushAction = 2;
           state.pendingBrushPos = [ds.x, ds.z];
@@ -3679,14 +4127,28 @@
         } else if (ds.subType === 'hailstorm' && frameCounter % 16 === 0) {
           WF.Monsters?.onPlayerAttack?.({
             x: ds.x, z: ds.z, dirX: 0, dirZ: 1, radius: ds.radius * 0.9, cosHalf: -1.1,
-            dmg: 1.1, attackType: 'ice', enchantId: 2, isCharged: false,
+            dmg: 1.1, attackType: 'ice', enchantId: 2, isCharged: false, impactForce: 650, liftRatio: 0.05,
           });
         } else if (ds.subType === 'blizzard' && frameCounter % 20 === 0) {
           // Snow/Blizzard freezes MONSTERS inside the zone while covering trees in snow WITHOUT locking trees!
           WF.Monsters?.onPlayerAttack?.({
             x: ds.x, z: ds.z, dirX: 0, dirZ: 1, radius: ds.radius * 0.9, cosHalf: -1.1,
-            dmg: 0.55, attackType: 'ice', enchantId: 2, isCharged: false,
+            dmg: 0.55, attackType: 'ice', enchantId: 2, isCharged: false, impactForce: 0, liftRatio: 0,
           });
+        } else if (ds.subType === 'thunderstorm') {
+          // ⛈️ 雷暴天劫: ZERO wind force, rapid high-voltage sky lightning bolts across the area!
+          ds.boltCd = (ds.boltCd || 0) - dt;
+          if (ds.boltCd <= 0) {
+            ds.boltCd = 0.38 + Math.random() * 0.28;
+            const ang = Math.random() * Math.PI * 2;
+            const rr = Math.sqrt(Math.random()) * ds.radius * 0.88;
+            spawnLightningBolt(ds.x + Math.cos(ang) * rr, ds.z + Math.sin(ang) * rr, {
+              preferMetal: true, noWind: true,
+              radius: Math.max(4.8, ds.radius * 0.34),
+              impactForce: ds.impactForce || 14500,
+              dmg: 2.4, chainRange: 12.0, chainJumps: 4, flash: 0.72, shake: 0.20,
+            });
+          }
         }
       } else if (ds.kind === 'tornado') {
         const wanderX = Math.cos(simTime * 2.1 + i * 3.0) * 3.2;
@@ -3694,6 +4156,23 @@
         ds.x += (ds.vx + wanderX) * dt;
         ds.z += (ds.vz + wanderZ) * dt;
         ds.spin += dt * 7.5;
+        // 🌪️ Periodic Vortex Swirl & Lift proportional to Tornado charge & strength!
+        if (frameCounter % 6 === 0 && ds.impactForce) {
+          const vF = ds.impactForce * 0.14;
+          applyWorldImpactImpulse(ds.x, ds.z, ds.radius, vF, 0.42, 'vortex');
+          WF.Monsters?.onPlayerAttack?.({
+            x: ds.x, z: ds.z, dirX: 0, dirZ: 1, radius: ds.radius * 0.95, cosHalf: -1.1,
+            dmg: 0, attackType: 'vortex', enchantId: 0, isCharged: false,
+            impactForce: vF * 1.5, liftRatio: 0.45, vortexSwirl: true, corpseAndPullOnly: true,
+          });
+        }
+        if (ds.elemId === 'lightning' && frameCounter % 26 === 0) {
+          const ang = Math.random() * Math.PI * 2;
+          const rr = Math.random() * ds.radius * 0.7;
+          spawnLightningBolt(ds.x + Math.cos(ang) * rr, ds.z + Math.sin(ang) * rr, {
+            preferMetal: true, noWind: true, radius: 5.0, impactForce: 11500, dmg: 1.9, chainRange: 11.5, chainJumps: 3, flash: 0.55, shake: 0.15,
+          });
+        }
       } else if (ds.maxRadius) {
         const t = ds.age / ds.maxAge;
         ds.radius = 2.0 + (ds.maxRadius - 2.0) * Math.pow(t, 0.55);
@@ -3882,8 +4361,8 @@
 
       // Material-specific Weather & Elemental Reactions!
       if (obj.kind === 'crate') {
-        // 🪵 Wood Material: Rain wets & extinguishes; Fire ignites & burns down!
-        if (wModeNow === 1) {
+        // 🪵 Wood Material: Rain/Thunderstorm wets & extinguishes; Fire ignites & burns down!
+        if (wModeNow === 1 || wModeNow === 5) {
           obj.wet = Math.min(1.0, (obj.wet || 0) + dt * 0.6);
           obj.burning = Math.max(0, (obj.burning || 0) - dt * 2.0);
         } else {
@@ -3904,8 +4383,8 @@
           }
         }
       } else if (obj.kind === 'metalcrate') {
-        // ⚙️ Metal Material: Fireproof, super heavy, heats RED-HOT under Fire/Burn and cools rapidly in Rain/Ice!
-        if (wModeNow === 1 || lFrost > 0.35) {
+        // ⚙️ Metal Material: Fireproof, super heavy, heats RED-HOT under Fire/Burn and cools rapidly in Rain/Storm/Ice!
+        if (wModeNow === 1 || wModeNow === 5 || lFrost > 0.35) {
           obj.hotMetal = Math.max(0, (obj.hotMetal || 0) - dt * 1.4);
         } else if (lHeat > 0.4) {
           obj.hotMetal = Math.min(1.0, (obj.hotMetal || 0) + lHeat * dt * 0.38);
@@ -4027,7 +4506,7 @@
         }
 
         // Material + Weather reactions!
-        if (wModeNow === 1) {
+        if (wModeNow === 1 || wModeNow === 5) {
           p.wet = Math.min(1.0, (p.wet || 0) + dt * 0.5);
           if (p.flammable) p.burning = Math.max(0.0, p.burning - dt * 2.0);
           if (p.kind === 'lavarock' || p.kind === 'volcanicspire') p.cooled = Math.min(1.0, p.cooled + dt * 0.35);
@@ -4152,10 +4631,15 @@
       }
     }
 
-    // Directional Sun Shadow Frustum centered on Hero
-    const sunDir = [0.52, 0.78, 0.35];
-    const sLen = Math.hypot(sunDir[0], sunDir[1], sunDir[2]);
-    sunDir[0] /= sLen; sunDir[1] /= sLen; sunDir[2] /= sLen;
+    // 🌅 Evaluate Real-Time Physically-Based Day–Night + Weather Lighting (6 min = 24h cycle!)
+    const lighting = evaluateDayNightLighting(
+      state.dayNight.timeHours,
+      state.weatherWeights,
+      state.overcastWeight,
+      state.stormWeight,
+      state.lightningFlash
+    );
+    const sunDir = lighting.lightDir;
     const shadowHalf = 34.0 * Math.min(1.5, Math.max(0.85, state.zoom));
     const lightEye = [cam.focusX + sunDir[0] * 55, focusY + sunDir[1] * 55, cam.focusZ + sunDir[2] * 55];
     const lightView = M.mat4LookAt(lightEye, [cam.focusX, focusY, cam.focusZ], [0, 1, 0]);
@@ -4173,7 +4657,7 @@
       }
     }
 
-    // Update Telemetry Partition, Biome & Real-Time Coordinate Stats
+    // Update Telemetry Partition, Biome, Day-Night Clock & Real-Time Coordinate Stats
     if (frameCounter % 4 === 0) {
       document.getElementById('stat-chunks').textContent = `${visibleChunks.length} / ${activeChunkCount}`;
       document.getElementById('stat-drawn').textContent = drawnInstances.toLocaleString();
@@ -4188,6 +4672,14 @@
         bEl.style.color = curB.color;
         bEl.style.borderColor = curB.color + '66';
       }
+      // Update Day-Night HUD clock & scrubber
+      const th = state.dayNight.timeHours;
+      const hh = Math.floor(th) % 24;
+      const mm = Math.floor((th - Math.floor(th)) * 60);
+      const phaseIcon = th >= 5.2 && th < 7.5 ? '🌅' : th >= 7.5 && th < 16.8 ? '☀️' : th >= 16.8 && th < 19.2 ? '🌇' : '🌙';
+      const todEl = document.getElementById('val-tod');
+      if (todEl) todEl.textContent = `${phaseIcon} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · ${Math.round(lighting.elevDeg)}°`;
+      if (rngTod && document.activeElement !== rngTod) rngTod.value = th.toFixed(2);
     }
 
     // 9. Upload RenderUniforms (camRight.w & camUp.w carry 1.5m-snapped infinite terrain origin!)
@@ -4251,6 +4743,10 @@
     renderUFloat.set(curCol, 56);
     renderUFloat.set([simTime, gridOriginX, gridOriginZ, C.WIND_GRID], 60);
     renderUFloat.set(state.weatherWeights, 64);
+    renderUFloat.set(lighting.sunColor, 68);
+    renderUFloat.set(lighting.skyAmbient, 72);
+    renderUFloat.set(lighting.groundAmbient, 76);
+    renderUFloat.set(lighting.fogColor, 80);
     device.queue.writeBuffer(renderUniformBuf, 0, renderUniformBufCPU);
 
     // 10. Prepare Dynamic Prop & VFX Draw Slots
@@ -4535,6 +5031,39 @@
             [ds.rgb[0], ds.rgb[1], ds.rgb[2], 1], [ds.rgb[0], ds.rgb[1], ds.rgb[2], 1], [0, 0, simTime, 0], false, false
           );
         }
+      } else if (ds.kind === 'lightningBolt') {
+        // ⚡ Blinding 3D Forked Sky-to-Ground Lightning Bolt + Ground Impact Ring!
+        const flicker = Math.sin(simTime * 85 + ds.x) > -0.35 ? 1.0 : 0.45;
+        const lifeT = 1.0 - ds.age / ds.maxAge;
+        const thick = (ds.thickness || 1.15) * (0.65 + 0.55 * lifeT);
+        addPropDraw(
+          lightningBoltMesh,
+          makeModelMatrix(ds.x, ds.y, ds.z, ds.yaw || 0, thick * 1.4, ds.height || 30.0, thick * 1.4),
+          [1.6, 1.45, 2.0, Math.min(1.0, lifeT * 1.4) * flicker],
+          [0.95, 0.85, 1.0, 1.0],
+          [0, 0, simTime, 0], false, true
+        );
+        addPropDraw(
+          shockRingVfxMesh,
+          makeModelMatrix(ds.x, ds.y + 0.20, ds.z, simTime * 6.0, 1.2 + (1.0 - lifeT) * 5.2, 1.6, 1.2 + (1.0 - lifeT) * 5.2),
+          [0.82, 0.62, 1.0, 0.85 * lifeT],
+          [1, 1, 1, 1],
+          [0, 0, simTime, 0], false, true
+        );
+      } else if (ds.kind === 'lightningArc') {
+        // ⚡ Jagged 3D Chain-Lightning Arc spanning exact 3D points (ax,ay,az) -> (bx,by,bz)!
+        const dx = ds.bx - ds.ax, dy = ds.by - ds.ay, dz = ds.bz - ds.az;
+        const dist3D = Math.hypot(dx, dy, dz) || 0.1;
+        const yawA = Math.atan2(dx, dz);
+        const pitchA = -Math.asin(Math.max(-1, Math.min(1, dy / dist3D)));
+        const lifeT = 1.0 - ds.age / ds.maxAge;
+        addPropDraw(
+          lightningArcMesh,
+          makeModelMatrix(ds.ax, ds.ay, ds.az, yawA, 1.0, 1.0, dist3D, pitchA, simTime * 18.0),
+          [1.45, 1.25, 2.0, Math.min(1.0, lifeT * 1.5)],
+          [0.92, 0.80, 1.0, 1.0],
+          [0, 0, simTime, 0], false, true
+        );
       } else if (ds.kind === 'projectile') {
         const sc = ds.fromStaff ? 0.62 : 0.95;
         addPropDraw(
@@ -4786,7 +5315,7 @@
       colorAttachments: [{
         view: msaaColorTex.createView(),
         resolveTarget: ctx.getCurrentTexture().createView(),
-        clearValue: { r: 0.08, g: 0.11, b: 0.16, a: 1.0 },
+        clearValue: { r: lighting.clearRgb[0], g: lighting.clearRgb[1], b: lighting.clearRgb[2], a: 1.0 },
         loadOp: 'clear',
         storeOp: 'discard',
       }],

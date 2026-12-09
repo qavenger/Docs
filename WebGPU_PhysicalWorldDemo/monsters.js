@@ -443,6 +443,7 @@
           hitFlash: 0,
           burnTimer: 0,
           frostTimer: 0,
+          shockTimer: 0,
           bossPhase: 1, // 1 -> 2 (<70%) -> 3 (<35%)
           bossShield: 0,
           // Active Boss special action state ('none' | 'chargePrep' | 'charging' | 'leaping' | 'breath')
@@ -543,31 +544,83 @@
         let style = attackType || 'slash';
         if (enchantId === 1) { m.burnTimer = Math.max(m.burnTimer, 4.5); style = 'fire'; }
         else if (enchantId === 2) { m.frostTimer = Math.max(m.frostTimer, 4.2); style = 'ice'; }
+        else if (enchantId === 5 || style === 'lightning') { m.shockTimer = Math.max(m.shockTimer, 2.2); style = 'lightning'; }
         const finalDmg = Math.round(baseDmg * (0.9 + Math.random() * 0.25) * (m.bossShield > 0 ? 0.50 : 1.0));
-        this._damageMonster(m, finalDmg, h.hitX - ndx * 0.5, h.hitZ - ndz * 0.5, ndx, ndz, style);
+        const projForce = seg.impactForce !== undefined ? seg.impactForce : Math.round((isCharged ? 1600 : 480) * Math.max(0.5, dmg));
+        this._damageMonster(m, finalDmg, h.hitX - ndx * 0.5, h.hitZ - ndz * 0.5, ndx, ndz, style, projForce, seg.liftRatio || 0.30);
       }
 
       return { hit: true, count: applyTo.length, hitX: hits[0].hitX, hitZ: hits[0].hitZ, monster: hits[0].m };
     },
 
+    // Find nearest living monster chain-lightning jump targets in sequence!
+    findChainTargets(originX, originZ, jumpRange = 11.0, maxJumps = 4) {
+      const visited = new Set();
+      const chain = [];
+      let cx = originX, cz = originZ;
+      for (let step = 0; step < maxJumps; step++) {
+        let best = null, bestD = jumpRange;
+        for (const m of this.active) {
+          if (m.state === 'ragdoll' || visited.has(m.uid)) continue;
+          const d = Math.hypot(m.x - cx, m.z - cz);
+          if (d <= bestD) { bestD = d; best = m; }
+        }
+        if (!best) break;
+        visited.add(best.uid);
+        chain.push(best);
+        cx = best.x; cz = best.z;
+      }
+      return chain;
+    },
+
+    shockMonsterDirect(m, dmg, srcX, srcZ, shockDur = 2.4, impactForce = 1200) {
+      if (!m || m.state === 'ragdoll') return;
+      m.shockTimer = Math.max(m.shockTimer || 0, shockDur);
+      this._damageMonster(m, Math.round(dmg), srcX, srcZ, m.x - srcX, m.z - srcZ, 'lightning', impactForce, 0.25);
+    },
+
     // ===================== Player Attack & Ragdoll Handling =====================
     onPlayerAttack(atk) {
       const baseDmg = (atk.dmg || 1.0) * (atk.isCharged ? 55 : 38);
+      const impactForce = atk.impactForce !== undefined ? atk.impactForce : Math.round((atk.dmg || 1.0) * (atk.isCharged ? 1600 : 450));
+      const liftRatio = atk.liftRatio !== undefined ? atk.liftRatio : 0.35;
+
       for (const m of this.active) {
         if (atk.excludeIds && atk.excludeIds.has(m.uid)) continue;
         if (m.state === 'ragdoll') {
           const dx = m.x - atk.x, dz = m.z - atk.z;
           const d = Math.hypot(dx, dz);
-          if (d <= atk.radius + Math.max(0.95, m.scale * 0.72) && m.ragdollParts) {
+          const effR = atk.radius + Math.max(0.95, m.scale * 0.72);
+          if (d <= effR && m.ragdollParts && impactForce > 1) {
             const inv = d > 0.1 ? 1 / d : 1;
-            const pDirX = d > 0.1 ? dx * inv : atk.dirX;
-            const pDirZ = d > 0.1 ? dz * inv : atk.dirZ;
+            const outX = d > 0.1 ? dx * inv : (atk.dirX || 0);
+            const outZ = d > 0.1 ? dz * inv : (atk.dirZ || 1);
+            const fall = Math.pow(Math.max(0.15, 1.0 - d / Math.max(effR, 0.5)), 0.55);
             const mKg = Math.max(40, m.mass || computeMonsterMassKg(m.spec, m.scale));
-            const kMul = Math.min(1.25, 70.0 / mKg);
+            // True Newtonian Impulse on Corpses: Meteor (78kN) launches 9.5t Boss corpses airborne; sword (450N) barely twitches them!
+            const J = impactForce * fall;
+            const dvH = Math.min(20.0, J / mKg);
+            const dvV = Math.min(14.5, (J * liftRatio) / mKg);
             for (const part of m.ragdollParts) {
-              part.vx += pDirX * (11.5 * kMul) + (Math.random() - 0.5) * 4.0 * kMul;
-              part.vz += pDirZ * (11.5 * kMul) + (Math.random() - 0.5) * 4.0 * kMul;
-              part.vy += (6.0 + Math.random() * 3.0) * kMul;
+              if (atk.pullInward) {
+                if (d > 1.2) {
+                  part.vx -= outX * dvH;
+                  part.vz -= outZ * dvH;
+                  if (dvV > 0.25) part.vy = Math.min(8.0, part.vy + dvV * 0.5);
+                }
+              } else if (atk.vortexSwirl) {
+                const tangX = -outZ, tangZ = outX;
+                part.vx += (tangX * 0.90 - outX * 0.26) * dvH;
+                part.vz += (tangZ * 0.90 - outZ * 0.26) * dvH;
+                if (dvV > 0.25) part.vy = Math.min(12.0, part.vy + dvV);
+                part.spinV += Math.min(8.0, dvH * 0.6);
+              } else {
+                const jit = Math.min(3.5, dvH * 0.25);
+                part.vx += outX * dvH + (Math.random() - 0.5) * jit;
+                part.vz += outZ * dvH + (Math.random() - 0.5) * jit;
+                if (dvV > 0.25) part.vy = Math.max(part.vy, Math.min(14.5, part.vy * 0.35 + dvV * (0.85 + Math.random() * 0.3)));
+                part.spinV += Math.min(12.0, dvH * 0.9);
+              }
             }
           }
           continue;
@@ -582,16 +635,34 @@
           if (cosA < atk.cosHalf) continue;
         }
 
+        // Pure force ticks (Gravity Well pull / Tornado swirl on living monsters)
+        if (atk.corpseAndPullOnly) {
+          const mKg = Math.max(40, m.mass || computeMonsterMassKg(m.spec, m.scale));
+          const inv = d > 0.15 ? 1 / d : 0;
+          const outX = dx * inv, outZ = dz * inv;
+          const fall = Math.pow(Math.max(0.15, 1.0 - d / Math.max(hitRad, 0.5)), 0.6);
+          const dv = Math.min(9.0, (impactForce * fall * 0.45) / mKg);
+          if (atk.pullInward && d > 1.4) {
+            m.vx -= outX * dv; m.vz -= outZ * dv;
+          } else if (atk.vortexSwirl) {
+            m.vx += (-outZ * 0.85 - outX * 0.25) * dv;
+            m.vz += ( outX * 0.85 - outZ * 0.25) * dv;
+          }
+          continue;
+        }
+
         let style = atk.attackType || 'slash';
         if (atk.enchantId === 1) { m.burnTimer = Math.max(m.burnTimer, 4.5); style = 'fire'; }
         else if (atk.enchantId === 2) { m.frostTimer = Math.max(m.frostTimer, 4.2); style = 'ice'; }
+        else if (atk.enchantId === 5 || style === 'lightning') { m.shockTimer = Math.max(m.shockTimer || 0, 2.4); style = 'lightning'; }
 
         const dmg = Math.round(baseDmg * (0.9 + Math.random() * 0.25) * (m.bossShield > 0 ? 0.50 : 1.0));
-        this._damageMonster(m, dmg, atk.x, atk.z, atk.dirX, atk.dirZ, style);
+        const fall = Math.pow(Math.max(0.25, 1.0 - d / Math.max(hitRad, 0.5)), 0.45);
+        this._damageMonster(m, dmg, atk.x, atk.z, atk.dirX, atk.dirZ, style, impactForce * fall, liftRatio);
       }
     },
 
-    _damageMonster(m, dmg, srcX, srcZ, dirX, dirZ, style) {
+    _damageMonster(m, dmg, srcX, srcZ, dirX, dirZ, style, impactForce = 420, liftRatio = 0.35) {
       if (m.state === 'ragdoll') return;
       m.hp -= dmg;
       m.hitFlash = 0.20;
@@ -599,35 +670,35 @@
       m.state = 'aggro';
       m.offScreenTimer = 0;
 
-      // ⚖️ Mass-Driven Knockback (J / m.mass):
-      // ~72kg Minion gets crisp ~5.5 m/s knockback | ~600kg Elite staggers ~0.7 m/s | ~9,500kg Boss barely flinches (<0.05 m/s)!
+      // ⚖️ Skill-Power & Mass-Driven Living Knockback:
+      // Weak slash (~420 N·s) barely scratches a Boss (<0.02 m/s), while a 78kN Meteor visibly jolts Elites & staggers Bosses!
       const mKg = Math.max(40, m.mass || computeMonsterMassKg(m.spec, m.scale));
-      const impulse = style === 'blast' ? 520 : 390;
-      const dv = Math.min(7.2, impulse / mKg);
+      const maxLiveKb = m.spec.tier === 'boss' ? 4.8 : m.spec.tier === 'elite' ? 9.5 : 13.0;
+      const dv = Math.min(maxLiveKb, (impactForce * 0.42) / mKg);
       const dx = m.x - srcX, dz = m.z - srcZ;
       const d = Math.hypot(dx, dz) || 1;
       m.vx += (dx / d) * dv;
       m.vz += (dz / d) * dv;
-      // Prevent multi-hit bursts (shotgun/flurry) from ever sliding a colossal Boss away
       if (m.spec.tier === 'boss') {
         const bSpd = Math.hypot(m.vx, m.vz);
-        const cap = Math.max(m.spec.speed * 1.5, 6.0);
+        const cap = Math.max(m.spec.speed * 1.6, 7.0);
         if (bSpd > cap) { m.vx *= cap / bSpd; m.vz *= cap / bSpd; }
       }
 
-      const color = style === 'fire' ? '#ff8b47' : style === 'ice' ? '#7ceeff' : dmg >= 140 ? '#ffe066' : '#ffffff';
-      this._pushFloatText(m.x, m.y + m.scale * 2.1, m.z, `${dmg >= 140 ? '💥 ' : ''}-${dmg}`, color);
+      const color = style === 'lightning' ? '#d49cff' : style === 'fire' ? '#ff8b47' : style === 'ice' ? '#7ceeff' : dmg >= 140 ? '#ffe066' : '#ffffff';
+      const prefix = style === 'lightning' ? '⚡ ' : (dmg >= 140 ? '💥 ' : '');
+      this._pushFloatText(m.x, m.y + m.scale * 2.1, m.z, `${prefix}-${dmg}`, color);
 
       const [pr, pg, pb] = m.spec.accentCol;
       this.host?.emitBurst(m.x, m.y + m.scale * 1.1, m.z, pr, pg, pb, m.spec.tier === 'boss' ? 14 : 7, 5.0);
 
       if (m.hp <= 0) {
         m.hp = 0;
-        this._enterRagdoll(m, srcX, srcZ, dirX, dirZ, style);
+        this._enterRagdoll(m, srcX, srcZ, dirX, dirZ, style, impactForce, liftRatio);
       }
     },
 
-    _enterRagdoll(m, srcX, srcZ, dirX, dirZ, style) {
+    _enterRagdoll(m, srcX, srcZ, dirX, dirZ, style, impactForce = 450, liftRatio = 0.35) {
       m.state = 'ragdoll';
       m.bossAct = 'none';
       m.ragdollLife = m.spec.tier === 'boss' ? 15.0 : 10.5;
@@ -654,7 +725,9 @@
       m.charAmount = (style === 'fire' || m.burnTimer > 0.5) ? 0.85 : 0.0;
 
       const mKg = Math.max(40, m.mass || computeMonsterMassKg(m.spec, m.scale));
-      const massRatio = Math.min(1.25, 72.0 / mKg); // ~1.0 for Minions, ~0.12 for Elites, ~0.007 for 9-ton Bosses!
+      // Newtonian death-blow launch: scales strictly with killing blow's impactForce / m.mass!
+      const forceDvH = Math.min(20.0, impactForce / mKg);
+      const forceDvV = Math.min(14.0, (impactForce * liftRatio) / mKg);
 
       m.ragdollParts = offsets.map((o, idx) => {
         const wx = m.x + o.ox * cy - o.oz * sy;
@@ -663,45 +736,36 @@
         let vx = 0, vy = 1.0, vz = 0, spinV = 2.5;
 
         if (isMinion) {
-          if (style === 'blast') {
-            const spd = (8.5 + Math.random() * 5.0) * massRatio;
-            vx = outX * spd + (Math.random() - 0.5) * 4.0 * massRatio;
-            vz = outZ * spd + (Math.random() - 0.5) * 4.0 * massRatio;
-            vy = (7.2 + Math.random() * 3.5) * massRatio;
-            spinV = 10 + Math.random() * 6;
-          } else if (style === 'vortex') {
+          const baseH = Math.max(4.5, forceDvH);
+          const baseV = Math.max(3.2, forceDvV);
+          if (style === 'vortex') {
             const tangX = -outZ, tangZ = outX;
-            vx = (tangX * 10.5 + outX * 2.5 + (Math.random() - 0.5) * 3.0) * massRatio;
-            vz = (tangZ * 10.5 + outZ * 2.5 + (Math.random() - 0.5) * 3.0) * massRatio;
-            vy = (6.8 + Math.random() * 3.2) * massRatio;
-            spinV = 13;
-          } else if (style === 'fire') {
-            vx = (outX * 4.2 + (Math.random() - 0.5) * 3.0) * massRatio;
-            vz = (outZ * 4.2 + (Math.random() - 0.5) * 3.0) * massRatio;
-            vy = (5.2 + Math.random() * 2.6) * massRatio;
-            spinV = 6;
+            vx = tangX * baseH + outX * 2.5 + (Math.random() - 0.5) * 3.0;
+            vz = tangZ * baseH + outZ * 2.5 + (Math.random() - 0.5) * 3.0;
+            vy = baseV + Math.random() * 2.5;
+            spinV = 12;
           } else if (style === 'ice') {
-            vx = outX * 9.5 * massRatio; vz = outZ * 9.5 * massRatio; vy = 1.6 * massRatio; spinV = 2.0;
+            vx = outX * baseH; vz = outZ * baseH; vy = Math.min(4.0, baseV * 0.45); spinV = 2.0;
           } else {
             const perpX = -fDirZ, perpZ = fDirX;
-            const side = (idx % 2 === 0 ? 1 : -1) * (2.6 + Math.random() * 2.4) * massRatio;
-            vx = fDirX * 8.0 * massRatio + perpX * side;
-            vz = fDirZ * 8.0 * massRatio + perpZ * side;
-            vy = (4.2 + Math.random() * 2.4) * massRatio;
-            spinV = 8 + Math.random() * 5;
+            const side = (idx % 2 === 0 ? 1 : -1) * (1.8 + Math.random() * 2.0);
+            vx = outX * baseH + perpX * side;
+            vz = outZ * baseH + perpZ * side;
+            vy = baseV + Math.random() * 2.2;
+            spinV = Math.min(16, 4 + baseH * 0.7);
           }
         } else if (m.spec.tier === 'elite') {
-          // 500–1200 kg Elite: heavy staggered collapse with modest slide!
-          vx = outX * (2.8 + massRatio * 8.0) + (Math.random() - 0.5) * 1.8;
-          vz = outZ * (2.8 + massRatio * 8.0) + (Math.random() - 0.5) * 1.8;
-          vy = 2.0 + Math.random() * 1.4;
-          spinV = 2.8;
+          // Elite corpse: collapses heavily on weak blows, launches flying on Shockwave/Meteor!
+          vx = outX * Math.max(1.8, forceDvH) + (Math.random() - 0.5) * Math.min(3.0, 1.2 + forceDvH * 0.2);
+          vz = outZ * Math.max(1.8, forceDvH) + (Math.random() - 0.5) * Math.min(3.0, 1.2 + forceDvH * 0.2);
+          vy = Math.max(1.5, forceDvV) + Math.random() * 1.0;
+          spinV = Math.min(11, 2.0 + forceDvH * 0.45);
         } else {
-          // 7–14 Ton Colossal Boss: earth-shaking heavy collapse right in place (NEVER gets launched across the map!)
-          vx = outX * 1.0 + (Math.random() - 0.5) * 0.9;
-          vz = outZ * 1.0 + (Math.random() - 0.5) * 0.9;
-          vy = 0.6 + Math.random() * 0.6;
-          spinV = 1.2;
+          // 7–16 Ton Boss corpse: collapses in place on ordinary blows; blasted airborne by colossal Meteor slams!
+          vx = outX * Math.max(0.9, forceDvH) + (Math.random() - 0.5) * Math.min(2.4, 0.8 + forceDvH * 0.2);
+          vz = outZ * Math.max(0.9, forceDvH) + (Math.random() - 0.5) * Math.min(2.4, 0.8 + forceDvH * 0.2);
+          vy = Math.max(0.6, forceDvV) + Math.random() * 0.6;
+          spinV = Math.min(8.5, 1.0 + forceDvH * 0.45);
         }
 
         return {
@@ -859,7 +923,8 @@
           const invMass = 1.0 / massKg;
           const liftThresh = 14.0 + Math.sqrt(massKg) * 1.45;
           const maxLiftVy = Math.max(0.0, 10.5 - Math.sqrt(massKg) * 0.62);
-          const maxRagSpd = m.spec.tier === 'boss' ? 5.0 : m.spec.tier === 'elite' ? 11.0 : 22.0;
+          // Allow massive impulse blasts (e.g. full-charged Meteor!) to launch even Boss corpses cleanly, while wind stays mass-limited!
+          const maxRagSpd = 24.0;
 
           if (env.heat > 0.35) m.charAmount = Math.min(1.0, m.charAmount + env.heat * dt * 0.4);
           if (env.frost > 0.35) m.frozenStatue = true;
@@ -932,7 +997,7 @@
         const env = sampleEmitters(m.x, m.z);
         if (env.heat > 0.45) m.burnTimer = Math.max(m.burnTimer, 3.0);
         if (env.frost > 0.45) m.frostTimer = Math.max(m.frostTimer, 3.8);
-        if (weatherMode === 1) m.burnTimer = Math.max(0, m.burnTimer - dt * 2.5);
+        if (weatherMode === 1 || weatherMode === 5) m.burnTimer = Math.max(0, m.burnTimer - dt * 2.5);
 
         if (env.skillHitDmg > 1.0 && frameCounter % 8 === (m.uid % 8)) {
           this._damageMonster(m, Math.max(8, Math.round(env.skillHitDmg * 0.32)), env.srcX, env.srcZ, 0, 0, env.hitStyle);
@@ -946,7 +1011,13 @@
           }
         }
         if (m.frostTimer > 0) m.frostTimer -= dt;
-        const speedMul = m.frostTimer > 0 ? 0.32 : (m.bossPhase === 3 ? 1.38 : m.bossPhase === 2 ? 1.18 : 1.0);
+        if (m.shockTimer > 0) {
+          m.shockTimer -= dt;
+          if (frameCounter % 10 === (m.uid % 10)) {
+            this.host?.emitBurst(m.x, m.y + s * 1.05, m.z, 0.78, 0.56, 1.0, 2, 5.0);
+          }
+        }
+        const speedMul = m.shockTimer > 0 ? 0.24 : m.frostTimer > 0 ? 0.32 : (m.bossPhase === 3 ? 1.38 : m.bossPhase === 2 ? 1.18 : 1.0);
 
         // Boss 3-Phase Progression (70% Phase 2, 35% Phase 3 Final Overdrive!)
         if (m.spec.tier === 'boss') {
@@ -1323,6 +1394,11 @@
         let tint = [bc[0] * tv, bc[1] * tv, bc[2] * tv, 1];
         let accent = [ac[0], ac[1], ac[2], m.spec.tier === 'boss' ? 1.0 : 0.75];
         if (m.hitFlash > 0) { tint = [1.55, 0.55, 0.45, 1]; accent = [1.0, 0.9, 0.7, 1.0]; }
+        else if (m.shockTimer > 0) {
+          const fl = Math.sin(simTime * 48 + m.uid) > 0 ? 1.35 : 0.85;
+          tint = [0.72 * fl, 0.62 * fl, 1.25 * fl, 1];
+          accent = [0.85, 0.65, 1.0, 1.0];
+        }
         else if (m.bossAct === 'chargePrep' || m.bossAct === 'charging') { tint = [bc[0] + 0.45, bc[1] * 0.6, bc[2] * 0.4, 1]; accent = [1.0, 0.35, 0.15, 1.0]; }
         else if (m.frostTimer > 0) { tint = [0.55, 0.88, 1.0, 1]; accent = [0.65, 0.96, 1.0, 0.95]; }
         else if (m.burnTimer > 0) { tint = [bc[0] * 0.55 + 0.45, bc[1] * 0.35 + 0.12, bc[2] * 0.2, 1]; accent = [1.0, 0.45, 0.08, 1.0]; }
