@@ -60,22 +60,34 @@
     color: #ffd0d5; overflow-x: auto; font-size: 12px; white-space: pre-wrap;
   }
 
-  /* Top-Left Telemetry */
-  #telemetry {
-    position: fixed; top: 12px; left: 12px; z-index: 20;
-    background: var(--bg-panel); backdrop-filter: blur(10px);
-    border: 1px solid var(--border); border-radius: 10px;
-    padding: 8px 12px; display: flex; flex-direction: column; gap: 5px;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.4); pointer-events: none;
-    min-width: 270px;
+  /* ===================== Unified Single-Row Top Menu Bar (Zero Overlap on PC & Mobile!) ===================== */
+  #top-bar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 40;
+    display: flex; align-items: center; gap: 8px;
+    padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left));
+    background: rgba(11, 15, 22, 0.88); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
   }
-  .tele-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  #top-left-status {
+    display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+  }
+  #top-menu-scroll {
+    flex: 1; min-width: 0;
+    display: flex; align-items: center; gap: 6px;
+    overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  #top-menu-scroll::-webkit-scrollbar { display: none; }
+
   .fps-badge {
-    font-weight: 700; font-size: 15px; padding: 2px 8px; border-radius: 6px;
+    font-weight: 700; font-size: 12.5px; padding: 3px 8px; border-radius: 7px;
     background: rgba(94, 227, 137, 0.16); color: var(--nature);
-    border: 1px solid rgba(94, 227, 137, 0.35);
-    font-variant-numeric: tabular-nums;
+    border: 1px solid rgba(94, 227, 137, 0.38);
+    font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap;
+    transition: all 0.14s ease;
   }
+  .fps-badge:hover { background: rgba(94, 227, 137, 0.28); }
   .fps-badge.warn { background: rgba(245, 185, 82, 0.18); color: var(--gold); border-color: rgba(245,185,82,0.4); }
   .fps-badge.bad  { background: rgba(255, 79, 94, 0.18); color: var(--danger); border-color: rgba(255,79,94,0.4); }
   .tele-stat { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -86,99 +98,72 @@
   .eco-ice    { color: #7ae9ff; }
   .eco-regrow { color: #e2d178; }
 
-  /* Top-Center Mode Bar */
-  #mode-bar {
-    position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 25;
-    display: flex; align-items: center; gap: 6px;
-    background: var(--bg-panel); backdrop-filter: blur(10px);
-    border: 1px solid var(--border); border-radius: 12px;
-    padding: 5px 7px; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  /* Mode Bar & Categorized Popover Menu Strip inside #top-bar */
+  #mode-bar, #console-bar {
+    display: flex; align-items: center; gap: 4px; flex-shrink: 0;
   }
-  .mode-btn, .toggle-chip {
-    background: transparent; color: var(--muted); border: 1px solid transparent;
-    border-radius: 8px; padding: 6px 11px; font-size: 12px; font-weight: 600;
-    cursor: pointer; transition: all 0.14s ease; display: flex; align-items: center; gap: 5px;
-    white-space: nowrap;
+  .mode-btn, .toggle-chip, .dock-pill {
+    background: rgba(255,255,255,0.04); color: var(--muted); border: 1px solid transparent;
+    border-radius: 7px; padding: 5px 9px; font-size: 11.5px; font-weight: 600;
+    cursor: pointer; transition: all 0.13s ease; display: inline-flex; align-items: center; gap: 4px;
+    white-space: nowrap; flex-shrink: 0;
   }
-  .mode-btn:hover, .toggle-chip:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+  .mode-btn:hover, .toggle-chip:hover, .dock-pill:hover { color: var(--text); background: rgba(255,255,255,0.10); }
   .mode-btn.active {
-    background: rgba(86, 194, 255, 0.2); color: #e9f8ff;
-    border-color: rgba(86, 194, 255, 0.55); box-shadow: 0 0 12px rgba(86,194,255,0.22);
+    background: rgba(86, 194, 255, 0.22); color: #e9f8ff;
+    border-color: rgba(86, 194, 255, 0.58); box-shadow: 0 0 10px rgba(86,194,255,0.20);
   }
   .mode-btn.active[data-mode="attack"] {
     background: rgba(255, 196, 77, 0.22); border-color: rgba(255, 196, 77, 0.65); color: #fff5d6;
   }
   .mode-btn.active[data-mode="add"] {
-    background: rgba(94, 227, 137, 0.2); border-color: rgba(94, 227, 137, 0.55);
+    background: rgba(94, 227, 137, 0.20); border-color: rgba(94, 227, 137, 0.55);
   }
   .mode-btn.active[data-mode="remove"] {
-    background: rgba(255, 79, 94, 0.2); border-color: rgba(255, 79, 94, 0.55);
+    background: rgba(255, 79, 94, 0.20); border-color: rgba(255, 79, 94, 0.55);
   }
   .mode-btn.active[data-mode="drag"] {
-    background: rgba(245, 185, 82, 0.2); border-color: rgba(245, 185, 82, 0.55);
+    background: rgba(245, 185, 82, 0.20); border-color: rgba(245, 185, 82, 0.55);
   }
   .toggle-chip.on {
-    background: rgba(245, 185, 82, 0.16); color: var(--gold); border-color: rgba(245,185,82,0.45);
+    background: rgba(245, 185, 82, 0.18); color: var(--gold); border-color: rgba(245,185,82,0.48);
   }
-  .v-sep { width: 1px; height: 20px; background: var(--border); margin: 0 2px; }
+  .dock-pill.shown {
+    background: rgba(86, 194, 255, 0.24); color: #ffffff;
+    border-color: rgba(86, 194, 255, 0.68); box-shadow: 0 0 12px rgba(86, 194, 255, 0.24);
+  }
+  .v-sep { width: 1px; height: 18px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
   .kbd {
-    font-size: 10px; padding: 1px 4px; border-radius: 4px;
+    font-size: 9.5px; padding: 1px 4px; border-radius: 4px;
     background: rgba(255,255,255,0.1); color: #cbd8ea; font-family: monospace;
   }
 
-  /* Right-Side Modular Console Launcher Strip (sits inside #dock-right as a flex item -> zero overlap!) */
-  #console-bar {
-    pointer-events: auto; flex-shrink: 0;
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
-    background: var(--bg-panel); backdrop-filter: blur(12px);
-    border: 1px solid var(--border); border-radius: 10px;
-    padding: 5px 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
-  }
-  .console-bar-head {
-    grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between;
-    font-size: 10.5px; color: var(--muted); padding: 0 2px 2px;
-  }
-  .dock-pill {
-    background: rgba(255,255,255,0.04); color: var(--muted);
-    border: 1px solid transparent; border-radius: 6px;
-    padding: 4px 5px; font-size: 11px; font-weight: 600;
-    cursor: pointer; transition: all 0.13s ease; white-space: nowrap;
-    display: inline-flex; align-items: center; justify-content: center; gap: 3px;
-  }
-  .dock-pill:hover { color: var(--text); background: rgba(255,255,255,0.09); }
-  .dock-pill.shown {
-    background: rgba(86, 194, 255, 0.18); color: #e8f7ff;
-    border-color: rgba(86, 194, 255, 0.45);
-  }
-  .dock-pill.minimized {
-    background: rgba(245, 185, 82, 0.14); color: #ffe0a3;
-    border-color: rgba(245, 185, 82, 0.36);
-  }
-
-  /* Left & Right Independent Modular Console Docks */
+  /* ===================== Unified Floating Popover Panels (Open 1 at a time, Close when done!) ===================== */
   .console-dock {
-    position: fixed; z-index: 25;
+    position: fixed;
+    top: calc(50px + env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+    width: min(94vw, 348px);
+    max-height: calc(100vh - 155px);
+    z-index: 36;
     display: flex; flex-direction: column; gap: 8px;
     overflow-y: auto; overflow-x: hidden;
-    pointer-events: none; padding-right: 2px;
+    pointer-events: none;
   }
   .console-dock::-webkit-scrollbar { width: 5px; }
-  .console-dock::-webkit-scrollbar-thumb { background: rgba(148,176,214,0.28); border-radius: 3px; }
-  #dock-left  { top: 120px; left: 12px;  width: 294px; max-height: calc(100vh - 235px); }
-  #dock-right { top: 56px;  right: 12px; width: 306px; max-height: calc(100vh - 170px); }
+  .console-dock::-webkit-scrollbar-thumb { background: rgba(148,176,214,0.32); border-radius: 3px; }
   .console-dock.all-hidden { opacity: 0; pointer-events: none; visibility: hidden; }
 
   .console-win {
     pointer-events: auto;
-    background: var(--bg-panel); backdrop-filter: blur(12px);
-    border: 1px solid var(--border); border-radius: 11px;
-    box-shadow: 0 10px 28px rgba(0,0,0,0.48);
+    background: rgba(13, 17, 25, 0.94); backdrop-filter: blur(14px);
+    border: 1px solid var(--border-strong); border-radius: 12px;
+    box-shadow: 0 16px 42px rgba(0,0,0,0.65);
     display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0;
-    transition: border-color 0.15s ease;
   }
-  .console-win:hover { border-color: rgba(148,176,214,0.36); }
   .console-win.hidden { display: none; }
   .console-win.minimized .win-body { display: none; }
+  .win-btn[data-win-min] { display: none; }
 
   .win-head {
     padding: 7px 10px;
@@ -463,47 +448,15 @@
 
   /* ===================== Mobile / Narrow-Screen Layout (Driven by body.mobile-ui for 100% Reliable Toggle!) ===================== */
   body.mobile-ui .kbd, body.mobile-ui .controls-hint { display: none !important; }
-  body.mobile-ui #telemetry {
-    top: max(6px, env(safe-area-inset-top));
-    left: max(6px, env(safe-area-inset-left));
-    min-width: 0; max-width: calc(100vw - 88px);
-    padding: 4px 8px; gap: 3px; border-radius: 9px;
-  }
-  body.mobile-ui #telemetry .tele-row:nth-child(3),
-  body.mobile-ui #telemetry .tele-eco,
-  body.mobile-ui #gpu-name { display: none; }
-  body.mobile-ui .fps-badge { font-size: 11.5px; padding: 1px 6px; }
-  body.mobile-ui .tele-stat, body.mobile-ui .coord-pill, body.mobile-ui .biome-pill { font-size: 10.5px; }
+  body.mobile-ui #top-coord-wrap { display: none; }
+  body.mobile-ui #toast { top: calc(54px + env(safe-area-inset-top)); font-size: 11.5px; padding: 5px 12px; }
 
-  body.mobile-ui #mode-bar {
-    top: calc(58px + env(safe-area-inset-top));
-    left: max(6px, env(safe-area-inset-left));
-    right: max(6px, env(safe-area-inset-right));
-    transform: none;
-    width: auto; max-width: calc(100vw - 12px);
-    overflow-x: auto; overflow-y: hidden;
-    scrollbar-width: none; -webkit-overflow-scrolling: touch;
-    padding: 4px 5px; gap: 4px; border-radius: 10px;
-  }
-  body.mobile-ui #mode-bar::-webkit-scrollbar { display: none; }
-  body.mobile-ui .mode-btn, body.mobile-ui .toggle-chip { padding: 6px 9px; font-size: 11.5px; flex-shrink: 0; }
-
-  body.mobile-ui #toast { top: calc(104px + env(safe-area-inset-top)); font-size: 11.5px; padding: 5px 12px; }
-
-  /* Unified Scrollable Mobile Console Drawer (stacks right + left cleanly!) */
-  body.mobile-ui #dock-right, body.mobile-ui #dock-left {
-    left: auto;
-    right: max(8px, env(safe-area-inset-right));
-    width: min(92vw, 340px);
-    padding-right: 0;
-  }
-  body.mobile-ui #dock-right {
-    top: calc(102px + env(safe-area-inset-top));
-    max-height: calc(48vh - 54px);
-  }
-  body.mobile-ui #dock-left {
-    top: calc(102px + env(safe-area-inset-top) + 48vh - 46px);
-    max-height: calc(46vh - 128px);
+  /* Centered Floating Popover Sheet on Mobile (tap outside backdrop to dismiss!) */
+  body.mobile-ui .console-dock {
+    left: 50%; right: auto; transform: translateX(-50%);
+    top: calc(50px + env(safe-area-inset-top));
+    width: min(94vw, 380px);
+    max-height: calc(100vh - 135px);
   }
   body.mobile-ui .btn { padding: 7px 6px; font-size: 12px; }
   body.mobile-ui .win-btn { width: 26px; height: 26px; }
@@ -532,8 +485,6 @@
 
   /* Landscape Mobile Compact Adjustment (short height < 520px) */
   @media (max-height: 520px) {
-    body.mobile-ui #mode-bar { top: max(6px, env(safe-area-inset-top)); left: 220px; right: 78px; }
-    body.mobile-ui #telemetry .tele-row:nth-child(2) { display: none; }
     body.mobile-ui #skill-desc { display: none; }
     body.mobile-ui #joy-zone { bottom: calc(68px + env(safe-area-inset-bottom)); width: 102px; height: 102px; }
     body.mobile-ui #joy-base { width: 92px; height: 92px; }
@@ -560,52 +511,77 @@
   </div>
 </div>
 
-<!-- Top-Left Telemetry -->
-<div id="telemetry">
-  <div class="tele-row">
-    <span class="fps-badge" id="stat-fps">-- FPS</span>
-    <button id="btn-ui-mode" title="手动切换 PC / 移动端界面">📱 移动版</button>
-    <span class="tele-stat">耗时: <b id="stat-ms">--</b>ms</span>
-    <span class="tele-stat">区块: <b id="stat-chunks">0/25</b></span>
-    <span style="font-size:10.5px;color:var(--muted);margin-left:auto;" id="gpu-name">WebGPU</span>
-  </div>
-  <div class="tele-row">
-    <span class="coord-pill">📍 X: <b id="stat-pos-x">0.0</b> · Z: <b id="stat-pos-z">0.0</b></span>
+<!-- Unified Single-Row Top Menu Bar (FPS + PC/Mobile Switch + Categorized Parameter Popovers + Modes) -->
+<header id="top-bar">
+  <div id="top-left-status">
+    <button class="fps-badge" id="stat-fps" data-win-toggle="win-perf" title="点击查看详细性能与生态统计">-- FPS</button>
+    <button id="btn-ui-mode" title="手动切换 PC / 移动端界面">📱 移动</button>
     <span class="biome-pill" id="stat-biome">🌿 普通丛林</span>
+    <span class="coord-pill" id="top-coord-wrap">📍 <b id="stat-pos-x">0.0</b>, <b id="stat-pos-z">0.0</b></span>
   </div>
-  <div class="tele-row">
-    <span class="tele-stat">可见绘制: <b id="stat-drawn">0</b> / <b id="stat-total">0</b></span>
-    <span class="tele-stat">区块: <b id="stat-chunk-xy">(0, 0)</b> · 已卸载: <b id="stat-unloaded">0</b></span>
-  </div>
-  <div class="tele-eco">
-    <span class="eco-normal">🌿 <b id="eco-alive">0</b></span>
-    <span class="eco-burn">🔥 <b id="eco-burn">0</b></span>
-    <span class="eco-ice">❄️ <b id="eco-ice">0</b></span>
-    <span class="eco-regrow">🌱 <b id="eco-regrow">0</b></span>
-  </div>
-</div>
-
-<!-- Top-Center Mode Bar -->
-<div id="mode-bar">
-  <button class="mode-btn active" data-mode="skill" title="左键施放当前技能 (Q)">⚔️ 技能 <span class="kbd">Q</span></button>
-  <button class="mode-btn" data-mode="attack" title="左键挥砍割草/伐木，右键随时普攻 (F)">🗡️ 普攻 <span class="kbd">F</span></button>
-  <button class="mode-btn" data-mode="add" title="左键添加新植被 (E)">🌲 种树/草 <span class="kbd">E</span></button>
-  <button class="mode-btn" data-mode="remove" title="左键清除植被 (R)">🪓 清除植被 <span class="kbd">R</span></button>
-  <button class="mode-btn" data-mode="drag" title="点击并拖拽3D交互物件 (T)">🧲 3D物件 <span class="kbd">T</span></button>
   <div class="v-sep"></div>
-  <button class="toggle-chip" id="btn-toggle-wind" title="显示局部风场矢量与温霜热力 (V)">💨 风场 <span class="kbd">V</span></button>
-  <button class="toggle-chip" id="btn-toggle-chunks" title="显示分区网格、视锥剔除与128m局部风域 (B)">🧱 分区 <span class="kbd">B</span></button>
-  <button class="toggle-chip on" id="btn-toggle-shadow" title="实时动态树影开关 (H)">☀️ 阴影 <span class="kbd">H</span></button>
-  <button class="toggle-chip" id="btn-toggle-panel" title="折叠/展开控制面板 (Tab)">⚙️ 面板</button>
-</div>
+  <div id="top-menu-scroll">
+    <!-- Categorized Parameter Popover Menus (click to open floating panel, click again or × to close!) -->
+    <div id="console-bar">
+      <button class="dock-pill" data-win-toggle="win-wind">🌐 风场/天气</button>
+      <button class="dock-pill" data-win-toggle="win-skill">⚡ 技能参数</button>
+      <button class="dock-pill" data-win-toggle="win-hero">🗡️ 武器/移动</button>
+      <button class="dock-pill" data-win-toggle="win-objects">🗿 物件</button>
+      <button class="dock-pill" data-win-toggle="win-veg">🌲 植被</button>
+      <button class="dock-pill" data-win-toggle="win-world">🌍 传送</button>
+    </div>
+    <div class="v-sep"></div>
+    <!-- Interaction Modes & View Toggles -->
+    <div id="mode-bar">
+      <button class="mode-btn active" data-mode="skill" title="左键施放当前技能 (Q)">⚔️ 技能 <span class="kbd">Q</span></button>
+      <button class="mode-btn" data-mode="attack" title="左键挥砍割草/伐木，右键随时普攻 (F)">🗡️ 普攻 <span class="kbd">F</span></button>
+      <button class="mode-btn" data-mode="add" title="左键添加新植被 (E)">🌲 种树 <span class="kbd">E</span></button>
+      <button class="mode-btn" data-mode="remove" title="左键清除植被 (R)">🪓 清除 <span class="kbd">R</span></button>
+      <button class="mode-btn" data-mode="drag" title="点击并拖拽3D交互物件 (T)">🧲 拖拽 <span class="kbd">T</span></button>
+      <div class="v-sep"></div>
+      <button class="toggle-chip" id="btn-toggle-wind" title="显示局部风场矢量与温霜热力 (V)">💨 风场 <span class="kbd">V</span></button>
+      <button class="toggle-chip" id="btn-toggle-chunks" title="显示分区网格与视锥剔除 (B)">🧱 分区 <span class="kbd">B</span></button>
+      <button class="toggle-chip on" id="btn-toggle-shadow" title="实时动态树影开关 (H)">☀️ 阴影 <span class="kbd">H</span></button>
+      <button class="toggle-chip" id="btn-toggle-panel" style="display:none;">⚙️ 面板</button>
+    </div>
+  </div>
+</header>
 
 <div id="toast"></div>
 
-<!-- Left Console Dock (World Teleport + Vegetation Ecosystem) -->
+<!-- Floating Popover Container A (Performance Telemetry + World Teleport + Vegetation + Monsters Plugin) -->
 <div id="dock-left" class="console-dock">
 
-  <!-- Console 1: Infinite World, Biomes & Teleport -->
-  <section class="console-win" id="win-world">
+  <!-- Popover 0: Detailed Performance & Ecosystem Telemetry (click FPS badge!) -->
+  <section class="console-win hidden" id="win-perf">
+    <div class="win-head" data-win-head="win-perf">
+      <span class="win-title">📊 实时性能与生态遥测</span>
+      <div class="win-actions">
+        <button class="win-btn close" data-win-hide="win-perf" title="关闭">×</button>
+      </div>
+    </div>
+    <div class="win-body">
+      <div class="sub-card">
+        <div class="ctrl-label"><span>渲染设备</span><span id="gpu-name">WebGPU</span></div>
+        <div class="ctrl-label"><span>单帧耗时</span><span><b id="stat-ms">--</b> ms</span></div>
+        <div class="ctrl-label"><span>可见 / 活跃区块</span><span id="stat-chunks">0 / 25</span></div>
+        <div class="ctrl-label"><span>当前区块 · 已卸载</span><span><b id="stat-chunk-xy">(0, 0)</b> · <b id="stat-unloaded">0</b></span></div>
+        <div class="ctrl-label"><span>可见植被 / 总量</span><span><b id="stat-drawn">0</b> / <b id="stat-total">0</b></span></div>
+      </div>
+      <div class="sub-card">
+        <div class="ctrl-label"><span>植被生态状态分布</span></div>
+        <div class="tele-eco">
+          <span class="eco-normal">🌿 <b id="eco-alive">0</b></span>
+          <span class="eco-burn">🔥 <b id="eco-burn">0</b></span>
+          <span class="eco-ice">❄️ <b id="eco-ice">0</b></span>
+          <span class="eco-regrow">🌱 <b id="eco-regrow">0</b></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Popover 1: Infinite World, Biomes & Teleport -->
+  <section class="console-win hidden" id="win-world">
     <div class="win-head" data-win-head="win-world">
       <span class="win-title">🌍 无限世界与地貌传送 <span style="font-size:11px;color:var(--muted);font-weight:500;" id="panel-coord-live">0, 0</span></span>
       <div class="win-actions">
@@ -645,8 +621,8 @@
     </div>
   </section>
 
-  <!-- Console 2: Vegetation Brush & PCG Ecology -->
-  <section class="console-win minimized" id="win-veg">
+  <!-- Popover 2: Vegetation Brush & PCG Ecology -->
+  <section class="console-win hidden" id="win-veg">
     <div class="win-head" data-win-head="win-veg">
       <span class="win-title">🌲 植被笔刷与 PCG 生态</span>
       <div class="win-actions">
@@ -698,25 +674,12 @@
 
 </div>
 
-<!-- Right Console Dock (Launcher + Global Wind + Active Skill + Hero/Basic Attack + 3D Objects) -->
+<!-- Floating Popover Container B (Global Wind + Active Skill + Hero/Weapons + 3D Objects) -->
 <div id="dock-right" class="console-dock">
+  <button id="btn-min-all" style="display:none;"></button>
 
-  <!-- Modular Console Launcher Bar (2x3 clean grid, zero overlap!) -->
-  <div id="console-bar" title="点击切换各独立控制台的显示 / 隐藏">
-    <div class="console-bar-head">
-      <span>🧩 控制台开关 (蓝=展开 · 黄=最小化 · 灰=隐藏)</span>
-      <button class="btn" id="btn-min-all" style="padding:1px 6px;font-size:10px;" title="最小化所有已打开的控制台">全部最小化</button>
-    </div>
-    <button class="dock-pill shown" data-win-toggle="win-wind">🌐 风场</button>
-    <button class="dock-pill minimized" data-win-toggle="win-skill">⚡ 技能</button>
-    <button class="dock-pill minimized" data-win-toggle="win-hero">🗡️ 普攻</button>
-    <button class="dock-pill minimized" data-win-toggle="win-objects">🗿 物件</button>
-    <button class="dock-pill minimized" data-win-toggle="win-veg">🌲 植被</button>
-    <button class="dock-pill shown" data-win-toggle="win-world">🌍 传送</button>
-  </div>
-
-  <!-- Console 3: Global Wind -->
-  <section class="console-win" id="win-wind">
+  <!-- Popover 3: Global Wind, Weather & Day-Night -->
+  <section class="console-win hidden" id="win-wind">
     <div class="win-head" data-win-head="win-wind">
       <span class="win-title">🌐 全局风场 (连续可调)</span>
       <div class="win-actions">
@@ -779,8 +742,8 @@
     </div>
   </section>
 
-  <!-- Console 4: Per-Skill Parameter Customizer -->
-  <section class="console-win minimized" id="win-skill">
+  <!-- Popover 4: Per-Skill Parameter Customizer -->
+  <section class="console-win hidden" id="win-skill">
     <div class="win-head" data-win-head="win-skill">
       <span class="win-title" id="sk-cfg-title">💨 技能 [1] 疾风刃 · 自定义</span>
       <div class="win-actions">
@@ -822,7 +785,7 @@
   </section>
 
   <!-- Console 5: Weapons, Enchantments, Hero Movement Wind & Basic / Charged Attack -->
-  <section class="console-win minimized" id="win-hero">
+  <section class="console-win hidden" id="win-hero">
     <div class="win-head" data-win-head="win-hero">
       <span class="win-title">⚔️ 武器附魔 · 🏃 移动 & 🗡️ 普攻</span>
       <div class="win-actions">
@@ -918,7 +881,7 @@
   </section>
 
   <!-- Console 6: Interactive 3D Objects & Inspector -->
-  <section class="console-win minimized" id="win-objects">
+  <section class="console-win hidden" id="win-objects">
     <div class="win-head" data-win-head="win-objects">
       <span class="win-title">🗿 可交互 3D 物件 <span style="font-size:11px;color:var(--muted);font-weight:500;" id="obj-count-lbl">6 个</span></span>
       <div class="win-actions">
@@ -986,7 +949,6 @@
 <!-- Mobile Console Drawer Backdrop & Virtual Touch ARPG Controls -->
 <div id="mobile-drawer-backdrop"></div>
 <div id="mobile-controls" aria-label="移动端虚拟操控">
-  <button id="mob-top-panel-btn">⚙️ 面板</button>
   <div id="joy-zone">
     <div id="joy-base"><div id="joy-knob"></div></div>
   </div>

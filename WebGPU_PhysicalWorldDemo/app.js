@@ -2034,20 +2034,43 @@
     document.querySelectorAll('.console-win').forEach((w) => syncConsolePill(w.id));
   }
 
+  function hasAnyOpenPopover() {
+    let any = false;
+    document.querySelectorAll('.console-win').forEach((w) => {
+      if (!w.classList.contains('hidden')) any = true;
+    });
+    return any;
+  }
+
+  function syncPopoverBackdrop() {
+    if (mobileBackdrop) {
+      mobileBackdrop.classList.toggle('show', isMobileLayout() && hasAnyOpenPopover());
+    }
+  }
+
+  function closeAllPopovers() {
+    document.querySelectorAll('.console-win').forEach((w) => {
+      w.classList.add('hidden');
+      w.classList.remove('minimized');
+      syncConsolePill(w.id);
+    });
+    syncPopoverBackdrop();
+  }
+
   function openConsole(winId) {
     const win = document.getElementById(winId);
     if (!win) return;
-    if (allDocksHidden) togglePanel();
+    closeAllPopovers();
     win.classList.remove('hidden', 'minimized');
     syncConsolePill(winId);
+    syncPopoverBackdrop();
   }
 
-  function toggleMinConsole(winId) {
+  function togglePopover(winId) {
     const win = document.getElementById(winId);
     if (!win) return;
-    win.classList.remove('hidden');
-    win.classList.toggle('minimized');
-    syncConsolePill(winId);
+    if (win.classList.contains('hidden')) openConsole(winId);
+    else closeAllPopovers();
   }
 
   function hideConsole(winId) {
@@ -2055,48 +2078,24 @@
     if (!win) return;
     win.classList.add('hidden');
     syncConsolePill(winId);
+    syncPopoverBackdrop();
   }
 
-  // Click launcher pill: hidden -> open; minimized -> expand; open -> hide!
+  // Top Menu Bar Popover Buttons: click to open floating panel, click again (or × / Esc) to close!
   document.querySelectorAll('[data-win-toggle]').forEach((pill) => {
-    pill.addEventListener('click', () => {
-      const id = pill.dataset.winToggle;
-      const win = document.getElementById(id);
-      if (!win) return;
-      if (allDocksHidden) togglePanel();
-      if (win.classList.contains('hidden')) {
-        win.classList.remove('hidden', 'minimized');
-      } else if (win.classList.contains('minimized')) {
-        win.classList.remove('minimized');
-      } else {
-        win.classList.add('hidden');
-      }
-      syncConsolePill(id);
+    pill.addEventListener('click', (e) => {
+      e.stopPropagation();
+      togglePopover(pill.dataset.winToggle);
     });
   });
 
-  // Click panel header -> toggle minimize/expand
-  document.querySelectorAll('[data-win-head]').forEach((head) => {
-    head.addEventListener('click', () => toggleMinConsole(head.dataset.winHead));
-  });
-  document.querySelectorAll('[data-win-min]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      toggleMinConsole(btn.dataset.winMin);
-    });
-  });
   document.querySelectorAll('[data-win-hide]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       hideConsole(btn.dataset.winHide);
     });
   });
-  document.getElementById('btn-min-all').addEventListener('click', () => {
-    document.querySelectorAll('.console-win').forEach((w) => {
-      if (!w.classList.contains('hidden')) w.classList.add('minimized');
-      syncConsolePill(w.id);
-    });
-  });
+  document.getElementById('btn-min-all')?.addEventListener('click', closeAllPopovers);
 
   function toggleWindOverlay() {
     state.showWindOverlay = !state.showWindOverlay;
@@ -2111,7 +2110,6 @@
     btnShadow.classList.toggle('on', state.shadowEnabled);
   }
   const mobileBackdrop = document.getElementById('mobile-drawer-backdrop');
-  const mobTopPanelBtn = document.getElementById('mob-top-panel-btn');
   const btnUiMode = document.getElementById('btn-ui-mode');
   let uiModeOverride = null; // null = auto | 'mobile' | 'desktop'
   try {
@@ -2133,43 +2131,34 @@
   function syncMobileLayoutClass() {
     const mob = isMobileLayout();
     document.body.classList.toggle('mobile-ui', mob);
-    if (mobileBackdrop) mobileBackdrop.classList.toggle('show', mob && !allDocksHidden);
-    if (mobTopPanelBtn) mobTopPanelBtn.classList.toggle('on', !allDocksHidden);
-    if (btnUiMode) btnUiMode.textContent = mob ? '🖥️ PC版' : '📱 移动版';
+    syncPopoverBackdrop();
+    if (btnUiMode) btnUiMode.textContent = mob ? '🖥️ PC' : '📱 移动';
   }
-  function setDocksHidden(hidden) {
-    allDocksHidden = hidden;
-    dockLeft.classList.toggle('all-hidden', allDocksHidden);
-    dockRight.classList.toggle('all-hidden', allDocksHidden);
-    btnPanel.classList.toggle('on', !allDocksHidden);
-    if (mobileBackdrop) mobileBackdrop.classList.toggle('show', isMobileLayout() && !allDocksHidden);
-    if (mobTopPanelBtn) mobTopPanelBtn.classList.toggle('on', !allDocksHidden);
+  function togglePanel() {
+    if (hasAnyOpenPopover()) closeAllPopovers();
+    else openConsole('win-wind');
   }
-  function togglePanel() { setDocksHidden(!allDocksHidden); }
 
-  if (mobTopPanelBtn) mobTopPanelBtn.addEventListener('click', togglePanel);
   if (btnUiMode) {
     btnUiMode.addEventListener('click', (e) => {
       e.stopPropagation();
       const nextMob = !isMobileLayout();
       uiModeOverride = nextMob ? 'mobile' : 'desktop';
       try { localStorage.setItem('wf_ui_mode', uiModeOverride); } catch (_) {}
-      setDocksHidden(nextMob); // Tuck consoles on mobile, show on desktop
+      closeAllPopovers();
       syncMobileLayoutClass();
       showToast(nextMob ? '📱 已切换为移动端触控界面' : '🖥️ 已切换为 PC 桌面界面');
     });
   }
   if (mobileBackdrop) {
-    mobileBackdrop.addEventListener('click', () => { if (!allDocksHidden) togglePanel(); });
+    mobileBackdrop.addEventListener('click', closeAllPopovers);
   }
-  // Start with console drawer tucked away on phones so the 3D WebGPU world is immediately full-screen!
-  setDocksHidden(isMobileLayout());
   syncMobileLayoutClass();
   window.addEventListener('resize', syncMobileLayoutClass);
   btnWindOv.addEventListener('click', toggleWindOverlay);
   btnChunkOv.addEventListener('click', toggleChunkOverlay);
   btnShadow.addEventListener('click', toggleShadow);
-  btnPanel.addEventListener('click', togglePanel);
+  btnPanel?.addEventListener('click', togglePanel);
   syncAllConsolePills();
 
   // ===================== Optional Hot-Pluggable Monsters Plugin Initialization =====================
@@ -2193,25 +2182,21 @@
   function registerConsoleWin(winId, pillLabel) {
     const win = document.getElementById(winId);
     if (!win) return;
-    const head = win.querySelector(`[data-win-head="${winId}"]`);
-    const minB = win.querySelector(`[data-win-min="${winId}"]`);
+    // Start plugin window cleanly closed as a floating popover!
+    win.classList.add('hidden');
+    win.classList.remove('minimized');
     const hidB = win.querySelector(`[data-win-hide="${winId}"]`);
-    head?.addEventListener('click', () => toggleMinConsole(winId));
-    minB?.addEventListener('click', (e) => { e.stopPropagation(); toggleMinConsole(winId); });
     hidB?.addEventListener('click', (e) => { e.stopPropagation(); hideConsole(winId); });
 
     const bar = document.getElementById('console-bar');
     if (bar) {
       const pill = document.createElement('button');
-      pill.className = 'dock-pill minimized';
+      pill.className = 'dock-pill';
       pill.dataset.winToggle = winId;
       pill.textContent = pillLabel;
-      pill.addEventListener('click', () => {
-        if (allDocksHidden) togglePanel();
-        if (win.classList.contains('hidden')) win.classList.remove('hidden', 'minimized');
-        else if (win.classList.contains('minimized')) win.classList.remove('minimized');
-        else win.classList.add('hidden');
-        syncConsolePill(winId);
+      pill.addEventListener('click', (e) => {
+        e.stopPropagation();
+        togglePopover(winId);
       });
       bar.appendChild(pill);
     }
@@ -2657,6 +2642,7 @@
     else if (k === 'b') toggleChunkOverlay();
     else if (k === 'h') toggleShadow();
     else if (e.key === 'Tab') { e.preventDefault(); togglePanel(); }
+    else if (e.key === 'Escape') { closeAllPopovers(); }
     else if (e.code === 'Space') {
       e.preventDefault();
       cancelSkillCharge('🚫 冲刺打断蓄力，施法已取消');
