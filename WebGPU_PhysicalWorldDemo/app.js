@@ -2112,36 +2112,58 @@
   }
   const mobileBackdrop = document.getElementById('mobile-drawer-backdrop');
   const mobTopPanelBtn = document.getElementById('mob-top-panel-btn');
+  const btnUiMode = document.getElementById('btn-ui-mode');
+  let uiModeOverride = null; // null = auto | 'mobile' | 'desktop'
+  try {
+    const saved = localStorage.getItem('wf_ui_mode');
+    if (saved === 'mobile' || saved === 'desktop') uiModeOverride = saved;
+  } catch (_) {}
+
+  function detectAutoMobile() {
+    const narrow = window.innerWidth <= 900;
+    const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const mobileUA = /Android|iPhone|iPad|iPod|HarmonyOS|Mobile/i.test(navigator.userAgent || '');
+    return narrow || coarse || (navigator.maxTouchPoints > 0 && mobileUA);
+  }
   function isMobileLayout() {
-    return window.innerWidth <= 900 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    if (uiModeOverride === 'mobile') return true;
+    if (uiModeOverride === 'desktop') return false;
+    return detectAutoMobile();
   }
   function syncMobileLayoutClass() {
     const mob = isMobileLayout();
     document.body.classList.toggle('mobile-ui', mob);
     if (mobileBackdrop) mobileBackdrop.classList.toggle('show', mob && !allDocksHidden);
     if (mobTopPanelBtn) mobTopPanelBtn.classList.toggle('on', !allDocksHidden);
+    if (btnUiMode) btnUiMode.textContent = mob ? '🖥️ PC版' : '📱 移动版';
   }
-  function togglePanel() {
-    allDocksHidden = !allDocksHidden;
+  function setDocksHidden(hidden) {
+    allDocksHidden = hidden;
     dockLeft.classList.toggle('all-hidden', allDocksHidden);
     dockRight.classList.toggle('all-hidden', allDocksHidden);
     btnPanel.classList.toggle('on', !allDocksHidden);
     if (mobileBackdrop) mobileBackdrop.classList.toggle('show', isMobileLayout() && !allDocksHidden);
     if (mobTopPanelBtn) mobTopPanelBtn.classList.toggle('on', !allDocksHidden);
   }
+  function togglePanel() { setDocksHidden(!allDocksHidden); }
+
   if (mobTopPanelBtn) mobTopPanelBtn.addEventListener('click', togglePanel);
+  if (btnUiMode) {
+    btnUiMode.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const nextMob = !isMobileLayout();
+      uiModeOverride = nextMob ? 'mobile' : 'desktop';
+      try { localStorage.setItem('wf_ui_mode', uiModeOverride); } catch (_) {}
+      setDocksHidden(nextMob); // Tuck consoles on mobile, show on desktop
+      syncMobileLayoutClass();
+      showToast(nextMob ? '📱 已切换为移动端触控界面' : '🖥️ 已切换为 PC 桌面界面');
+    });
+  }
   if (mobileBackdrop) {
     mobileBackdrop.addEventListener('click', () => { if (!allDocksHidden) togglePanel(); });
   }
   // Start with console drawer tucked away on phones so the 3D WebGPU world is immediately full-screen!
-  if (isMobileLayout()) {
-    allDocksHidden = true;
-    dockLeft.classList.add('all-hidden');
-    dockRight.classList.add('all-hidden');
-    btnPanel.classList.remove('on');
-  } else {
-    btnPanel.classList.add('on');
-  }
+  setDocksHidden(isMobileLayout());
   syncMobileLayoutClass();
   window.addEventListener('resize', syncMobileLayoutClass);
   btnWindOv.addEventListener('click', toggleWindOverlay);
