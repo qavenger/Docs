@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>WebGPU 全局与局部风场 · 巨量PCG植被模拟</title>
 <style>
   :root {
@@ -19,16 +19,17 @@
     --nature: #5ee389;
     --danger: #ff4f5e;
   }
-  * { box-sizing: border-box; user-select: none; }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    overscroll-behavior: none;
     background: #0a0d12; color: var(--text);
     font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
     font-size: 13px;
   }
   #gpu-canvas {
     position: fixed; inset: 0; width: 100vw; height: 100vh; display: block;
-    cursor: crosshair;
+    cursor: crosshair; touch-action: none;
   }
   #hud-overlay {
     position: fixed; inset: 0; width: 100vw; height: 100vh;
@@ -336,8 +337,199 @@
     background: rgba(15, 22, 34, 0.9); border: 1px solid var(--accent);
     color: #eef7ff; padding: 6px 14px; border-radius: 999px; font-size: 12px;
     opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+    max-width: 92vw; text-align: center;
   }
   #toast.show { opacity: 1; }
+
+  /* ===================== Mobile & Touch Virtual ARPG Controls ===================== */
+  #mobile-drawer-backdrop {
+    position: fixed; inset: 0; z-index: 24;
+    background: rgba(5, 8, 14, 0.52); backdrop-filter: blur(2px);
+    display: none; pointer-events: auto;
+  }
+  #mobile-drawer-backdrop.show { display: block; }
+
+  #mobile-controls {
+    position: fixed; inset: 0; z-index: 22; pointer-events: none; display: none;
+  }
+  body.mobile-ui #mobile-controls { display: block; }
+
+  #mob-top-panel-btn {
+    position: fixed;
+    top: max(8px, env(safe-area-inset-top));
+    right: max(8px, env(safe-area-inset-right));
+    z-index: 26; pointer-events: auto; touch-action: none;
+    padding: 7px 11px; border-radius: 10px;
+    background: var(--bg-panel); backdrop-filter: blur(10px);
+    border: 1px solid var(--border-strong); color: var(--text);
+    font-size: 12px; font-weight: 700; box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  }
+  #mob-top-panel-btn.on {
+    background: rgba(245, 185, 82, 0.24); border-color: var(--gold); color: #ffe7ad;
+  }
+
+  #joy-zone {
+    position: fixed;
+    left: max(14px, env(safe-area-inset-left));
+    bottom: calc(92px + env(safe-area-inset-bottom));
+    width: 118px; height: 118px;
+    pointer-events: auto; touch-action: none;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #joy-base {
+    position: relative; width: 104px; height: 104px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(20, 28, 42, 0.45), rgba(10, 14, 22, 0.68));
+    border: 2px solid rgba(148, 196, 255, 0.34);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45), inset 0 0 18px rgba(86, 194, 255, 0.14);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #joy-knob {
+    width: 46px; height: 46px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #b8e8ff, #4ca8e8);
+    border: 2px solid rgba(255,255,255,0.72);
+    box-shadow: 0 4px 14px rgba(86, 194, 255, 0.55);
+    transform: translate(0px, 0px);
+    transition: transform 0.04s linear;
+    pointer-events: none;
+  }
+  #joy-zone.active #joy-base { border-color: rgba(86, 194, 255, 0.78); }
+
+  #mobile-actions {
+    position: fixed;
+    right: max(14px, env(safe-area-inset-right));
+    bottom: calc(92px + env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: 46px 66px;
+    grid-template-rows: 46px 66px;
+    gap: 10px;
+    align-items: center; justify-items: center;
+    pointer-events: none;
+  }
+  .mob-act-btn {
+    pointer-events: auto; touch-action: none;
+    border-radius: 50%; border: 2px solid rgba(180, 210, 255, 0.42);
+    background: rgba(16, 22, 34, 0.78); backdrop-filter: blur(8px);
+    color: #f0f6ff; font-weight: 700; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.52);
+    transition: transform 0.08s ease, border-color 0.12s ease;
+    line-height: 1.05;
+  }
+  .mob-act-btn:active, .mob-act-btn.pressed { transform: scale(0.92); }
+  .mob-act-btn.big { width: 66px; height: 66px; font-size: 21px; }
+  .mob-act-btn.big span { font-size: 10px; margin-top: 2px; color: #dbeaff; }
+  .mob-act-btn.small { width: 46px; height: 46px; font-size: 16px; }
+  .mob-act-btn.small span { font-size: 9px; color: #c8daf2; }
+  #mob-btn-attack {
+    border-color: rgba(255, 198, 86, 0.72);
+    background: radial-gradient(circle at 35% 30%, rgba(255, 196, 77, 0.34), rgba(28, 22, 14, 0.86));
+  }
+  #mob-btn-skill {
+    border-color: rgba(86, 194, 255, 0.78);
+    background: radial-gradient(circle at 35% 30%, rgba(86, 194, 255, 0.34), rgba(14, 24, 38, 0.86));
+  }
+  #mob-btn-dash {
+    border-color: rgba(110, 236, 180, 0.65);
+    background: rgba(16, 36, 30, 0.82);
+  }
+  #mob-quick-strip {
+    position: fixed;
+    right: max(14px, env(safe-area-inset-right));
+    bottom: calc(218px + env(safe-area-inset-bottom));
+    display: flex; gap: 8px; pointer-events: none;
+  }
+  .mob-mini-btn {
+    pointer-events: auto; touch-action: none;
+    padding: 5px 10px; border-radius: 999px;
+    background: rgba(14, 20, 32, 0.82); backdrop-filter: blur(8px);
+    border: 1px solid rgba(160, 192, 235, 0.38); color: #e8f2ff;
+    font-size: 11px; font-weight: 700; box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+  }
+
+  /* ===================== Mobile / Narrow-Screen Responsive Layout ===================== */
+  @media (max-width: 900px), (pointer: coarse) {
+    .kbd, .controls-hint { display: none !important; }
+    #telemetry {
+      top: max(6px, env(safe-area-inset-top));
+      left: max(6px, env(safe-area-inset-left));
+      min-width: 0; max-width: calc(100vw - 12px);
+      padding: 4px 8px; gap: 3px; border-radius: 9px;
+    }
+    #telemetry .tele-row:nth-child(3),
+    #telemetry .tele-eco,
+    #gpu-name { display: none; }
+    .fps-badge { font-size: 11.5px; padding: 1px 6px; }
+    .tele-stat, .coord-pill, .biome-pill { font-size: 10.5px; }
+
+    #mode-bar {
+      top: calc(58px + env(safe-area-inset-top));
+      left: max(6px, env(safe-area-inset-left));
+      right: max(6px, env(safe-area-inset-right));
+      transform: none;
+      width: auto; max-width: calc(100vw - 12px);
+      overflow-x: auto; overflow-y: hidden;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch;
+      padding: 4px 5px; gap: 4px; border-radius: 10px;
+    }
+    #mode-bar::-webkit-scrollbar { display: none; }
+    .mode-btn, .toggle-chip { padding: 6px 9px; font-size: 11.5px; flex-shrink: 0; }
+
+    #toast { top: calc(104px + env(safe-area-inset-top)); font-size: 11.5px; padding: 5px 12px; }
+
+    /* Unified Scrollable Mobile Console Drawer (stacks right + left cleanly!) */
+    #dock-right, #dock-left {
+      left: auto;
+      right: max(8px, env(safe-area-inset-right));
+      width: min(92vw, 340px);
+      padding-right: 0;
+    }
+    #dock-right {
+      top: calc(102px + env(safe-area-inset-top));
+      max-height: calc(48vh - 54px);
+    }
+    #dock-left {
+      top: calc(102px + env(safe-area-inset-top) + 48vh - 46px);
+      max-height: calc(46vh - 128px);
+    }
+    .btn { padding: 7px 6px; font-size: 12px; }
+    .win-btn { width: 26px; height: 26px; }
+    input[type="range"] { height: 18px; }
+
+    /* Compact Horizontally Scrollable Skill Bar at Bottom */
+    #skill-bar-wrap {
+      bottom: max(6px, env(safe-area-inset-bottom));
+      max-width: 98vw; gap: 4px;
+    }
+    #skill-desc {
+      max-width: 94vw; overflow: hidden; text-overflow: ellipsis;
+      font-size: 10.5px; padding: 3px 10px;
+    }
+    #charge-bar-wrap { width: min(86vw, 290px); }
+    #skill-bar {
+      max-width: 96vw; overflow-x: auto; overflow-y: hidden;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch;
+      padding: 5px 6px; gap: 5px; border-radius: 12px;
+    }
+    #skill-bar::-webkit-scrollbar { display: none; }
+    .skill-slot { width: 46px; height: 46px; flex-shrink: 0; border-radius: 9px; }
+    .skill-icon { font-size: 18px; }
+    .skill-name { font-size: 9px; }
+    .skill-key { display: none; }
+  }
+
+  /* Landscape Mobile Compact Adjustment (short height < 520px) */
+  @media (max-height: 520px) and (pointer: coarse) {
+    #mode-bar { top: max(6px, env(safe-area-inset-top)); left: 220px; right: 8px; }
+    #telemetry .tele-row:nth-child(2) { display: none; }
+    #skill-desc { display: none; }
+    #joy-zone { bottom: calc(68px + env(safe-area-inset-bottom)); width: 102px; height: 102px; }
+    #joy-base { width: 92px; height: 92px; }
+    #joy-knob { width: 40px; height: 40px; }
+    #mobile-actions { bottom: calc(68px + env(safe-area-inset-bottom)); grid-template-columns: 42px 58px; grid-template-rows: 42px 58px; gap: 7px; }
+    .mob-act-btn.big { width: 58px; height: 58px; font-size: 19px; }
+    .mob-act-btn.small { width: 42px; height: 42px; }
+    #mob-quick-strip { bottom: calc(176px + env(safe-area-inset-bottom)); }
+  }
 </style>
 </head>
 <body>
@@ -777,9 +969,29 @@
   </div>
 </div>
 
+<!-- Mobile Console Drawer Backdrop & Virtual Touch ARPG Controls -->
+<div id="mobile-drawer-backdrop"></div>
+<div id="mobile-controls" aria-label="移动端虚拟操控">
+  <button id="mob-top-panel-btn">⚙️ 面板</button>
+  <div id="joy-zone">
+    <div id="joy-base"><div id="joy-knob"></div></div>
+  </div>
+  <div id="mob-quick-strip">
+    <button class="mob-mini-btn" id="mob-btn-weapon">⚔️ 武器</button>
+    <button class="mob-mini-btn" id="mob-btn-enchant">✨ 附魔</button>
+  </div>
+  <div id="mobile-actions">
+    <button class="mob-act-btn small" id="mob-btn-dash">💨<span>冲刺</span></button>
+    <button class="mob-act-btn big" id="mob-btn-skill">⚡<span>蓄力技</span></button>
+    <div></div>
+    <button class="mob-act-btn big" id="mob-btn-attack">🗡️<span>普攻</span></button>
+  </div>
+</div>
+
+<script src="core/registry.js"></script>
 <script src="meshes.js"></script>
 <script src="shaders.js"></script>
-<script src="monsters.js" onerror="console.info('[HotPlug] monsters.js removed — running cleanly without monsters.')"></script>
+<script src="plugins/manifest.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

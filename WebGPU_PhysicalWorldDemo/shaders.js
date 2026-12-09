@@ -67,6 +67,20 @@ struct LogBody {
   metaCol: vec4<f32>,  // speciesId, charAmount, frostAmount, maxLife
 };
 
+// Niagara-Style Data Channel Event (up to 64 concurrent spatial actions per frame!)
+struct ActionEvent {
+  p0: vec4<f32>, // posX, posZ, radius, actionType (1=remove, 2=natureRegrow, 3=healAll, 4=attackSlash)
+  p1: vec4<f32>, // dirX, dirZ, cosHalf, dmgScale
+  p2: vec4<f32>, // enchantId, impactForce, extra0, extra1
+};
+
+// Data-Driven GPU Vegetation Asset Physics Row (eliminates WGSL switch sp — 100% plugin extensible!)
+struct AssetPhys {
+  p0: vec4<f32>, // stiffness, damping, drag, maxBend
+  p1: vec4<f32>, // burnMult, spreadWeight, maxWindLoad, flags (bit0=isTree, bit1=dropsLogs, bit2=isGrass)
+  p2: vec4<f32>, // logSegs, logBaseRad, boundY, boundR
+};
+
 fn hash12(p: vec2<f32>) -> f32 {
   var p3 = fract(vec3<f32>(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
@@ -386,6 +400,8 @@ fn cs_wind_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
 @group(0) @binding(4) var<storage, read_write> statsBuf: array<atomic<u32>>;
 @group(0) @binding(5) var<storage, read_write> particles: array<Particle>;
 @group(0) @binding(6) var<storage, read_write> logs: array<LogBody>;
+@group(0) @binding(7) var<storage, read> actions: array<ActionEvent>;
+@group(0) @binding(8) var<storage, read> assetTable: array<AssetPhys>;
 
 fn vegPcg(input: u32) -> f32 {
   var st = input * 747796405u + 2891336453u;
@@ -403,13 +419,9 @@ fn spawnDebrisParticle(pos: vec3<f32>, vel: vec3<f32>, size: f32, life: f32, col
 }
 
 fn spawnTreeWoodLogs(basePos: vec3<f32>, fallDir: vec2<f32>, sp: i32, scale: f32, idx: u32, time: f32) {
-  let segCount = select(4u, 3u, sp == 2 || sp == 6); // Pine/Birch/Palm -> 4 logs, Oak/DeadTree -> 3 thick logs
-  var baseRad = 0.24;
-  if (sp == 2) { baseRad = 0.31; }      // Heavy Oak
-  else if (sp == 3) { baseRad = 0.18; } // Lighter Birch
-  else if (sp == 6) { baseRad = 0.25; } // Charred DeadTree
-  else if (sp == 7) { baseRad = 0.22; } // Tropical Palm
-  baseRad *= scale;
+  let ap = assetTable[u32(clamp(sp, 0, 31))];
+  let segCount = max(1u, u32(round(ap.p2.x)));
+  let baseRad = max(0.12, ap.p2.y) * scale;
   let perp = vec2<f32>(-fallDir.y, fallDir.x);
   let baseYaw = atan2(perp.x, perp.y);
   let tick = u32(time * 60.0);
@@ -455,36 +467,17 @@ struct SpeciesPhys {
   maxBend: f32,
   burnMult: f32,
   spreadWeight: u32,
-  maxWindLoad: f32, // Wind-speed structural breaking threshold (m/s); exceeding it breaks vegetation probabilistically!
+  maxWindLoad: f32,
+  flags: u32, // bit0=isTree, bit1=dropsLogs, bit2=isGrass
 };
 
+// O(1) GPU Storage Buffer Lookup — ZERO switch branching, 100% driven by plugins/veg-assets.js!
 fn getSpeciesPhys(sp: i32) -> SpeciesPhys {
-  switch sp {
-    case 0: { // Wild Grass — bends flat easily; only extreme blast cores/tornadoes tear patches up!
-      return SpeciesPhys(20.0, 4.4, 2.35, 1.55, 0.68, 12u, 55.0);
-    }
-    case 1: { // Tall Pine — sturdy conifer; survives small shockwaves, snaps in full-charged blasts/tornadoes
-      return SpeciesPhys(14.0, 2.8, 0.72, 0.88, 1.00, 65u, 58.0);
-    }
-    case 2: { // Sturdy Oak — strongest hardwood; requires massive full-charged blast / tornado core to snap!
-      return SpeciesPhys(20.0, 3.4, 0.48, 0.62, 1.25, 80u, 68.0);
-    }
-    case 3: { // Flexible Birch — slender trunk; snaps more readily than Pine/Oak in strong blasts
-      return SpeciesPhys(11.0, 2.3, 1.10, 1.15, 0.88, 55u, 48.0);
-    }
-    case 5: { // Desert Saguaro Cactus — very stiff heavy low-drag column!
-      return SpeciesPhys(30.0, 4.6, 0.28, 0.30, 1.50, 25u, 62.0);
-    }
-    case 6: { // Bare Leafless Deadwood Tree — stiff dry brittle wood (lowest breaking threshold!)
-      return SpeciesPhys(22.0, 3.6, 0.42, 0.45, 0.75, 70u, 38.0);
-    }
-    case 7: { // Tropical Palm Tree — whippy flexible trunk; resilient up to strong gales
-      return SpeciesPhys(9.5, 2.1, 1.28, 1.25, 0.92, 60u, 53.0);
-    }
-    default: { // Low Bush (4) — shallow roots, snaps in moderate-strong blasts
-      return SpeciesPhys(18.0, 3.8, 1.05, 0.96, 0.78, 35u, 44.0);
-    }
-  }
+  let row = assetTable[u32(clamp(sp, 0, 31))];
+  return SpeciesPhys(
+    row.p0.x, row.p0.y, row.p0.z, row.p0.w,
+    row.p1.x, u32(round(row.p1.y)), row.p1.z, u32(round(row.p1.w))
+  );
 }
 
 fn sampleWindField(worldXZ: vec2<f32>) -> vec4<f32> {
@@ -521,22 +514,40 @@ fn cs_veg_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   let sp = i32(round(inst.params.y));
 
-  // Interactive brush & melee slash actions:
-  // 1 = Remove vegetation, 2 = Nature Bloom local, 3 = Global Heal All, 4 = Basic Attack Melee Slash
-  let brushAction = i32(round(sim.u6.w));
-  if (brushAction == 1) {
-    let dBrush = length(posXZ - sim.u6.xy);
-    if (dBrush <= sim.u6.z) {
-      inst.base.w = 0.0;
-      veg[idx] = inst;
-      return;
-    }
-  } else if (brushAction == 2) {
-    let dBrush = length(posXZ - sim.u6.xy);
-    if (dBrush <= sim.u6.z) {
-      inst.status.w = 0.0; // instant thaw
+  // Niagara-Style Concurrent GPU ActionChannel (up to 64 spatial events per frame — zero overwrites!)
+  // 1 = Remove vegetation, 2 = Nature Bloom local, 3 = Global Heal All, 4 = Basic Attack / Meteor / Boss Smash
+  let actionCount = min(u32(round(sim.u6.w)), 64u);
+  for (var ai = 0u; ai < actionCount; ai = ai + 1u) {
+    let act = actions[ai];
+    let brushAction = i32(round(act.p0.w));
+    if (brushAction == 1) {
+      let dBrush = length(posXZ - act.p0.xy);
+      if (dBrush <= act.p0.z) {
+        inst.base.w = 0.0;
+        veg[idx] = inst;
+        return;
+      }
+    } else if (brushAction == 2) {
+      let dBrush = length(posXZ - act.p0.xy);
+      if (dBrush <= act.p0.z) {
+        inst.status.w = 0.0; // instant thaw
+        if (inst.status.x > 5.5 && inst.status.x < 6.5) {
+          // Bald burned tree -> sprout fresh green foliage directly onto existing standing trunk (state 7.0)!
+          inst.status.x = 7.0;
+          inst.status.y = 0.0;
+          inst.status.z = 1.0;
+        } else if (inst.status.x > 0.5 && (inst.status.x < 3.5 || (inst.status.x > 4.5 && inst.status.x < 5.5))) {
+          inst.status.x = 4.0;
+          inst.status.y = 0.0;
+          inst.status.z = 0.0;
+        } else if (inst.status.x < 0.5) {
+          inst.status.y = 0.0;
+          inst.status.z = 0.0;
+        }
+      }
+    } else if (brushAction == 3) {
+      inst.status.w = 0.0;
       if (inst.status.x > 5.5 && inst.status.x < 6.5) {
-        // Bald burned tree -> sprout fresh green foliage directly onto existing standing trunk (state 7.0)!
         inst.status.x = 7.0;
         inst.status.y = 0.0;
         inst.status.z = 1.0;
@@ -544,42 +555,27 @@ fn cs_veg_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
         inst.status.x = 4.0;
         inst.status.y = 0.0;
         inst.status.z = 0.0;
-      } else if (inst.status.x < 0.5) {
+      } else {
         inst.status.y = 0.0;
         inst.status.z = 0.0;
       }
-    }
-  } else if (brushAction == 3) {
-    inst.status.w = 0.0;
-    if (inst.status.x > 5.5 && inst.status.x < 6.5) {
-      inst.status.x = 7.0;
-      inst.status.y = 0.0;
-      inst.status.z = 1.0;
-    } else if (inst.status.x > 0.5 && (inst.status.x < 3.5 || (inst.status.x > 4.5 && inst.status.x < 5.5))) {
-      inst.status.x = 4.0;
-      inst.status.y = 0.0;
-      inst.status.z = 0.0;
-    } else {
-      inst.status.y = 0.0;
-      inst.status.z = 0.0;
-    }
-  } else if (brushAction == 4) {
-    // 🗡️ Basic / Charged Attack / Projectile / Meteor Smash:
-    // Nature Enchant (atkEnch == 4) also revives dead/scorched/bald vegetation right on the spot!
-    let atkEnchPre = i32(round(sim.u8.z));
-    let canHit = inst.status.x < 1.5 || (inst.status.x > 3.5 && inst.status.x < 4.5) || inst.status.x > 5.5 || (atkEnchPre == 4);
-    if (canHit) {
-      let toVeg = posXZ - sim.u6.xy;
-      let dAtk = length(toVeg);
-      let edgeNoise = (inst.params.z - 0.5) * 0.28 + (valueNoise2(posXZ * 0.55) - 0.5) * 0.24;
-      let effRad = sim.u6.z * select(1.0 + edgeNoise * 0.45, 1.0 + edgeNoise, sp == 0);
-      if (dAtk <= effRad) {
-        let atkDir = normalize(sim.u7.xy + vec2<f32>(0.0001, 0.0));
-        let cosA = select(1.0, dot(toVeg / dAtk, atkDir), dAtk > 0.35);
-        let rimAngleJitter = select(0.0, (inst.params.z - 0.5) * 0.16, sp == 0);
-        if (cosA >= sim.u7.z + rimAngleJitter || dAtk <= 1.6) {
-          let dmgScale = max(0.15, sim.u7.w);
-          let atkEnch = atkEnchPre; // 0=none, 1=fire, 2=ice, 3=wind, 4=nature
+    } else if (brushAction == 4) {
+      // 🗡️ Basic / Charged Attack / Projectile / Meteor / Boss Smash:
+      // Nature Enchant (atkEnch == 4) also revives dead/scorched/bald vegetation right on the spot!
+      let atkEnchPre = i32(round(act.p2.x));
+      let canHit = inst.status.x < 1.5 || (inst.status.x > 3.5 && inst.status.x < 4.5) || inst.status.x > 5.5 || (atkEnchPre == 4);
+      if (canHit) {
+        let toVeg = posXZ - act.p0.xy;
+        let dAtk = length(toVeg);
+        let edgeNoise = (inst.params.z - 0.5) * 0.28 + (valueNoise2(posXZ * 0.55) - 0.5) * 0.24;
+        let effRad = act.p0.z * select(1.0 + edgeNoise * 0.45, 1.0 + edgeNoise, sp == 0);
+        if (dAtk <= effRad) {
+          let atkDir = normalize(act.p1.xy + vec2<f32>(0.0001, 0.0));
+          let cosA = select(1.0, dot(toVeg / dAtk, atkDir), dAtk > 0.35);
+          let rimAngleJitter = select(0.0, (inst.params.z - 0.5) * 0.16, sp == 0);
+          if (cosA >= act.p1.z + rimAngleJitter || dAtk <= 1.6) {
+            let dmgScale = max(0.15, act.p1.w);
+            let atkEnch = atkEnchPre; // 0=none, 1=fire, 2=ice, 3=wind, 4=nature, 5=lightning
           let radDir = select(atkDir, toVeg / dAtk, dAtk > 0.25);
           let fallDir = normalize(atkDir * 0.65 + radDir * 0.35);
           let perpD = vec2<f32>(-fallDir.y, fallDir.x);
@@ -782,9 +778,11 @@ fn cs_veg_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
       }
     }
   }
+  }
 
   let phys = getSpeciesPhys(sp);
-  let isTree = (sp == 1) || (sp == 2) || (sp == 3) || (sp == 6) || (sp == 7);
+  let isTree = (phys.flags & 1u) != 0u;
+  let dropsLogs = (phys.flags & 2u) != 0u;
   let burnDur = max(1.0, sim.u5.x * phys.burnMult);
   let regrowDur = max(2.0, sim.u5.y);
   let freezeDur = max(2.0, sim.u5.z);
@@ -1006,7 +1004,7 @@ fn cs_veg_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
             }
           } else {
             // Trees snap into 3–4 rolling 3D GPU wood logs propelled downwind!
-            if (sp == 1 || sp == 2 || sp == 3 || sp == 6 || sp == 7) {
+            if (dropsLogs) {
               spawnTreeWoodLogs(inst.base.xyz, wDir, sp, inst.base.w, idx, time);
             }
             // Splintered wood chips / leaves / icy shards burst!
@@ -1461,6 +1459,7 @@ fn cs_particle_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
 @group(0) @binding(2) var shadowMap: texture_depth_2d;
 @group(0) @binding(3) var shadowSampler: sampler_comparison;
 @group(0) @binding(4) var<storage, read> snowField: array<f32>;
+@group(0) @binding(5) var<storage, read> visibleIndices: array<u32>;
 
 fn sampleSnowVeg(worldXZ: vec2<f32>) -> f32 {
   let gOrigin = ren.extra.yz;
@@ -1630,7 +1629,9 @@ fn computeVegWorld(v: VertIn, inst: VegInstance, time: f32) -> array<vec3<f32>, 
 @vertex
 fn vs_veg_main(v: VertIn, @builtin(instance_index) instIdx: u32) -> VertOut {
   var out: VertOut;
-  let inst = veg[instIdx];
+  // Niagara Indirect Mesh Renderer: fetch compacted frustum-visible particle index for this asset!
+  let realIdx = visibleIndices[instIdx];
+  let inst = veg[realIdx];
   let wpAndN = computeVegWorld(v, inst, ren.extra.x);
   let worldPos = wpAndN[0];
 
@@ -2755,9 +2756,62 @@ fn vs_log_shadow(v: VertIn, @builtin(instance_index) instIdx: u32) -> @builtin(p
 }
 `;
 
+  // ===================== 2b. Niagara GPU Frustum Cull & Per-Asset Indirect Draw Compaction =====================
+  const VEG_CULL_WGSL = COMMON_WGSL + /* wgsl */ `
+struct VegCullUniforms {
+  planes: array<vec4<f32>, 6>,
+  counts: vec4<u32>, // totalVegCapacity, assetCount, 0, 0
+};
+
+struct DrawIndirectArgs {
+  vertexCount: u32,
+  instanceCount: atomic<u32>,
+  firstVertex: u32,
+  firstInstance: u32,
+};
+
+@group(0) @binding(0) var<uniform> cullU: VegCullUniforms;
+@group(0) @binding(1) var<storage, read> veg: array<VegInstance>;
+@group(0) @binding(2) var<storage, read> assetTable: array<AssetPhys>;
+@group(0) @binding(3) var<storage, read> assetOffsets: array<u32>;
+@group(0) @binding(4) var<storage, read_write> indirectArgs: array<DrawIndirectArgs>;
+@group(0) @binding(5) var<storage, read_write> visibleIndices: array<u32>;
+
+@compute @workgroup_size(256)
+fn cs_veg_cull(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let idx = gid.x;
+  if (idx >= cullU.counts.x) { return; }
+
+  let inst = veg[idx];
+  let sc = inst.base.w;
+  if (sc <= 0.001) { return; }
+  // Dead / vanished particles never enter the Vertex Shader!
+  let st = inst.status.x;
+  if (st > 2.5 && st < 3.5) { return; }
+
+  let sp = u32(round(inst.params.y));
+  if (sp >= cullU.counts.y) { return; }
+
+  let ap = assetTable[sp];
+  let center = inst.base.xyz + vec3<f32>(0.0, ap.p2.z * sc, 0.0);
+  let rad = max(1.0, ap.p2.w * sc);
+
+  // 6-Plane Camera Frustum Sphere Test (matches M.extractFrustumPlanes)
+  for (var i = 0u; i < 6u; i = i + 1u) {
+    let pl = cullU.planes[i];
+    if (dot(pl.xyz, center) + pl.w < -rad) { return; }
+  }
+
+  let localSlot = atomicAdd(&indirectArgs[sp].instanceCount, 1u);
+  let baseOff = assetOffsets[sp];
+  visibleIndices[baseOff + localSlot] = idx;
+}
+`;
+
   WF.Shaders = {
     WIND_SIM_WGSL,
     VEG_SIM_WGSL,
+    VEG_CULL_WGSL,
     PARTICLE_SIM_WGSL,
     LOG_SIM_WGSL,
     VEG_RENDER_WGSL,

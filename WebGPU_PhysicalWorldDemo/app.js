@@ -1,6 +1,9 @@
 // app.js — WebGPU Engine, Wind & Vegetation Simulation, Hero + 10 Skills, Interactive 3D Objects & UI
 (async function () {
   const WF = window.WF;
+  if (WF.Manifest && WF.Manifest.ready) {
+    await WF.Manifest.ready; // Wait for all hot-pluggable manifest plugins to load (missing ones skip cleanly!)
+  }
   const C = WF.CONST;
   const M = WF.Math;
 
@@ -22,160 +25,21 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
   }
 
-  // ===================== 6 Skill Types (1-6) x 5 Elemental Attributes (7,8,9,0,-) = 30 Combos! =====================
-  // All 6 skills use Hold-to-Charge Release: Tap = 50% radius/range, Full Charge = 150% radius/range (Move cancels cast!)
-  const SKILLS = [
-    {
-      key: '1', name: '冲击波', icon: '💥', color: '#ffd166', rgb: [1.0, 0.84, 0.42],
-      type: 'shockwave', channeled: false, hasDur: true, hasSpread: false,
-      strength: 66, radius: 19, baseRange: 20, duration: 0.85, spread: 0, heat: 0, frost: 0, falloff: 0.65,
-      desc: '蓄力径向气浪(50%→150%范围与射程) — 压倒植被、吹飞木桩物件并施加属性',
-    },
-    {
-      key: '2', name: '引力场', icon: '🌀', color: '#b47cff', rgb: [0.72, 0.45, 1.0],
-      type: 'gravity', channeled: false, hasDur: true, hasSpread: false,
-      strength: 58, radius: 19, baseRange: 22, duration: 3.6, spread: 0, heat: 0, frost: 0, falloff: 0.72,
-      desc: '蓄力投放持续引力漩涡(50%→150%范围与射程) — 将草木、木桩与怪物卷向中心',
-    },
-    {
-      key: '3', name: '飞弹', icon: '☄️', color: '#56c2ff', rgb: [0.34, 0.80, 1.0],
-      type: 'projectile', channeled: false, hasDur: true, hasSpread: false,
-      strength: 56, radius: 13, baseRange: 26, duration: 1.6, spread: 0, heat: 0, frost: 0, falloff: 0.72,
-      desc: '蓄力发射高速 3D 元素飞弹(50%→150%射程与爆破半径) — 命中即引爆冲击',
-    },
-    {
-      key: '4', name: '落石', icon: '🪨', color: '#f5a65b', rgb: [0.96, 0.65, 0.36],
-      type: 'meteor', channeled: false, hasDur: true, hasSpread: false,
-      strength: 76, radius: 15, baseRange: 24, duration: 0.95, spread: 0, heat: 0, frost: 0, falloff: 0.65,
-      desc: '蓄力召唤巨型落石砸落(50%→150%范围与射程) — 砸断树林变木桩并引爆属性',
-    },
-    {
-      key: '5', name: '龙卷风', icon: '🌪️', color: '#8be9fd', rgb: [0.58, 0.92, 1.0],
-      type: 'tornado', channeled: false, hasDur: true, hasSpread: true,
-      strength: 56, radius: 16, baseRange: 24, duration: 6.5, spread: 1.32, heat: 0, frost: 0, falloff: 0.75,
-      desc: '蓄力召唤可移动 3D 旋风漏斗(50%→150%卷风半径与行进射程) — 卷弯林木飞沙走石',
-    },
-    {
-      key: '6', name: '降雨/天降', icon: '🌧️', color: '#5ee389', rgb: [0.38, 0.92, 0.72],
-      type: 'downpour', channeled: false, hasDur: true, hasSpread: false,
-      strength: 42, radius: 19, baseRange: 24, duration: 4.8, spread: 0, heat: 0, frost: 0, falloff: 0.72,
-      desc: '蓄力区域天降气象(50%→150%范围与射程) — 风=沙尘暴 · 火=流星雨 · 冰=冰雹 · 水=复苏 · 雪=暴风雪',
-    },
-  ];
-  const DEFAULT_SKILLS = SKILLS.map((s) => ({ ...s }));
-
-  const SKILL_ELEMENTS = [
-    { key: '7', id: 'wind',  name: '风', icon: '💨', color: '#7be3ff', rgb: [0.48, 0.90, 1.0],  windMul: 1.35, heat: 0,   frost: 0,   snow: 0,   cKind: 0, desc: '强化风压吹飞 (+35%风力)；配合[降雨]=沙尘暴' },
-    { key: '8', id: 'fire',  name: '火', icon: '🔥', color: '#ff6a33', rgb: [1.0,  0.40, 0.12], windMul: 1.0,  heat: 6.2, frost: 0,   snow: 0,   cKind: 1, desc: '炽热灼烧成秃树+热升力；配合[降雨]=流星雨' },
-    { key: '9', id: 'ice',   name: '冰', icon: '❄️', color: '#6be4ff', rgb: [0.42, 0.90, 1.0],  windMul: 0.95, heat: 0,   frost: 6.8, snow: 0,   cKind: 2, desc: '极寒冰冻锁死树木与怪物；配合[降雨]=冰雹' },
-    { key: '0', id: 'water', name: '水', icon: '💧', color: '#3eb8ff', rgb: [0.26, 0.76, 1.0],  windMul: 0.92, heat: 0,   frost: 0,   snow: 0,   cKind: 8, desc: '水波灭火降温润湿；配合[降雨]=降雨复苏(植被再生!)' },
-    { key: '-', id: 'snow',      name: '雪', icon: '🌨️', color: '#e2f6ff', rgb: [0.88, 0.96, 1.0],  windMul: 1.05, heat: 0,   frost: 0,   snow: 1.6, cKind: 5,  desc: '区域覆盖积雪(不锁死树木)，击中怪物才施加冻结；配合[降雨]=暴风雪' },
-    { key: '=', id: 'lightning', name: '雷', icon: '⚡', color: '#c882ff', rgb: [0.78, 0.56, 1.0],  windMul: 1.08, heat: 0,   frost: 0,   snow: 0,   cKind: 10, desc: '高压雷电麻痹并跳跃连锁电弧(金属导电/雨天增幅)；配合[降雨]=雷暴天劫' },
-  ];
-
-  const DOWNPOUR_NAMES = {
-    wind:      { icon: '🏜️', name: '沙尘暴',   desc: '呼啸狂暴沙尘风暴，漫天黄沙剧烈吹弯树木并吹飞滚物' },
-    fire:      { icon: '☄️', name: '流星雨',   desc: '连续降下多颗炽热火流星，砸断树林变木桩并引发火海(无风力)' },
-    ice:       { icon: '🧊', name: '冰雹',     desc: '高速倾泻锋利冰雹，砸击怪物并将整片森林冻僵(无风力)' },
-    water:     { icon: '🌧️', name: '降雨复苏', desc: '降下治愈甘霖，瞬间灭火并令烧秃的树木与草丛破土重生(无风力)' },
-    snow:      { icon: '🌨️', name: '暴风雪',   desc: '漫天飞雪覆盖地表与树冠(树仍随风摆动)，击中怪物则冻结(无风力)' },
-    lightning: { icon: '⛈️', name: '雷暴天劫', desc: '区域内高频降下高压天雷(无风力)，优先劈中金属并引发连锁电弧！' },
-  };
-
-  // ===================== 7 Weapons x 3 Unique Modifications = 21 Mod-Driven Charged Attacks! =====================
-  const WEAPONS = {
-    sword: {
-      key: 'sword', name: '烈风长剑', icon: '🗡️', radius: 6.8, arcDeg: 145, dmgMul: 1.0, windMul: 1.0, cooldown: 0.22,
-      mods: [
-        { id: 'standard', name: '标准刃',   desc: '均衡快速水平斜斩',
-          chargeName: '裂空断岳斩',   chargeDesc: '220° 顺逆双重巨刃交叉重斩 + 正前方强冲击波' },
-        { id: 'wave',     name: '延伸剑气', desc: '每次普攻额外飞出一道 12m 月牙风刃',
-          chargeName: '三连月牙风暴', chargeDesc: '扇形齐发 3 道 26m 巨型穿透月牙剑气波撕裂林道！' },
-        { id: 'rapid',    name: '连斩轻刃', desc: '攻速翻倍，疾风骤雨连续斜斩',
-          chargeName: '疾影七连闪',   chargeDesc: '高速前突并瞬间爆发 7 段极速幻影剑连斩！' },
-      ],
-    },
-    axe: {
-      key: 'axe', name: '狂战巨斧', icon: '🪓', radius: 7.4, arcDeg: 175, dmgMul: 2.2, windMul: 1.5, cooldown: 0.36,
-      mods: [
-        { id: 'heavy', name: '重斧裂地', desc: '2.2× 超强砍木与重击僵直，竖劈砸地',
-          chargeName: '开山天崩劈',     chargeDesc: '跳劈重砸大地，向前方劈出 18m 裂地冲击沟壑与超高破木重击！' },
-        { id: 'quake', name: '震地冲击', desc: '每次重劈额外引爆环形震荡波吹飞木桩',
-          chargeName: '三重震岳崩',     chargeDesc: '原地连砸 3 次递增扩大的环形地震波，掀翻整片树林与木桩！' },
-        { id: 'wide',  name: '巨刃回旋', desc: '挥砍半径 +3m、扩大至 240° 广域横扫',
-          chargeName: '720° 狂战大旋风', chargeDesc: '高速旋转 720° 掀翻超广域 360° 树林与怪群并爆发巨型气浪！' },
-      ],
-    },
-    spear: {
-      key: 'spear', name: '穿云长枪', icon: '🔱', radius: 11.5, arcDeg: 52, dmgMul: 1.25, windMul: 1.35, cooldown: 0.24,
-      mods: [
-        { id: 'pierce', name: '穿云直刺', desc: '11.5m 超长距离直线猛刺 + 穿透风道',
-          chargeName: '破空龙枪突刺', chargeDesc: '高速突进 20m 直线龙枪贯刺，沿途贯穿林木与敌阵！' },
-        { id: 'flurry', name: '暴雨连刺', desc: '单次攻击瞬间连续突刺 3 枪！',
-          chargeName: '百鸟朝凤枪阵', chargeDesc: '0.5 秒内向前方锥形区域狂风骤雨般连刺 8 枪！' },
-        { id: 'throw',  name: '破风投矛', desc: '投掷旋转 3D 长枪穿透沿途草木与怪物',
-          chargeName: '三叉星陨投枪', chargeDesc: '扇形投掷 3 支超巨型贯通长枪，穿透 30m 森林并落地引爆！' },
-      ],
-    },
-    staff: {
-      key: 'staff', name: '元素法杖', icon: '🪄', radius: 5.8, arcDeg: 360, dmgMul: 1.15, windMul: 1.1, cooldown: 0.28,
-      mods: [
-        { id: 'orb',   name: '元素光球', desc: '发射高伤爆裂魔法光球',
-          chargeName: '聚能巨型元素球', chargeDesc: '缓慢推进的巨型穿透元素核球，沿途持续引爆并终点大爆！' },
-        { id: 'split', name: '三连奥术', desc: '扇形齐射 3 发奥术法球',
-          chargeName: '七星奥术散华',   chargeDesc: '扇形齐射 7 发高速爆裂奥术元素法球覆盖全场！' },
-        { id: 'nova',  name: '瞬发新星', desc: '在光标处直接引爆无弹道元素法阵',
-          chargeName: '星陨天罚大法阵', chargeDesc: '光标处先爆超广域元素法阵，再从高空召唤巨型陨石二段轰砸！' },
-      ],
-    },
-    dualblades: {
-      key: 'dualblades', name: '影刃双刀', icon: '⚔️', radius: 5.8, arcDeg: 130, dmgMul: 0.85, windMul: 1.0, cooldown: 0.13,
-      mods: [
-        { id: 'swift',   name: '疾影双刃', desc: '0.13s 极速左右交替双刀连斩',
-          chargeName: '乱舞影杀阵',   chargeDesc: '高速突进并瞬间斩出 6 段极速连环影刃乱舞！' },
-        { id: 'twin',    name: '交叉双斩', desc: '双手同时斩出 X 型双刀光，1.6× 爆发',
-          chargeName: '绝命大十字斩', chargeDesc: '爆发巨型 X 型双重十字重斩 + 飞出双道交叉穿透刀气波！' },
-        { id: 'chakram', name: '旋风飞刃', desc: '掷出 2 把高速旋转回旋飞刃切割往返！',
-          chargeName: '六刃回旋风暴', chargeDesc: '向四周 6 个方向同时掷出 6 把旋转回旋飞刃往返收割全场！' },
-      ],
-    },
-    crossbow: {
-      key: 'crossbow', name: '猎魔连弩', icon: '🏹', radius: 4.5, arcDeg: 60, dmgMul: 1.1, windMul: 0.9, cooldown: 0.24,
-      mods: [
-        { id: 'heavy',     name: '精准重弩', desc: '高速重型弩箭，精准击退与破冰',
-          chargeName: '破城穿云巨箭', chargeDesc: '射出一支 34m 极速贯通攻城巨箭，穿透整排目标并强力击飞！' },
-        { id: 'burst',     name: '三连速射', desc: '扣动扳机瞬间 3 连发高速点射！',
-          chargeName: '机关连珠九连发', chargeDesc: '0.5 秒内连续倾泻 9 支高速精准点射弩箭火力压制！' },
-        { id: 'multishot', name: '五箭散射', desc: '一次齐射 5 支扇形弩箭横扫草海怪群',
-          chargeName: '漫天箭雨齐射', chargeDesc: '一次扇形齐射 11 支高速附魔弩箭覆盖整片前方！' },
-      ],
-    },
-    gun: {
-      key: 'gun', name: '炼金火铳', icon: '🔫', radius: 5.0, arcDeg: 70, dmgMul: 1.3, windMul: 1.4, cooldown: 0.34,
-      mods: [
-        { id: 'pierce',  name: '穿甲贯通', desc: '极速穿甲弹，无视阻挡穿透沿途一切树与怪！',
-          chargeName: '聚能轨道炮',       chargeDesc: '34m 极速贯通轨道冲击炮，穿透整排森林与怪物并伴随强后坐力！' },
-        { id: 'shotgun', name: '爆裂霰弹', desc: '喷射 7 发广角霰弹 + 枪口猛烈近距风压！',
-          chargeName: '地狱轰雷双管齐射', chargeDesc: '轰出 15 发超广角高爆霰弹 + 巨型扇形炮口冲击气浪！' },
-        { id: 'grenade', name: '爆破榴弹', desc: '抛射弹跳高爆榴弹，落地炸飞树林与布娃娃！',
-          chargeName: '集束地毯式榴弹',   chargeDesc: '扇形抛射 5 枚弹跳高爆集束榴弹，连环炸翻整片森林与布娃娃！' },
-      ],
-    },
-  };
-  const WEAPON_KEYS = ['sword', 'axe', 'spear', 'staff', 'dualblades', 'crossbow', 'gun'];
+  // ===================== Hot-Pluggable Skills & Weapons Bridges (Zero Crash When Deleted!) =====================
+  const HAS_SKILLS  = !!WF.Skills;
+  const HAS_WEAPONS = !!WF.Weapons;
+  const HAS_PROPS   = !!WF.Props;
+  const SKILLS         = WF.Skills?.list          || [];
+  const DEFAULT_SKILLS = WF.Skills?.defaults      || [];
+  const SKILL_ELEMENTS = WF.Skills?.elements      || [];
+  const DOWNPOUR_NAMES = WF.Skills?.downpourNames || {};
+  const WEAPONS        = WF.Weapons?.catalog      || {};
+  const WEAPON_KEYS    = WF.Weapons?.keys         || [];
+  const ENCHANTS       = WF.Weapons?.enchants     || [{ id: 0, name: "无附魔", icon: "✨", rgb: [0.95, 0.92, 0.68], hex: "#ffe89c", heat: 0, frost: 0, windMul: 1.0, cKind: -1 }];
   function getActiveWeaponMod(wpn) {
-    const w = wpn || WEAPONS[state.weapon] || WEAPONS.sword;
-    return w.mods.find((m) => m.id === state.weaponMods[w.key]) || w.mods[0];
+    if (!HAS_WEAPONS) return { id: "none", name: "徒手", desc: "", chargeName: "无", chargeDesc: "" };
+    return WF.Weapons.getActiveMod(state, wpn);
   }
-
-  const ENCHANTS = [
-    { id: 0, name: '无附魔',   icon: '✨', rgb: [0.95, 0.92, 0.68], hex: '#ffe89c', heat: 0,   frost: 0,   windMul: 1.0,  cKind: -1 },
-    { id: 1, name: '烈焰附魔', icon: '🔥', rgb: [1.0,  0.40, 0.10], hex: '#ff6a33', heat: 5.8, frost: 0,   windMul: 1.0,  cKind: 1  },
-    { id: 2, name: '寒冰附魔', icon: '❄️', rgb: [0.45, 0.92, 1.0],  hex: '#6be4ff', heat: 0,   frost: 6.4, windMul: 1.0,  cKind: 2  },
-    { id: 3, name: '疾风附魔', icon: '💨', rgb: [0.45, 1.0,  0.88], hex: '#69ffe0', heat: 0,   frost: 0,   windMul: 2.15, cKind: 0  },
-    { id: 4, name: '自然附魔', icon: '🌿', rgb: [0.34, 1.0,  0.54], hex: '#5ee389', heat: 0,   frost: 0,   windMul: 1.0,  cKind: 3  },
-    { id: 5, name: '雷电附魔', icon: '⚡', rgb: [0.78, 0.56, 1.0],  hex: '#c882ff', heat: 0,   frost: 0,   windMul: 1.08, cKind: 10 },
-  ];
 
   const WEATHERS = [
     { id: 0, name: '晴朗', icon: '☀️' },
@@ -279,11 +143,12 @@
     return mod;
   }
 
-  let smWindSim, smVegSim, smParticleSim, smLogSim, smVegRender, smLogRender, smTerrain, smProp, smParticleRender;
+  let smWindSim, smVegSim, smVegCull, smParticleSim, smLogSim, smVegRender, smLogRender, smTerrain, smProp, smParticleRender;
   try {
-    [smWindSim, smVegSim, smParticleSim, smLogSim, smVegRender, smLogRender, smTerrain, smProp, smParticleRender] = await Promise.all([
+    [smWindSim, smVegSim, smVegCull, smParticleSim, smLogSim, smVegRender, smLogRender, smTerrain, smProp, smParticleRender] = await Promise.all([
       compileShader('wind_sim', WF.Shaders.WIND_SIM_WGSL),
       compileShader('veg_sim', WF.Shaders.VEG_SIM_WGSL),
+      compileShader('veg_cull', WF.Shaders.VEG_CULL_WGSL),
       compileShader('particle_sim', WF.Shaders.PARTICLE_SIM_WGSL),
       compileShader('log_sim', WF.Shaders.LOG_SIM_WGSL),
       compileShader('veg_render', WF.Shaders.VEG_RENDER_WGSL),
@@ -308,16 +173,14 @@
     return { buffer: buf, vertexCount: meshObj.vertexCount };
   }
 
-  const vegMeshes = [
-    uploadMesh(WF.Meshes.createGrassTuftMesh(), 'mesh_grass'),
-    uploadMesh(WF.Meshes.createPineMesh(), 'mesh_pine'),
-    uploadMesh(WF.Meshes.createOakMesh(), 'mesh_oak'),
-    uploadMesh(WF.Meshes.createBirchMesh(), 'mesh_birch'),
-    uploadMesh(WF.Meshes.createBushMesh(), 'mesh_bush'),
-    uploadMesh(WF.Meshes.createCactusMesh(), 'mesh_cactus'),
-    uploadMesh(WF.Meshes.createDeadTreeMesh(), 'mesh_deadtree'),
-    uploadMesh(WF.Meshes.createPalmTreeMesh(), 'mesh_palm'),
-  ];
+  // Hot-Pluggable Niagara GPU Vegetation Assets (empty cleanly if plugins/veg-assets.js is deleted!)
+  const HAS_VEG_ASSETS = !!(WF.VegAssets && WF.VegAssets.list.length > 0);
+  const vegAssetDefs = HAS_VEG_ASSETS ? WF.VegAssets.list : [];
+  const vegMeshes = vegAssetDefs.map((va) => {
+    const m = uploadMesh(va.meshFactory(), `mesh_veg_${va.id}`);
+    WF.Services.assets.register(`veg:${va.id}`, m);
+    return m;
+  });
 
   const terrainMesh = uploadMesh(WF.Meshes.createTerrainMesh(42), 'mesh_terrain');
   const heroMesh = uploadMesh(WF.Meshes.createHeroMesh(), 'mesh_hero');
@@ -331,33 +194,11 @@
     gun:        uploadMesh(WF.Meshes.createGunMesh(),      'mesh_wpn_gun'),
   };
   const boltMesh = uploadMesh(WF.Meshes.createBoltMesh(), 'mesh_bolt');
-  const metalCrateMesh = uploadMesh(WF.Meshes.createMetalCrateMesh(), 'mesh_metal_crate');
   const meteorMesh = uploadMesh(WF.Meshes.createMeteorMesh(), 'mesh_meteor');
-  const fanTowerMesh = uploadMesh(WF.Meshes.createFanTowerMesh(), 'mesh_fan_tower');
-  const fanBladesMesh = uploadMesh(WF.Meshes.createFanBladesMesh(), 'mesh_fan_blades');
-  const vortexTotemMesh = uploadMesh(WF.Meshes.createVortexTotemMesh(), 'mesh_vortex_totem');
-  const fireBrazierMesh = uploadMesh(WF.Meshes.createFireBrazierMesh(), 'mesh_fire_brazier');
-  const frostObeliskMesh = uploadMesh(WF.Meshes.createFrostObeliskMesh(), 'mesh_frost_obelisk');
-  const windOrbMesh = uploadMesh(WF.Meshes.createWindOrbMesh(), 'mesh_wind_orb');
-  const crateMesh = uploadMesh(WF.Meshes.createCrateMesh(), 'mesh_crate');
   const woodLogMesh = uploadMesh(WF.Meshes.createWoodLogMesh(), 'mesh_wood_log');
-  const biomePropMeshes = {
-    tumbleweed:      uploadMesh(WF.Meshes.createTumbleweedMesh(), 'mesh_tumbleweed'),
-    snowball:        uploadMesh(WF.Meshes.createSnowballMesh(), 'mesh_snowball'),
-    lavarock:        uploadMesh(WF.Meshes.createLavaRockMesh(), 'mesh_lavarock'),
-    sporepod:        uploadMesh(WF.Meshes.createSporePodMesh(), 'mesh_sporepod'),
-    boulder:         uploadMesh(WF.Meshes.createMossBoulderMesh(), 'mesh_boulder'),
-    icespire:        uploadMesh(WF.Meshes.createIceSpireMesh(), 'mesh_icespire'),
-    volcanicspire:   uploadMesh(WF.Meshes.createVolcanicSpireMesh(), 'mesh_volcanicspire'),
-    desertrock:      uploadMesh(WF.Meshes.createDesertRockMesh(), 'mesh_desertrock'),
-    mushroom:        uploadMesh(WF.Meshes.createGiantMushroomMesh(), 'mesh_mushroom'),
-    // Indestructible Solid Biome Obstacles (Monsters & Hero steer around!)
-    ancientmonolith: uploadMesh(WF.Meshes.createAncientMonolithMesh(), 'mesh_obs_monolith'),
-    sandstonepillar: uploadMesh(WF.Meshes.createSandstonePillarMesh(), 'mesh_obs_sandstone'),
-    glaciercrag:     uploadMesh(WF.Meshes.createGlacierCragMesh(), 'mesh_obs_glacier'),
-    basaltcolumn:    uploadMesh(WF.Meshes.createBasaltColumnMesh(), 'mesh_obs_basalt'),
-    templepillar:    uploadMesh(WF.Meshes.createTemplePillarMesh(), 'mesh_obs_temple'),
-  };
+  if (HAS_PROPS) {
+    WF.Props.registerMeshes(uploadMesh);
+  }
   const tornadoVfxMesh = uploadMesh(WF.Meshes.createTornadoFunnelMesh(), 'mesh_vfx_tornado');
   const shockRingVfxMesh = uploadMesh(WF.Meshes.createShockRingMesh(), 'mesh_vfx_ring');
   const windConeVfxMesh = uploadMesh(WF.Meshes.createWindConeMesh(), 'mesh_vfx_cone');
@@ -428,6 +269,73 @@
     size: C.LOG_COUNT * 64,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
+
+  // Niagara-Style GPU Data Channel: ActionChannel (64 concurrent spatial actions/frame x 48 bytes = 3,072 bytes)
+  const actionChannelBuf = device.createBuffer({
+    size: WF.DataChannel.ACTION_BYTES,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+  const actionChannelCPU = new Float32Array(WF.DataChannel.MAX_ACTIONS * WF.DataChannel.ACTION_FLOATS);
+
+  // Niagara-Style Data-Driven GPU Vegetation AssetPhysicsTable + Frustum Cull & Indirect Draw Buffers!
+  const MAX_VEG_ASSETS = WF.VegAssets ? WF.VegAssets.MAX_ASSETS : 32;
+  const assetTableBuf = device.createBuffer({
+    size: MAX_VEG_ASSETS * 48,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+  if (HAS_VEG_ASSETS) {
+    device.queue.writeBuffer(assetTableBuf, 0, WF.VegAssets.packPhysicsTable());
+  }
+
+  // 256-byte-aligned per-asset visible index slices (works universally on WebGPU Core Spec with firstInstance=0!)
+  const vegAssetOffsetsCPU = new Uint32Array(MAX_VEG_ASSETS);
+  const vegAssetCaps = new Uint32Array(MAX_VEG_ASSETS);
+  let totalVisSlots = 64; // Minimum non-zero buffer even when veg-assets.js is deleted
+  if (HAS_VEG_ASSETS) {
+    totalVisSlots = 0;
+    for (let s = 0; s < vegAssetDefs.length; s++) {
+      const rawCap = (C.SPECIES_CAPS[s] || 64) * C.CHUNK_COUNT;
+      const alignedCap = Math.ceil(rawCap / 64) * 64; // 64 u32 = 256 bytes alignment
+      vegAssetOffsetsCPU[s] = totalVisSlots;
+      vegAssetCaps[s] = alignedCap;
+      totalVisSlots += alignedCap;
+    }
+  }
+  const vegAssetOffsetsBuf = device.createBuffer({
+    size: MAX_VEG_ASSETS * 4,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+  device.queue.writeBuffer(vegAssetOffsetsBuf, 0, vegAssetOffsetsCPU);
+
+  const vegVisibleIdxBuf = device.createBuffer({
+    size: totalVisSlots * 4,
+    usage: GPUBufferUsage.STORAGE,
+  });
+  const vegIndirectBuf = device.createBuffer({
+    size: MAX_VEG_ASSETS * 16,
+    usage: GPUBufferUsage.INDIRECT | GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+  const vegIndirectResetCPU = new Uint32Array(MAX_VEG_ASSETS * 4);
+  for (let s = 0; s < vegAssetDefs.length; s++) {
+    vegIndirectResetCPU[s * 4 + 0] = vegMeshes[s].vertexCount;
+    vegIndirectResetCPU[s * 4 + 1] = 0; // instanceCount atomically filled by cs_veg_cull!
+    vegIndirectResetCPU[s * 4 + 2] = 0;
+    vegIndirectResetCPU[s * 4 + 3] = 0; // firstInstance = 0 (100% core spec!)
+  }
+  const vegCullUniformBuf = device.createBuffer({
+    size: 112, // 6 x vec4<f32> planes + vec4<u32> meta
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  const vegCullUniformCPU = new ArrayBuffer(112);
+  const vegCullFloat = new Float32Array(vegCullUniformCPU);
+  const vegCullUint  = new Uint32Array(vegCullUniformCPU);
+
+  // Built-in placeholder fallback mesh for AssetService (ensures missing asset plugins NEVER crash rendering!)
+  {
+    const fb = new WF.MeshBuilder();
+    fb.addBox(0, 0.5, 0, 0.5, 0.5, 0.5, [0.75, 0.78, 0.85], 0, 0, 0.0);
+    WF.Services.assets.setFallback(uploadMesh(fb.build(), 'mesh_fallback_placeholder'));
+  }
 
   // GPU Particles Storage Buffer (28,672 x 48 bytes)
   const particleBuf = device.createBuffer({
@@ -502,6 +410,10 @@
   const vegSimPipe = device.createComputePipeline({
     layout: 'auto',
     compute: { module: smVegSim, entryPoint: 'cs_veg_sim' },
+  });
+  const vegCullPipe = device.createComputePipeline({
+    layout: 'auto',
+    compute: { module: smVegCull, entryPoint: 'cs_veg_cull' },
   });
   const particleSimPipe = device.createComputePipeline({
     layout: 'auto',
@@ -666,6 +578,8 @@
       { binding: 4, resource: { buffer: statsBuf } },
       { binding: 5, resource: { buffer: particleBuf } },
       { binding: 6, resource: { buffer: logsBuf } },
+      { binding: 7, resource: { buffer: actionChannelBuf } },
+      { binding: 8, resource: { buffer: assetTableBuf } },
     ],
   });
   const vegSimBG_B = device.createBindGroup({
@@ -678,6 +592,19 @@
       { binding: 4, resource: { buffer: statsBuf } },
       { binding: 5, resource: { buffer: particleBuf } },
       { binding: 6, resource: { buffer: logsBuf } },
+      { binding: 7, resource: { buffer: actionChannelBuf } },
+      { binding: 8, resource: { buffer: assetTableBuf } },
+    ],
+  });
+  const vegCullBG = device.createBindGroup({
+    layout: vegCullPipe.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: { buffer: vegCullUniformBuf } },
+      { binding: 1, resource: { buffer: vegBuf } },
+      { binding: 2, resource: { buffer: assetTableBuf } },
+      { binding: 3, resource: { buffer: vegAssetOffsetsBuf } },
+      { binding: 4, resource: { buffer: vegIndirectBuf } },
+      { binding: 5, resource: { buffer: vegVisibleIdxBuf } },
     ],
   });
 
@@ -761,46 +688,45 @@
     ],
   });
 
-  const vegTreesBG_A = device.createBindGroup({
-    layout: vegTreesPipe.getBindGroupLayout(0),
-    entries: [
-      { binding: 0, resource: { buffer: renderUniformBuf } },
-      { binding: 1, resource: { buffer: vegBuf } },
-      { binding: 2, resource: shadowTexView },
-      { binding: 3, resource: shadowSampler },
-      { binding: 4, resource: { buffer: snowFieldA } },
-    ],
+  // Per-Asset Niagara Indirect Mesh Renderers (each asset gets 1 drawIndirect call & its own 256B-aligned visible index slice!)
+  const vegRenderers = vegAssetDefs.map((va, s) => {
+    const pipe = va.doubleSided ? vegGrassPipe : vegTreesPipe;
+    const visSlice = { buffer: vegVisibleIdxBuf, offset: vegAssetOffsetsCPU[s] * 4, size: vegAssetCaps[s] * 4 };
+    return {
+      sp: s,
+      def: va,
+      pipe,
+      mesh: vegMeshes[s],
+      bgA: device.createBindGroup({
+        layout: pipe.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: renderUniformBuf } },
+          { binding: 1, resource: { buffer: vegBuf } },
+          { binding: 2, resource: shadowTexView },
+          { binding: 3, resource: shadowSampler },
+          { binding: 4, resource: { buffer: snowFieldA } },
+          { binding: 5, resource: visSlice },
+        ],
+      }),
+      bgB: device.createBindGroup({
+        layout: pipe.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: renderUniformBuf } },
+          { binding: 1, resource: { buffer: vegBuf } },
+          { binding: 2, resource: shadowTexView },
+          { binding: 3, resource: shadowSampler },
+          { binding: 4, resource: { buffer: snowFieldB } },
+          { binding: 5, resource: visSlice },
+        ],
+      }),
+    };
   });
-  const vegTreesBG_B = device.createBindGroup({
-    layout: vegTreesPipe.getBindGroupLayout(0),
-    entries: [
-      { binding: 0, resource: { buffer: renderUniformBuf } },
-      { binding: 1, resource: { buffer: vegBuf } },
-      { binding: 2, resource: shadowTexView },
-      { binding: 3, resource: shadowSampler },
-      { binding: 4, resource: { buffer: snowFieldB } },
-    ],
-  });
-  const vegGrassBG_A = device.createBindGroup({
-    layout: vegGrassPipe.getBindGroupLayout(0),
-    entries: [
-      { binding: 0, resource: { buffer: renderUniformBuf } },
-      { binding: 1, resource: { buffer: vegBuf } },
-      { binding: 2, resource: shadowTexView },
-      { binding: 3, resource: shadowSampler },
-      { binding: 4, resource: { buffer: snowFieldA } },
-    ],
-  });
-  const vegGrassBG_B = device.createBindGroup({
-    layout: vegGrassPipe.getBindGroupLayout(0),
-    entries: [
-      { binding: 0, resource: { buffer: renderUniformBuf } },
-      { binding: 1, resource: { buffer: vegBuf } },
-      { binding: 2, resource: shadowTexView },
-      { binding: 3, resource: shadowSampler },
-      { binding: 4, resource: { buffer: snowFieldB } },
-    ],
-  });
+  if (!HAS_VEG_ASSETS) {
+    document.getElementById('win-veg')?.classList.add('hidden');
+    document.querySelector('[data-win-toggle="win-veg"]')?.setAttribute('style', 'display:none');
+    document.querySelector('[data-mode="add"]')?.setAttribute('style', 'display:none');
+    document.querySelector('[data-mode="remove"]')?.setAttribute('style', 'display:none');
+  }
   const vegShadowBG = device.createBindGroup({
     layout: vegShadowPipe.getBindGroupLayout(0),
     entries: [
@@ -878,12 +804,17 @@
       activeChunkCount++;
     }
     const res = WF.Meshes.generateChunkData(cx, cz, worldSeed, singleChunkScratch, 0);
-    device.queue.writeBuffer(vegBuf, slotId * C.CHUNK_STRIDE * 64, singleChunkScratch);
-    chunkCounts[slotId] = res.counts;
+    if (HAS_VEG_ASSETS) {
+      device.queue.writeBuffer(vegBuf, slotId * C.CHUNK_STRIDE * 64, singleChunkScratch);
+      chunkCounts[slotId] = res.counts;
+      for (let s = 0; s < C.SPECIES_COUNT; s++) totalVegCount += res.counts[s];
+    } else {
+      chunkCounts[slotId] = new Array(C.SPECIES_COUNT).fill(0);
+    }
     chunkBounds[slotId] = res.bounds;
-    chunkProps[slotId]  = res.props || [];
-    for (let s = 0; s < C.SPECIES_COUNT; s++) totalVegCount += res.counts[s];
+    chunkProps[slotId]  = HAS_PROPS ? (res.props || []) : [];
     WF.Monsters?.onChunkLoaded?.(slotId, cx, cz, worldSeed);
+    WF.Registry.onChunkLoaded(slotId, cx, cz, worldSeed);
     return true;
   }
 
@@ -1109,18 +1040,16 @@
   // Dynamic Skill Emitters / VFX instances
   const dynamicSkills = [];
 
-  // Interactive 3D Objects in the scene (with distinct Material types: wood, stone, metal, ice!)
-  let nextObjId = 1;
-  const OBJ_DEFAULT_MASS = { fan: 320, vortex: 500, fire: 180, frost: 240, orb: 24, crate: 45, metalcrate: 260 };
-  const interactiveObjects = [
-    { id: nextObjId++, kind: 'fan',        material: 'metal', mass: 320, name: '定向风机 #1', x: -12.0, z: 6.5,  angle: -35, strength: 16, radius: 13, enabled: true, spin: 0, vx: 0, vy: 0, vz: 0, y: 0, pitch: 0 },
-    { id: nextObjId++, kind: 'vortex',     material: 'stone', mass: 500, name: '漩涡图腾 #2', x: 11.5,  z: -8.0, angle: 0,   strength: 16, radius: 10, enabled: true, spin: 0, vx: 0, vy: 0, vz: 0, y: 0, pitch: 0 },
-    { id: nextObjId++, kind: 'fire',       material: 'metal', mass: 180, name: '烈焰火盆 #3', x: -12.5, z: -9.0, angle: 0,   strength: 5,  radius: 5.5, enabled: true, spin: 0, vx: 0, vy: 0, vz: 0, y: 0, pitch: 0 },
-    { id: nextObjId++, kind: 'frost',      material: 'ice',   mass: 240, name: '寒冰水晶 #4', x: 11.0,  z: 7.5,  angle: 0,   strength: 5,  radius: 6.5, enabled: true, spin: 0, vx: 0, vy: 0, vz: 0, y: 0, pitch: 0 },
-    { id: nextObjId++, kind: 'orb',        material: 'metal', mass: 24,  name: '可推风球 #5', x: 3.5,   z: 4.5,  angle: 0,   strength: 20, radius: 7.5, enabled: true, spin: 0, vx: 0, vy: 0, vz: 0, y: WF.terrainHeight(3.5, 4.5) + 0.98, pitch: 0 },
-    { id: nextObjId++, kind: 'crate',      material: 'wood',  mass: 45,  name: '物理木箱 #6', x: -4.2,  z: 3.8,  angle: 0,   strength: 0,  radius: 4.0, enabled: true, spin: 0.4, vx: 0, vy: 0, vz: 0, y: WF.terrainHeight(-4.2, 3.8) + 0.62, pitch: 0, burning: 0, wet: 0 },
-    { id: nextObjId++, kind: 'metalcrate', material: 'metal', mass: 260, name: '金属铁箱 #7', x: -5.8,  z: 1.5,  angle: 0,   strength: 0,  radius: 4.0, enabled: true, spin: 0.2, vx: 0, vy: 0, vz: 0, y: WF.terrainHeight(-5.8, 1.5) + 0.62, pitch: 0, hotMetal: 0 },
-  ];
+  // Hot-Pluggable Interactive 3D Objects (empty cleanly when plugins/props.js is deleted!)
+  const OBJ_DEFAULT_MASS = HAS_PROPS ? WF.Props.DEFAULT_MASS : {};
+  const interactiveObjects = HAS_PROPS ? WF.Props.createInitialObjects() : [];
+  let nextObjId = interactiveObjects.length + 1;
+  if (!HAS_PROPS) {
+    document.getElementById('win-objects')?.classList.add('hidden');
+    document.querySelector('[data-win-toggle="win-objects"]')?.setAttribute('style', 'display:none');
+    document.querySelector('[data-mode="drag"]')?.setAttribute('style', 'display:none');
+    document.getElementById('btn-summon-objs')?.setAttribute('style', 'display:none');
+  }
   let selectedObjId = null;
   let draggingObj = null;
 
@@ -1452,23 +1381,8 @@
     }
   }
 
-  // Distinct Kinetic Force Scaling per Skill Type × Charge Ratio (0.55x tap -> 2.2x full charge) × Strength Slider!
   function getSkillImpactForce(sk, chargeRatio, el = null) {
-    const defSk = DEFAULT_SKILLS.find((s) => s.type === sk.type) || sk;
-    const strMul = Math.max(0.25, sk.strength / Math.max(1, defSk.strength || 50));
-    const chgMul = 0.55 + 1.65 * Math.max(0, Math.min(1, chargeRatio));
-    if (sk.type === 'meteor')     return Math.round(35500 * strMul * chgMul); // ~19.5kN tap -> ~78kN full charge (blasts Elites & Boss corpses!)
-    if (sk.type === 'shockwave')  return Math.round(8800  * strMul * chgMul); // ~4.8kN tap  -> ~19.4kN full charge (broad radial sweep)
-    if (sk.type === 'gravity')    return Math.round(14000 * strMul * chgMul); // ~7.7kN tap  -> ~30.8kN inward singularity pull!
-    if (sk.type === 'tornado')    return Math.round(11500 * strMul * chgMul); // ~6.3kN tap  -> ~25.3kN vortex orbit lift!
-    if (sk.type === 'projectile') return Math.round(4200  * strMul * chgMul); // ~2.3kN tap  -> ~9.2kN focused blast
-    if (sk.type === 'downpour') {
-      if (el?.id === 'fire')      return Math.round(18000 * strMul * chgMul); // Meteor shower rocks pack heavy crater punch!
-      if (el?.id === 'lightning') return Math.round(14500 * strMul * chgMul); // Sky thunderbolts pack sharp thunderclap shock!
-      if (el?.id === 'ice')       return Math.round(650   * chgMul);          // Hailstone pelting micro-impacts
-      return 0;
-    }
-    return Math.round(4000 * strMul * chgMul);
+    return WF.Skills ? WF.Skills.getImpactForce(sk, chargeRatio, el) : 0;
   }
 
   // ===================== ⚡ Lightning Bolts, Chain-Lightning Arcs & Metal Rod Conduction =====================
@@ -1690,852 +1604,46 @@
 
   const delayedActions = [];
 
-  function spawnEnchantBonusAt(x, z, rad, ench, scale = 1.0) {
-    if (ench.id === 3) {
-      // ⚡ Wind Enchant: unmistakable swirling mini-vortex gust that whips trees & launches logs/ragdolls!
-      dynamicSkills.push({
-        kind: 'tornado', elemId: 'wind',
-        x, z, vx: 0, vz: 0,
-        radius: Math.max(5.5, rad * 0.85),
-        strength: 46 * scale, spread: 1.35, heat: 0, frost: 0, falloff: 0.78, cKind: 0,
-        age: 0, maxAge: 0.65 * Math.min(1.8, scale), spin: Math.random() * 6, rgb: ench.rgb,
-      });
-    } else if (ench.id === 4) {
-      // 🌿 Nature Enchant: unmistakable localized falling healing rain shower that revives bald/burnt trees!
-      dynamicSkills.push({
-        kind: 'natureBloom', elemId: 'rain',
-        x, z, vx: 0, vz: 0,
-        radius: Math.max(5.0, rad * 0.9), maxRadius: Math.max(7.5, rad * 1.15),
-        strength: 16 * scale, heat: 0, frost: 0, falloff: 0.85, cKind: 3,
-        age: 0, maxAge: 1.15, rgb: ench.rgb,
-      });
-    } else if (ench.id === 5) {
-      // ⚡ Lightning Enchant: chain lightning arcs + sky thunderbolt on charged strikes!
-      if (scale >= 1.15) {
-        spawnLightningBolt(x, z, { radius: Math.max(4.5, rad * 0.72), impactForce: 11000 * scale, dmg: 1.8 * scale, chainRange: 12.0, chainJumps: 5, flash: 0.55, shake: 0.16 });
-      } else {
-        triggerChainLightning(x, z, Math.max(9.5, rad * 1.35), 0.85 * scale, 4, false);
-      }
-    }
-  }
-
-  function fireWeaponProjectile(opts) {
-    const {
-      x, z, dirX, dirZ, speed, range, radius, dmg, wind, ench,
-      projMesh = 'bolt', piercing = false, boomerang = false, grenade = false, waveArc = false,
-      isCharged = false, hitRadius = 0,
-    } = opts;
-    const gnd = WF.terrainHeight(x, z);
-    dynamicSkills.push({
-      kind: 'wpnProj',
-      projMesh,
-      piercing,
-      boomerang,
-      boomerangReturned: false,
-      grenade,
-      waveArc,
-      isCharged,
-      hitIds: new Set(),
-      hitRadius: hitRadius > 0 ? hitRadius : (waveArc ? Math.max(1.8, radius * 0.55) : Math.max(0.78, Math.min(1.6, radius * 0.35))),
-      originX: x, originZ: z,
-      x, y: gnd + 1.35, z,
-      vx: dirX * speed, vy: grenade ? 9.5 : 0, vz: dirZ * speed,
-      dirX, dirZ,
-      yaw: Math.atan2(dirX, dirZ),
-      targetX: x + dirX * range, targetZ: z + dirZ * range,
-      radius,
-      strength: wind,
-      dmgScale: dmg,
-      heat: ench.heat, frost: ench.frost,
-      falloff: 0.75,
-      cKind: ench.cKind >= 0 ? ench.cKind : 0,
-      enchantId: ench.id,
-      elemId: ench.id === 5 ? 'lightning' : ench.id === 4 ? 'rain' : ench.id === 1 ? 'fire' : ench.id === 2 ? 'ice' : 'wind',
-      hitStepTimer: 0,
-      age: 0,
-      maxAge: grenade ? 1.45 : (range / Math.max(speed, 1) + 0.06),
-      spin: 0,
-      rgb: ench.rgb,
-    });
-  }
-
-  function performMeleeStrike(originX, originZ, dirX, dirZ, rad, arcDeg, dmg, wind, ench, opts = {}) {
-    const cosHalf = arcDeg >= 355 ? -1.1 : Math.cos(((arcDeg * 0.5) * Math.PI) / 180);
-    state.pendingBrushAction = 4;
-    state.pendingBrushPos = [originX, originZ];
-    state.pendingBrushRad = rad;
-    state.pendingAttack = { dirX, dirZ, cosHalf, dmgScale: dmg, enchant: ench.id };
-
-    hitBiomePropsWithSlash(originX, originZ, rad, dirX, dirZ, cosHalf, dmg, opts.knockMul || 1.0);
-    const atkStyle = ench.id === 5 ? 'lightning' : ench.id === 1 ? 'fire' : ench.id === 2 ? 'ice' : ench.id === 3 ? 'vortex' : (opts.blast ? 'blast' : 'slash');
-    const meleeForce = Math.round((opts.isCharged ? 1850 : 420) * Math.max(0.5, dmg) * (opts.knockMul || 1.0) * (opts.blast ? 1.85 : 1.0));
-    const meleeLift = opts.blast ? 0.55 : (opts.isCharged ? 0.35 : 0.22);
-    if (opts.blast || opts.isCharged) {
-      applyWorldImpactImpulse(originX, originZ, rad * 0.95, meleeForce * 0.75, meleeLift, 'radial');
-    }
-    WF.Monsters?.onPlayerAttack?.({
-      x: originX, z: originZ, dirX, dirZ, radius: rad, cosHalf,
-      dmg, attackType: atkStyle, enchantId: ench.id, isCharged: !!opts.isCharged,
-      impactForce: meleeForce, liftRatio: meleeLift,
-    });
-    if (ench.id === 5) {
-      const lx = originX + dirX * Math.min(rad * 0.55, 4.5);
-      const lz = originZ + dirZ * Math.min(rad * 0.55, 4.5);
-      spawnEnchantBonusAt(lx, lz, rad, ench, opts.isCharged ? 1.35 : 0.85);
-    }
-
-    const yaw = Math.atan2(dirX, dirZ);
-    dynamicSkills.push({
-      kind: 'slash',
-      isThrust: !!opts.isThrust,
-      isVertical: !!opts.isVertical,
-      x: originX, z: originZ, vx: 0, vz: 0,
-      dirX, dirZ,
-      baseYaw: yaw + (opts.yawOff || 0),
-      swingSign: opts.swingSign || state.basicAttack.swingSign,
-      arcRad: (arcDeg * Math.PI) / 180,
-      radius: rad,
-      strength: wind,
-      heat: ench.heat, frost: ench.frost, falloff: 0.82,
-      cKind: ench.cKind,
-      age: 0, maxAge: opts.vfxDur || 0.24,
-      rgb: ench.rgb,
-    });
-
-    if (ench.id === 3 || ench.id === 4) {
-      spawnEnchantBonusAt(originX + dirX * (rad * 0.45), originZ + dirZ * (rad * 0.45), rad * 0.65, ench, opts.isCharged ? 1.5 : 0.85);
-    }
-  }
-
   function resolveAimXZ(tx, tz) {
-    if (pointer.hasMoved && cam.viewProj && WF.Monsters?.pickCursorMonsterXZ) {
-      const picked = WF.Monsters.pickCursorMonsterXZ(pointer.ndcX, pointer.ndcY, cam.viewProj);
+    if (pointer.hasMoved && cam.viewProj) {
+      const picked = WF.Services.combat.pickCursorMonsterXZ(pointer.ndcX, pointer.ndcY, cam.viewProj);
       if (picked) return picked;
     }
     return { x: tx, z: tz };
   }
 
+  function makePluginActionCtx() {
+    return {
+      state, hero, dynamicSkills, delayedActions,
+      resolveAimXZ, hitBiomePropsWithSlash, spawnLightningBolt, triggerChainLightning, showToast,
+      addCamShake: (v) => { camShake = Math.max(camShake, v); },
+    };
+  }
+
+  function spawnEnchantBonusAt(x, z, rad, ench, scale = 1.0) {
+    WF.Weapons?.spawnEnchantBonusAt?.(x, z, rad, ench, scale, makePluginActionCtx());
+  }
+
   function triggerBasicAttack(tx, tz) {
-    const atk = state.basicAttack;
-    if (atk.timer > 0) return;
-    const wpn = WEAPONS[state.weapon] || WEAPONS.sword;
-    const mod = state.weaponMods[wpn.key] || wpn.mods[0].id;
-    const ench = ENCHANTS[state.weaponEnchant] || ENCHANTS[0];
-
-    const cdMul = (wpn.key === 'sword' && mod === 'rapid') ? 0.52 : 1.0;
-    atk.timer = wpn.cooldown * cdMul;
-    atk.swingSign = -atk.swingSign;
-    state.weaponSwingDur = Math.max(0.14, Math.min(0.32, atk.timer * 1.15));
-    state.weaponSwingTimer = state.weaponSwingDur;
-
-    const aim = resolveAimXZ(tx, tz);
-    const dx = aim.x - hero.x, dz = aim.z - hero.z;
-    const len = Math.hypot(dx, dz);
-    const dirX = len > 0.05 ? dx / len : Math.sin(hero.yaw);
-    const dirZ = len > 0.05 ? dz / len : Math.cos(hero.yaw);
-    hero.yaw = Math.atan2(dirX, dirZ);
-
-    const effRad = atk.radius + (ench.id === 3 ? 2.2 : 0.0) + (wpn.key === 'axe' && mod === 'wide' ? 3.0 : 0.0);
-    const effArc = (wpn.key === 'axe' && mod === 'wide') ? 240 : atk.arcDeg;
-    const effDmg = atk.dmgScale * wpn.dmgMul;
-    const effWind = atk.windStrength * wpn.windMul * ench.windMul;
-    const spdMul = ench.id === 3 ? 1.35 : 1.0;
-
-    // 1. 🗡️ SWORD (Horizontal slash + optional Sword-Wave mod!)
-    if (wpn.key === 'sword') {
-      performMeleeStrike(hero.x, hero.z, dirX, dirZ, effRad, effArc, effDmg, effWind, ench, { knockMul: 1.0 });
-      if (mod === 'wave') {
-        fireWeaponProjectile({
-          x: hero.x + dirX * 1.4, z: hero.z + dirZ * 1.4, dirX, dirZ,
-          speed: 24 * spdMul, range: 13, radius: 3.6, dmg: effDmg * 0.75, wind: effWind * 1.1,
-          ench, projMesh: 'wave', piercing: true, waveArc: true,
-        });
-      }
-    }
-    // 2. 🪓 AXE (Overhead Vertical Smash + optional Quake Shockwave mod!)
-    else if (wpn.key === 'axe') {
-      performMeleeStrike(hero.x, hero.z, dirX, dirZ, effRad, effArc, effDmg, effWind * 1.2, ench, { isVertical: true, knockMul: 1.65, blast: mod === 'quake' });
-      camShake = Math.max(camShake, 0.16);
-      if (mod === 'quake') {
-        const qx = hero.x + dirX * 3.5, qz = hero.z + dirZ * 3.5;
-        dynamicSkills.push({
-          kind: 'shockwave', x: qx, z: qz, vx: 0, vz: 0,
-          radius: 1.5, maxRadius: effRad + 2.0,
-          strength: effWind * 1.35, heat: ench.heat * 0.7, frost: ench.frost * 0.7, falloff: 0.72, cKind: ench.cKind >= 0 ? ench.cKind : 0,
-          age: 0, maxAge: 0.45, rgb: ench.rgb,
-        });
-      }
-    }
-    // 3. 🔱 SPEAR (Forward Linear Thrust / 3-Hit Flurry / Thrown Piercing Spear!)
-    else if (wpn.key === 'spear') {
-      if (mod === 'throw') {
-        fireWeaponProjectile({
-          x: hero.x + dirX * 1.4, z: hero.z + dirZ * 1.4, dirX, dirZ,
-          speed: 32 * spdMul, range: 24, radius: 3.0, dmg: effDmg * 1.15, wind: effWind * 1.2,
-          ench, projMesh: 'spear', piercing: true,
-        });
-      } else {
-        performMeleeStrike(hero.x, hero.z, dirX, dirZ, effRad, effArc, effDmg, effWind, ench, { isThrust: true, knockMul: 1.2 });
-        if (mod === 'flurry') {
-          for (let k = 1; k <= 2; k++) {
-            delayedActions.push({
-              delay: k * 0.085,
-              fn: () => {
-                state.weaponSwingTimer = 0.14;
-                performMeleeStrike(hero.x, hero.z, dirX, dirZ, effRad, effArc, effDmg * 0.72, effWind * 0.8, ench, { isThrust: true, knockMul: 0.9 });
-              },
-            });
-          }
-        }
-      }
-    }
-    // 4. 🪄 STAFF (Elemental Orb / 3-Way Split / Instant Cursor Nova!)
-    else if (wpn.key === 'staff') {
-      const dist = Math.min(26.0, Math.max(4.0, len));
-      if (mod === 'nova') {
-        const nx = hero.x + dirX * dist, nz = hero.z + dirZ * dist;
-        performMeleeStrike(nx, nz, dirX, dirZ, effRad, 360, effDmg * 1.2, effWind * 1.3, ench, { blast: true, knockMul: 1.4 });
-        dynamicSkills.push({
-          kind: 'shockwave', x: nx, z: nz, vx: 0, vz: 0,
-          radius: 1.2, maxRadius: effRad, strength: effWind * 1.4, heat: ench.heat, frost: ench.frost,
-          falloff: 0.72, cKind: ench.cKind >= 0 ? ench.cKind : 0, age: 0, maxAge: 0.55, rgb: ench.rgb,
-        });
-      } else {
-        const angles = mod === 'split' ? [-0.22, 0, 0.22] : [0];
-        for (const aOff of angles) {
-          const ca = Math.cos(aOff), sa = Math.sin(aOff);
-          const bx = dirX * ca - dirZ * sa, bz = dirX * sa + dirZ * ca;
-          fireWeaponProjectile({
-            x: hero.x + bx * 1.2, z: hero.z + bz * 1.2, dirX: bx, dirZ: bz,
-            speed: 25 * spdMul, range: dist, radius: mod === 'split' ? effRad * 0.72 : effRad,
-            dmg: mod === 'split' ? effDmg * 0.65 : effDmg, wind: effWind * 1.25,
-            ench, projMesh: 'orb',
-          });
-        }
-      }
-    }
-    // 5. ⚔️ DUAL BLADES (Swift Alternating X-Slashes / Twin X-Cross / Boomerang Chakrams!)
-    else if (wpn.key === 'dualblades') {
-      if (mod === 'chakram') {
-        for (const side of [-0.32, 0.32]) {
-          const ca = Math.cos(side), sa = Math.sin(side);
-          const bx = dirX * ca - dirZ * sa, bz = dirX * sa + dirZ * ca;
-          fireWeaponProjectile({
-            x: hero.x + bx * 1.1, z: hero.z + bz * 1.1, dirX: bx, dirZ: bz,
-            speed: 22 * spdMul, range: 14, radius: 3.2, dmg: effDmg * 0.9, wind: effWind,
-            ench, projMesh: 'dagger', piercing: true, boomerang: true,
-          });
-        }
-      } else {
-        const dmgMul = mod === 'twin' ? 1.55 : 1.0;
-        performMeleeStrike(hero.x, hero.z, dirX, dirZ, effRad, effArc, effDmg * dmgMul, effWind, ench, { vfxDur: 0.16 });
-        if (mod === 'twin') {
-          dynamicSkills.push({
-            kind: 'slash', x: hero.x, z: hero.z, vx: 0, vz: 0, dirX, dirZ,
-            baseYaw: hero.yaw, swingSign: -atk.swingSign, arcRad: (effArc * Math.PI) / 180,
-            radius: effRad, strength: 0, heat: 0, frost: 0, falloff: 0.85, cKind: -1, age: 0, maxAge: 0.16, rgb: ench.rgb,
-          });
-        }
-      }
-    }
-    // 6. 🏹 CROSSBOW (Heavy Bolt / 3-Round Rapid Burst / 5-Bolt Fan Multishot!)
-    else if (wpn.key === 'crossbow') {
-      const fireBolt = (aOff, dmgM = 1.0) => {
-        const ca = Math.cos(aOff), sa = Math.sin(aOff);
-        const bx = dirX * ca - dirZ * sa, bz = dirX * sa + dirZ * ca;
-        fireWeaponProjectile({
-          x: hero.x + bx * 1.1, z: hero.z + bz * 1.1, dirX: bx, dirZ: bz,
-          speed: 38 * spdMul, range: 26, radius: 3.2, dmg: effDmg * dmgM, wind: effWind * 0.9,
-          ench, projMesh: 'bolt',
-        });
-      };
-      if (mod === 'multishot') {
-        for (const aOff of [-0.34, -0.17, 0, 0.17, 0.34]) fireBolt(aOff, 0.62);
-      } else if (mod === 'burst') {
-        fireBolt(0, 0.72);
-        for (let k = 1; k <= 2; k++) {
-          delayedActions.push({
-            delay: k * 0.068,
-            fn: () => { state.weaponSwingTimer = 0.09; fireBolt((Math.random() - 0.5) * 0.06, 0.72); },
-          });
-        }
-      } else {
-        fireBolt(0, 1.25);
-      }
-    }
-    // 7. 🔫 GUN / FIREARM (Armor-Piercing Slug / 7-Pellet Shotgun + Muzzle Blast / Bouncing Grenade!)
-    else if (wpn.key === 'gun') {
-      state.muzzleFlashTimer = 0.09;
-      camShake = Math.max(camShake, 0.14);
-      // Slight backward firearm recoil kick
-      hero.vx -= dirX * 2.5; hero.vz -= dirZ * 2.5;
-      if (mod === 'shotgun') {
-        for (let k = -3; k <= 3; k++) {
-          const aOff = k * 0.095 + (Math.random() - 0.5) * 0.04;
-          const ca = Math.cos(aOff), sa = Math.sin(aOff);
-          const bx = dirX * ca - dirZ * sa, bz = dirX * sa + dirZ * ca;
-          fireWeaponProjectile({
-            x: hero.x + bx * 1.3, z: hero.z + bz * 1.3, dirX: bx, dirZ: bz,
-            speed: (34 + Math.random() * 6) * spdMul, range: 15, radius: 2.8, dmg: effDmg * 0.48, wind: effWind * 0.7,
-            ench, projMesh: 'bolt',
-          });
-        }
-        // Heavy close-range shotgun muzzle blast wind!
-        dynamicSkills.push({
-          kind: 'slash', isThrust: false, x: hero.x, z: hero.z, vx: 0, vz: 0, dirX, dirZ,
-          baseYaw: hero.yaw, swingSign: 1, arcRad: 1.05, radius: 7.5,
-          strength: effWind * 1.65, heat: Math.max(1.5, ench.heat), frost: ench.frost, falloff: 0.85,
-          cKind: ench.cKind >= 0 ? ench.cKind : 0, age: 0, maxAge: 0.18, rgb: ench.rgb,
-        });
-      } else if (mod === 'grenade') {
-        fireWeaponProjectile({
-          x: hero.x + dirX * 1.2, z: hero.z + dirZ * 1.2, dirX, dirZ,
-          speed: 17 * spdMul, range: 20, radius: 7.5, dmg: effDmg * 1.85, wind: effWind * 1.8,
-          ench, projMesh: 'orb', grenade: true,
-        });
-      } else {
-        // Armor-piercing rail slug punches straight through everything!
-        fireWeaponProjectile({
-          x: hero.x + dirX * 1.3, z: hero.z + dirZ * 1.3, dirX, dirZ,
-          speed: 48 * spdMul, range: 30, radius: 3.2, dmg: effDmg * 1.35, wind: effWind * 1.3,
-          ench, projMesh: 'bolt', piercing: true,
-        });
-      }
-    }
+    if (!HAS_WEAPONS) return;
+    WF.Weapons.triggerBasicAttack(tx, tz, makePluginActionCtx());
   }
 
-  // ===================== 21 Mod-Driven Weapon Charged Attacks + Active Enchantment =====================
   function triggerChargedAttack(tx, tz, chargeRatio) {
-    const atk = state.basicAttack;
-    const wpn = WEAPONS[state.weapon] || WEAPONS.sword;
-    const modObj = getActiveWeaponMod(wpn);
-    const mod = modObj.id;
-    const ench = ENCHANTS[state.weaponEnchant] || ENCHANTS[0];
-    atk.timer = wpn.cooldown * 1.2;
-    atk.swingSign = -atk.swingSign;
-    state.weaponSwingDur = 0.36;
-    state.weaponSwingTimer = 0.36;
-
-    const aim = resolveAimXZ(tx, tz);
-    const dx = aim.x - hero.x, dz = aim.z - hero.z;
-    const len = Math.hypot(dx, dz);
-    const dirX = len > 0.05 ? dx / len : Math.sin(hero.yaw);
-    const dirZ = len > 0.05 ? dz / len : Math.cos(hero.yaw);
-    hero.yaw = Math.atan2(dirX, dirZ);
-
-    const rad = atk.radius * (1.0 + (atk.chargeRadMult - 1.0) * chargeRatio);
-    const dmg = atk.dmgScale * wpn.dmgMul * (1.0 + (atk.chargeDmgMult - 1.0) * chargeRatio);
-    const windStr = atk.chargeWind * ench.windMul * (0.45 + 0.55 * chargeRatio);
-    const spdMul = ench.id === 3 ? 1.3 : 1.0;
-
-    // 1. 🗡️ SWORD (3 Mod-Driven Charged Attacks)
-    if (wpn.key === 'sword') {
-      if (mod === 'wave') {
-        // 三连月牙风暴: 3 giant 26m piercing crescent sword-waves in a fan!
-        performMeleeStrike(hero.x, hero.z, dirX, dirZ, rad * 0.72, 160, dmg * 0.55, windStr * 0.85, ench, { isCharged: true, knockMul: 1.4 });
-        for (const aOff of [-0.26, 0, 0.26]) {
-          const ca = Math.cos(aOff), sa = Math.sin(aOff);
-          const bx = dirX * ca - dirZ * sa, bz = dirX * sa + dirZ * ca;
-          fireWeaponProjectile({
-            x: hero.x + bx * 1.5, z: hero.z + bz * 1.5, dirX: bx, dirZ: bz,
-            speed: 28 * spdMul, range: 26, radius: Math.max(5.2, rad * 0.62), dmg: dmg * 0.72, wind: windStr * 1.15,
-            ench, projMesh: 'wave', piercing: true, waveArc: true, isCharged: true,
-          });
-        }
-      } else if (mod === 'rapid') {
-        // 疾影七连闪: High-speed forward dash + 7 ultra-fast phantom slashes!
-        hero.dashDirX = dirX; hero.dashDirZ = dirZ;
-        hero.dashTimer = 0.26;
-        for (let k = 0; k < 7; k++) {
-          delayedActions.push({
-            delay: k * 0.062,
-            fn: () => {
-              state.weaponSwingTimer = 0.11;
-              state.basicAttack.swingSign = -state.basicAttack.swingSign;
-              performMeleeStrike(hero.x, hero.z, dirX, dirZ, rad * 0.82, 185, dmg * 0.28, windStr * 0.48, ench, { isCharged: true, vfxDur: 0.14, knockMul: 1.0 });
-            },
-          });
-        }
-      } else {
-        // standard -> 裂空断岳斩: Dual counter-sweeping 220° heavy cleaves + forward shockwave!
-        performMeleeStrike(hero.x, hero.z, dirX, dirZ, rad * 1.05, 220, dmg * 0.78, windStr * 1.1, ench, { isCharged: true, knockMul: 1.9, vfxDur: 0.28 });
-        delayedActions.push({
-          delay: 0.12,
-          fn: () => {
-            state.weaponSwingTimer = 0.22;
-            state.basicAttack.swingSign = -state.basicAttack.swingSign;
-            performMeleeStrike(hero.x, hero.z, dirX, dirZ, rad * 1.12, 220, dmg * 0.78, windStr * 1.2, ench, { isCharged: true, blast: true, knockMul: 2.1, vfxDur: 0.30 });
-            dynamicSkills.push({
-              kind: 'shockwave', x: hero.x + dirX * 4.0, z: hero.z + dirZ * 4.0, vx: 0, vz: 0,
-              radius: 2.0, maxRadius: rad + 2.5, strength: windStr * 1.25,
-              heat: ench.heat, frost: ench.frost, falloff: 0.68, cKind: ench.cKind >= 0 ? ench.cKind : 0,
-              age: 0, maxAge: 0.55, rgb: ench.rgb,
-            });
-          },
-        });
-      }
-    }
-    // 2. 🪓 AXE (3 Mod-Driven Charged Attacks)
-    else if (wpn.key === 'axe') {
-      if (mod === 'quake') {
-        // 三重震岳崩: 3 escalating seismic ground-slam shockwaves!
-        for (let k = 0; k < 3; k++) {
-          delayedActions.push({
-            delay: k * 0.18,
-            fn: () => {
-              const rK = rad * (0.72 + k * 0.28);
-              state.weaponSwingTimer = 0.22;
-              camShake = Math.max(camShake, 0.22 + k * 0.08);
-              performMeleeStrike(hero.x, hero.z, dirX, dirZ, rK, 360, dmg * (0.42 + k * 0.14), windStr * (0.9 + k * 0.3), ench, { isCharged: true, isVertical: true, blast: true, knockMul: 2.0, vfxDur: 0.24 });
-              dynamicSkills.push({
-                kind: 'shockwave', x: hero.x, z: hero.z, vx: 0, vz: 0,
-                radius: 2.0, maxRadius: rK + 3.0, strength: windStr * (1.0 + k * 0.32),
-                heat: ench.heat, frost: ench.frost, falloff: 0.65, cKind: ench.cKind >= 0 ? ench.cKind : 0,
-                age: 0, maxAge: 0.65, rgb: ench.rgb,
-              });
-            },
-          });
-        }
-      } else if (mod === 'wide') {
-        // 720° 狂战大旋风: Ultra-wide 720° spinning whirlwind cleave!
-        state.weaponSpinTimer = 0.65;
-        const wideRad = rad + 3.5;
-        performMeleeStrike(hero.x, hero.z, dirX, dirZ, wideRad, 360, dmg * 0.72, windStr * 1.4, ench, { isCharged: true, blast: true, knockMul: 2.3, vfxDur: 0.45 });
-        delayedActions.push({
-          delay: 0.24,
-          fn: () => performMeleeStrike(hero.x, hero.z, dirX, dirZ, wideRad * 1.08, 360, dmg * 0.68, windStr * 1.3, ench, { isCharged: true, blast: true, knockMul: 2.2, vfxDur: 0.35 }),
-        });
-        dynamicSkills.push({
-          kind: 'tornado', x: hero.x, z: hero.z, vx: dirX * 3.0, vz: dirZ * 3.0,
-          radius: wideRad, strength: windStr * 1.35, spread: 1.35,
-          heat: ench.heat * 1.2, frost: ench.frost * 1.2, falloff: 0.72, cKind: ench.cKind >= 0 ? ench.cKind : 0,
-          age: 0, maxAge: 0.95, spin: 0, rgb: ench.rgb,
-        });
-      } else {
-        // heavy -> 开山天崩劈: Massive overhead earth-splitting fissure corridor (18m straight ahead)!
-        camShake = Math.max(camShake, 0.36);
-        performMeleeStrike(hero.x, hero.z, dirX, dirZ, rad * 1.05, 130, dmg * 1.35, windStr * 1.45, ench, { isCharged: true, isVertical: true, blast: true, knockMul: 2.6, vfxDur: 0.36 });
-        for (let k = 1; k <= 4; k++) {
-          delayedActions.push({
-            delay: k * 0.065,
-            fn: () => {
-              const fx = hero.x + dirX * (k * 4.2), fz = hero.z + dirZ * (k * 4.2);
-              performMeleeStrike(fx, fz, dirX, dirZ, 4.8 + k * 0.4, 360, dmg * 0.55, windStr * 0.9, ench, { isCharged: true, blast: true, knockMul: 2.2, vfxDur: 0.22 });
-              dynamicSkills.push({
-                kind: 'shockwave', x: fx, z: fz, vx: 0, vz: 0,
-                radius: 1.5, maxRadius: 5.5 + k * 0.7, strength: windStr * 1.1,
-                heat: ench.heat, frost: ench.frost, falloff: 0.7, cKind: ench.cKind >= 0 ? ench.cKind : 0,
-                age: 0, maxAge: 0.5, rgb: ench.rgb,
-              });
-            },
-          });
-        }
-      }
-    }
-    // 3. 🔱 SPEAR (3 Mod-Driven Charged Attacks)
-    else if (wpn.key === 'spear') {
-      if (mod === 'flurry') {
-        // 百鸟朝凤枪阵: 8 rapid fan-cone piercing thrusts in 0.5s!
-        for (let k = 0; k < 8; k++) {
-          delayedActions.push({
-            delay: k * 0.062,
-            fn: () => {
-              const aOff = ((k % 5) - 2) * 0.14;
-              const ca = Math.cos(aOff), sa = Math.sin(aOff);
-              const bx = dirX * ca - dirZ * sa, bz = dirX * sa + dirZ * ca;
-              state.weaponSwingTimer = 0.10;
-              performMeleeStrike(hero.x, hero.z, bx, bz, Math.max(13.5, rad * 0.95), 42, dmg * 0.32, windStr * 0.55, ench, { isCharged: true, isThrust: true, knockMul: 1.15, vfxDur: 0.14 });
-            },
-          });
-        }
-      } else if (mod === 'throw') {
-        // 三叉星陨投枪: 3 giant piercing thrown spears in a fan flying 30m!
-        for (const aOff of [-0.22, 0, 0.22]) {
-          const ca = Math.cos(aOff), sa = Math.sin(aOff);
-          const bx = dirX * ca - dirZ * sa, bz = dirX * sa + dirZ * ca;
-          fireWeaponProjectile({
-            x: hero.x + bx * 1.5, z: hero.z + bz * 1.5, dirX: bx, dirZ: bz,
-            speed: 40 * spdMul, range: 30, radius: 5.2, dmg: dmg * 0.78, wind: windStr * 1.25,
-            ench, projMesh: 'spear', piercing: true, isCharged: true,
-          });
-        }
-      } else {
-        // pierce -> 破空龙枪突刺: High-speed dragon-lance forward dash + piercing corridor!
-        hero.dashDirX = dirX; hero.dashDirZ = dirZ;
-        hero.dashTimer = 0.42;
-        performMeleeStrike(hero.x, hero.z, dirX, dirZ, Math.max(15, rad), 60, dmg * 1.1, windStr * 1.35, ench, { isCharged: true, isThrust: true, knockMul: 2.1 });
-        fireWeaponProjectile({
-          x: hero.x + dirX * 1.5, z: hero.z + dirZ * 1.5, dirX, dirZ,
-          speed: 42 * spdMul, range: 24, radius: 4.8, dmg: dmg * 0.9, wind: windStr * 1.3,
-          ench, projMesh: 'spear', piercing: true, isCharged: true,
-        });
-      }
-    }
-    // 4. 🪄 STAFF (3 Mod-Driven Charged Attacks)
-    else if (wpn.key === 'staff') {
-      const dist = Math.min(28, Math.max(5, len));
-      const tx2 = hero.x + dirX * dist, tz2 = hero.z + dirZ * dist;
-      if (mod === 'split') {
-        // 七星奥术散华: 7-orb wide arcane fan barrage!
-        for (let k = -3; k <= 3; k++) {
-          const aOff = k * 0.13;
-          const ca = Math.cos(aOff), sa = Math.sin(aOff);
-          const bx = dirX * ca - dirZ * sa, bz = dirX * sa + dirZ * ca;
-          fireWeaponProjectile({
-            x: hero.x + bx * 1.3, z: hero.z + bz * 1.3, dirX: bx, dirZ: bz,
-            speed: 28 * spdMul, range: Math.max(20, dist + 4), radius: Math.max(4.5, rad * 0.55),
-            dmg: dmg * 0.42, wind: windStr * 0.75, ench, projMesh: 'orb', isCharged: true,
-          });
-        }
-      } else if (mod === 'nova') {
-        // 星陨天罚大法阵: Instant huge cursor Nova + sky meteor second impact!
-        performMeleeStrike(tx2, tz2, dirX, dirZ, Math.max(10, rad), 360, dmg * 0.78, windStr * 1.25, ench, { isCharged: true, blast: true, knockMul: 1.6 });
-        dynamicSkills.push({
-          kind: 'shockwave', x: tx2, z: tz2, vx: 0, vz: 0,
-          radius: 2.0, maxRadius: Math.max(11, rad + 2.0), strength: windStr * 1.3,
-          heat: ench.heat * 1.2, frost: ench.frost * 1.2, falloff: 0.65, cKind: ench.cKind >= 0 ? ench.cKind : 0,
-          age: 0, maxAge: 0.7, rgb: ench.rgb,
-        });
-        const gnd = WF.terrainHeight(tx2, tz2);
-        dynamicSkills.push({
-          kind: 'meteor',
-          elemId: ench.id === 5 ? 'lightning' : ench.id === 4 ? 'rain' : ench.id === 1 ? 'fire' : ench.id === 2 ? 'ice' : 'wind',
-          x: tx2 - dirX * 4.5, y: gnd + 24.0, z: tz2 - dirZ * 4.5,
-          targetX: tx2, targetZ: tz2, vx: dirX * 7.0, vy: -36.0, vz: dirZ * 7.0,
-          radius: Math.max(11, rad), strength: windStr * 1.35,
-          heat: ench.heat * 1.3, frost: ench.frost * 1.3, falloff: 0.65,
-          cKind: ench.cKind >= 0 ? ench.cKind : 0, age: 0, maxAge: 2.2, spin: 0, rgb: ench.rgb,
-        });
-      } else {
-        // orb -> 聚能巨型元素球: Giant slow-rolling piercing arcane core orb that blasts along its path + massive finale!
-        fireWeaponProjectile({
-          x: hero.x + dirX * 1.6, z: hero.z + dirZ * 1.6, dirX, dirZ,
-          speed: 15 * spdMul, range: 26, radius: Math.max(7.2, rad * 0.85), hitRadius: 2.8,
-          dmg: dmg * 1.15, wind: windStr * 1.45, ench, projMesh: 'orb', piercing: true, isCharged: true,
-        });
-      }
-    }
-    // 5. ⚔️ DUAL BLADES (3 Mod-Driven Charged Attacks)
-    else if (wpn.key === 'dualblades') {
-      if (mod === 'twin') {
-        // 绝命大十字斩: Massive X-cross twin heavy cleave + twin crossing piercing blade waves!
-        performMeleeStrike(hero.x, hero.z, dirX, dirZ, rad * 1.05, 190, dmg * 0.85, windStr * 1.1, ench, { isCharged: true, knockMul: 1.7, vfxDur: 0.24 });
-        dynamicSkills.push({
-          kind: 'slash', x: hero.x, z: hero.z, vx: 0, vz: 0, dirX, dirZ,
-          baseYaw: hero.yaw, swingSign: -atk.swingSign, arcRad: (190 * Math.PI) / 180,
-          radius: rad * 1.05, strength: 0, heat: 0, frost: 0, falloff: 0.85, cKind: -1, age: 0, maxAge: 0.24, rgb: ench.rgb,
-        });
-        for (const aOff of [-0.14, 0.14]) {
-          const ca = Math.cos(aOff), sa = Math.sin(aOff);
-          const bx = dirX * ca - dirZ * sa, bz = dirX * sa + dirZ * ca;
-          fireWeaponProjectile({
-            x: hero.x + bx * 1.4, z: hero.z + bz * 1.4, dirX: bx, dirZ: bz,
-            speed: 30 * spdMul, range: 20, radius: 4.5, dmg: dmg * 0.68, wind: windStr * 1.0,
-            ench, projMesh: 'wave', piercing: true, waveArc: true, isCharged: true,
-          });
-        }
-      } else if (mod === 'chakram') {
-        // 六刃回旋风暴: 6 spinning boomerang chakrams radiating in all directions & returning!
-        for (let k = 0; k < 6; k++) {
-          const ang = hero.yaw + (k / 6) * Math.PI * 2;
-          const bx = Math.sin(ang), bz = Math.cos(ang);
-          fireWeaponProjectile({
-            x: hero.x + bx * 1.2, z: hero.z + bz * 1.2, dirX: bx, dirZ: bz,
-            speed: 24 * spdMul, range: 17, radius: 3.8, dmg: dmg * 0.58, wind: windStr * 0.85,
-            ench, projMesh: 'dagger', piercing: true, boomerang: true, isCharged: true,
-          });
-        }
-      } else {
-        // swift -> 乱舞影杀阵: High-speed dash + 6 rapid phantom slashes!
-        hero.dashDirX = dirX; hero.dashDirZ = dirZ;
-        hero.dashTimer = 0.26;
-        for (let k = 0; k < 6; k++) {
-          delayedActions.push({
-            delay: k * 0.072,
-            fn: () => {
-              state.weaponSwingTimer = 0.13;
-              state.basicAttack.swingSign = -state.basicAttack.swingSign;
-              performMeleeStrike(hero.x, hero.z, dirX, dirZ, rad * 0.90, 220, dmg * 0.34, windStr * 0.55, ench, { isCharged: true, vfxDur: 0.17, knockMul: 1.2 });
-            },
-          });
-        }
-      }
-    }
-    // 6. 🏹 CROSSBOW (3 Mod-Driven Charged Attacks)
-    else if (wpn.key === 'crossbow') {
-      if (mod === 'heavy') {
-        // 破城穿云巨箭: Single ultra-fast 34m giant siege bolt with massive piercing & blast!
-        camShake = Math.max(camShake, 0.24);
-        fireWeaponProjectile({
-          x: hero.x + dirX * 1.3, z: hero.z + dirZ * 1.3, dirX, dirZ,
-          speed: 56 * spdMul, range: 34, radius: 6.0, hitRadius: 1.6, dmg: dmg * 1.45, wind: windStr * 1.45,
-          ench, projMesh: 'bolt', piercing: true, isCharged: true,
-        });
-      } else if (mod === 'burst') {
-        // 机关连珠九连发: Gatling-style 9 rapid-fire precision bolts over 0.5s!
-        for (let k = 0; k < 9; k++) {
-          delayedActions.push({
-            delay: k * 0.056,
-            fn: () => {
-              state.weaponSwingTimer = 0.08;
-              const j = (Math.random() - 0.5) * 0.09;
-              const ca = Math.cos(j), sa = Math.sin(j);
-              const bx = dirX * ca - dirZ * sa, bz = dirX * sa + dirZ * ca;
-              fireWeaponProjectile({
-                x: hero.x + bx * 1.2, z: hero.z + bz * 1.2, dirX: bx, dirZ: bz,
-                speed: 44 * spdMul, range: 28, radius: 3.4, dmg: dmg * 0.32, wind: windStr * 0.55,
-                ench, projMesh: 'bolt', piercing: chargeRatio >= 0.9, isCharged: true,
-              });
-            },
-          });
-        }
-      } else {
-        // multishot -> 漫天箭雨齐射: 11-bolt wide sweeping fan volley!
-        for (let k = -5; k <= 5; k++) {
-          const aOff = k * 0.09;
-          const ca = Math.cos(aOff), sa = Math.sin(aOff);
-          const bx = dirX * ca - dirZ * sa, bz = dirX * sa + dirZ * ca;
-          fireWeaponProjectile({
-            x: hero.x + bx * 1.2, z: hero.z + bz * 1.2, dirX: bx, dirZ: bz,
-            speed: 42 * spdMul, range: 28, radius: 3.8, dmg: dmg * 0.36, wind: windStr * 0.62,
-            ench, projMesh: 'bolt', piercing: chargeRatio >= 0.85, isCharged: true,
-          });
-        }
-      }
-    }
-    // 7. 🔫 GUN / FIREARM (3 Mod-Driven Charged Attacks)
-    else if (wpn.key === 'gun') {
-      state.muzzleFlashTimer = 0.20;
-      camShake = Math.max(camShake, 0.38);
-      if (mod === 'shotgun') {
-        // 地狱轰雷双管齐射: 15-pellet ultra-wide explosive shotgun blast + massive muzzle shockwave!
-        hero.vx -= dirX * 11.0; hero.vz -= dirZ * 11.0;
-        for (let k = -7; k <= 7; k++) {
-          const aOff = k * 0.072 + (Math.random() - 0.5) * 0.03;
-          const ca = Math.cos(aOff), sa = Math.sin(aOff);
-          const bx = dirX * ca - dirZ * sa, bz = dirX * sa + dirZ * ca;
-          fireWeaponProjectile({
-            x: hero.x + bx * 1.3, z: hero.z + bz * 1.3, dirX: bx, dirZ: bz,
-            speed: (36 + Math.random() * 8) * spdMul, range: 18, radius: 3.5, dmg: dmg * 0.28, wind: windStr * 0.55,
-            ench, projMesh: 'bolt', isCharged: true,
-          });
-        }
-        dynamicSkills.push({
-          kind: 'slash', isThrust: false, x: hero.x, z: hero.z, vx: 0, vz: 0, dirX, dirZ,
-          baseYaw: hero.yaw, swingSign: 1, arcRad: 1.55, radius: 11.5,
-          strength: windStr * 1.65, heat: Math.max(2.5, ench.heat), frost: ench.frost, falloff: 0.78,
-          cKind: ench.cKind >= 0 ? ench.cKind : 0, age: 0, maxAge: 0.24, rgb: ench.rgb,
-        });
-      } else if (mod === 'grenade') {
-        // 集束地毯式榴弹: 5 bouncing high-explosive cluster grenades launched in a fan!
-        hero.vx -= dirX * 5.5; hero.vz -= dirZ * 5.5;
-        for (let k = -2; k <= 2; k++) {
-          const aOff = k * 0.20;
-          const ca = Math.cos(aOff), sa = Math.sin(aOff);
-          const bx = dirX * ca - dirZ * sa, bz = dirX * sa + dirZ * ca;
-          fireWeaponProjectile({
-            x: hero.x + bx * 1.2, z: hero.z + bz * 1.2, dirX: bx, dirZ: bz,
-            speed: (16 + Math.abs(k) * 1.8) * spdMul, range: 24, radius: 8.5, dmg: dmg * 0.75, wind: windStr * 1.2,
-            ench, projMesh: 'orb', grenade: true, isCharged: true,
-          });
-        }
-      } else {
-        // pierce -> 聚能轨道炮: 34m ultra-velocity piercing railcannon + heavy muzzle shockwave!
-        hero.vx -= dirX * 9.5; hero.vz -= dirZ * 9.5;
-        fireWeaponProjectile({
-          x: hero.x + dirX * 1.4, z: hero.z + dirZ * 1.4, dirX, dirZ,
-          speed: 62 * spdMul, range: 34, radius: 5.8, hitRadius: 1.8, dmg: dmg * 1.3, wind: windStr * 1.55,
-          ench, projMesh: 'bolt', piercing: true, isCharged: true,
-        });
-        dynamicSkills.push({
-          kind: 'shockwave', x: hero.x + dirX * 3.0, z: hero.z + dirZ * 3.0, vx: 0, vz: 0,
-          radius: 1.5, maxRadius: 11.0, strength: windStr * 1.25,
-          heat: ench.heat, frost: ench.frost, falloff: 0.72, cKind: ench.cKind >= 0 ? ench.cKind : 0,
-          age: 0, maxAge: 0.45, rgb: ench.rgb,
-        });
-      }
-    }
-
-    if (chargeRatio >= 0.95) {
-      showToast(`${wpn.icon}${ench.icon} [${modObj.name}] 满蓄力释放【${ench.id > 0 ? ench.name.slice(0,2) + '·' : ''}${modObj.chargeName}】！`);
-    }
+    if (!HAS_WEAPONS) return;
+    WF.Weapons.triggerChargedAttack(tx, tz, chargeRatio, makePluginActionCtx());
   }
 
-  // Computes exact live target position, range, and radius for any charged skill (0.5x tap -> 1.5x full charge!)
   function computeSkillAim(sk, ratio, cursorX, cursorZ) {
-    const rClamped = Math.max(0, Math.min(1, ratio));
-    const scale = 0.5 + 1.0 * rClamped; // 0.5x on instant tap -> 1.5x at full charge!
-    const effRadius = sk.radius * scale;
-    const maxRange = (sk.baseRange || 24) * scale;
-    const dx = cursorX - hero.x, dz = cursorZ - hero.z;
-    const rawLen = Math.hypot(dx, dz);
-    const dirX = rawLen > 0.05 ? dx / rawLen : Math.sin(hero.yaw);
-    const dirZ = rawLen > 0.05 ? dz / rawLen : Math.cos(hero.yaw);
-    // Directional projectile/tornado reaches maxRange when full-range aimed; target-area skills clamp to maxRange
-    const dist = (sk.type === 'projectile' || sk.type === 'tornado')
-      ? Math.max(Math.min(maxRange, Math.max(4.0, rawLen)), maxRange * 0.55)
-      : Math.min(maxRange, rawLen);
-    const tx = hero.x + dirX * dist;
-    const tz = hero.z + dirZ * dist;
-    return { scale, effRadius, maxRange, tx, tz, dirX, dirZ, dist };
+    if (!HAS_SKILLS || !sk) {
+      return { scale: 1, effRadius: 8, maxRange: 20, tx: cursorX, tz: cursorZ, dirX: 0, dirZ: 1, dist: 1 };
+    }
+    return WF.Skills.computeAim(sk, ratio, hero, cursorX, cursorZ);
   }
 
   function triggerSkillWithCharge(skillIdx, cursorX, cursorZ, chargeRatio = 0.0) {
-    const sk = SKILLS[skillIdx];
-    const el = SKILL_ELEMENTS[state.activeElement] || SKILL_ELEMENTS[0];
-    const aim = computeSkillAim(sk, chargeRatio, cursorX, cursorZ);
-    const { scale, effRadius, maxRange, tx, tz, dirX, dirZ, dist } = aim;
-    hero.yaw = Math.atan2(dirX, dirZ);
-
-    // Wind strength scales clearly from 55% (tap click -> trees only sway!) to 150% (full charge -> exceeds tree breaking threshold!)
-    const effStr = sk.strength * el.windMul * (0.55 + 0.95 * chargeRatio);
-    const effForce = getSkillImpactForce(sk, chargeRatio, el);
-    const effHeat = Math.max(sk.heat, el.heat);
-    const effFrost = Math.max(sk.frost, el.frost);
-    const effSnow = el.snow || 0;
-    const effCKind = el.cKind;
-    const rgb = el.id === 'wind' ? sk.rgb : el.rgb;
-
-    if (sk.type === 'shockwave') {
-      dynamicSkills.push({
-        kind: 'shockwave', elemId: el.id,
-        x: tx, z: tz, vx: 0, vz: 0,
-        radius: 2.0, maxRadius: effRadius,
-        strength: effStr, heat: effHeat, frost: effFrost, snow: effSnow,
-        falloff: sk.falloff, cKind: effCKind,
-        age: 0, maxAge: Math.max(0.4, sk.duration), rgb,
-      });
-      // Radial high-velocity sweep on scene objects, crates, rocks, monsters & ragdoll corpses!
-      applyWorldImpactImpulse(tx, tz, effRadius, effForce, 0.34, 'radial');
-      const swStyle = el.id === 'lightning' ? 'lightning' : el.id === 'fire' ? 'fire' : (el.id === 'ice' || el.id === 'snow') ? 'ice' : 'blast';
-      WF.Monsters?.onPlayerAttack?.({
-        x: tx, z: tz, dirX, dirZ, radius: effRadius * 0.92, cosHalf: -1.1,
-        dmg: 2.0 + 1.8 * chargeRatio, attackType: swStyle,
-        enchantId: el.id === 'lightning' ? 5 : el.id === 'fire' ? 1 : (el.id === 'ice' || el.id === 'snow') ? 2 : 0,
-        isCharged: chargeRatio >= 0.5, impactForce: effForce, liftRatio: 0.34,
-      });
-      if (el.id === 'lightning') {
-        triggerChainLightning(tx, tz, effRadius * 0.95, 1.5 + 1.2 * chargeRatio, Math.round(4 + 3 * chargeRatio), chargeRatio >= 0.5);
-        state.lightningFlash = Math.max(state.lightningFlash, 0.45 + 0.35 * chargeRatio);
-      }
-    } else if (sk.type === 'gravity') {
-      // Persistent Gravity Well Zone scaling from 50% -> 150% radius, cast range & inward singularity pull!
-      dynamicSkills.push({
-        kind: 'gravityWell', elemId: el.id,
-        x: tx, z: tz, vx: 0, vz: 0,
-        radius: effRadius, impactForce: effForce,
-        strength: -effStr, heat: effHeat, frost: effFrost, snow: effSnow,
-        falloff: sk.falloff, cKind: effCKind === 0 ? 4 : effCKind,
-        age: 0, maxAge: Math.max(1.4, (sk.duration || 3.6) * (0.65 + 0.65 * chargeRatio)), rgb,
-      });
-    } else if (sk.type === 'projectile') {
-      const boltSpd = 28.0 + 8.0 * chargeRatio;
-      const travelDist = Math.min(maxRange, Math.max(5.0, dist));
-      dynamicSkills.push({
-        kind: 'projectile', elemId: el.id,
-        x: hero.x + dirX * 1.4, y: WF.terrainHeight(hero.x, hero.z) + 1.8, z: hero.z + dirZ * 1.4,
-        vx: dirX * boltSpd, vz: dirZ * boltSpd,
-        targetX: hero.x + dirX * travelDist, targetZ: hero.z + dirZ * travelDist,
-        radius: effRadius, strength: effStr, dmgScale: 1.5 + 1.4 * chargeRatio, impactForce: effForce,
-        heat: effHeat, frost: effFrost, snow: effSnow, falloff: sk.falloff, cKind: effCKind,
-        age: 0, maxAge: travelDist / boltSpd + 0.05, spin: 0, rgb,
-      });
-    } else if (sk.type === 'meteor') {
-      const gnd = WF.terrainHeight(tx, tz);
-      dynamicSkills.push({
-        kind: 'meteor', elemId: el.id,
-        x: tx - dirX * 5.0, y: gnd + 26.0, z: tz - dirZ * 5.0,
-        targetX: tx, targetZ: tz,
-        vx: dirX * 7.5, vy: -36.0, vz: dirZ * 7.5,
-        radius: effRadius, strength: effStr, visualScale: 1.55 + 1.45 * chargeRatio,
-        impactForce: effForce, liftRatio: 0.85, dmgScale: 3.4 + 2.8 * chargeRatio,
-        heat: effHeat, frost: effFrost, snow: effSnow, falloff: sk.falloff, cKind: effCKind,
-        age: 0, maxAge: 2.5, spin: 0, rgb,
-      });
-    } else if (sk.type === 'tornado') {
-      const dur = Math.max(1.0, sk.duration * (0.60 + 0.65 * chargeRatio));
-      const spd = (maxRange / Math.max(dur, 1.0)) * 1.05;
-      dynamicSkills.push({
-        kind: 'tornado', elemId: el.id,
-        x: hero.x + dirX * 2.8, z: hero.z + dirZ * 2.8,
-        vx: dirX * spd, vz: dirZ * spd,
-        radius: effRadius, strength: effStr, spread: sk.spread, visualScale: 0.62 + 0.72 * chargeRatio,
-        impactForce: effForce,
-        heat: effHeat, frost: effFrost, snow: effSnow, falloff: sk.falloff, cKind: effCKind,
-        age: 0, maxAge: dur, spin: 0, rgb,
-      });
-    } else if (sk.type === 'downpour') {
-      // 🌧️ [6] Sky Downpour / Weather-Area Archetype — 50% -> 150% area & cast range (ONLY Wind has wind force!)
-      const dur = Math.max(1.5, sk.duration * (0.75 + 0.45 * chargeRatio));
-      if (el.id === 'wind') {
-        dynamicSkills.push({
-          kind: 'downpourZone', subType: 'sandstorm', elemId: 'wind',
-          x: tx, z: tz, dirX, dirZ, radius: effRadius,
-          strength: effStr * 1.15, heat: 0, frost: 0, snow: 0, falloff: 0.72, cKind: 6.0,
-          age: 0, maxAge: dur, rgb: [0.95, 0.78, 0.40],
-        });
-      } else if (el.id === 'fire') {
-        const count = Math.round(4 + 6 * chargeRatio); // 4 meteors on tap -> 10 meteors at full charge!
-        for (let k = 0; k < count; k++) {
-          delayedActions.push({
-            delay: k * 0.34,
-            fn: () => {
-              const ang = Math.random() * Math.PI * 2;
-              const rr = Math.sqrt(Math.random()) * effRadius * 0.85;
-              const mx = tx + Math.cos(ang) * rr, mz = tz + Math.sin(ang) * rr;
-              const mg = WF.terrainHeight(mx, mz);
-              dynamicSkills.push({
-                kind: 'meteor', elemId: 'fire', noWind: true,
-                x: mx - 4.5, y: mg + 25.0, z: mz - 3.5,
-                targetX: mx, targetZ: mz, vx: 6.5, vy: -35.0, vz: 5.0,
-                radius: Math.max(6.5, effRadius * 0.52), strength: 0, visualScale: 1.4 + 1.1 * chargeRatio,
-                impactForce: effForce, liftRatio: 0.72, dmgScale: 2.6 + 1.8 * chargeRatio,
-                heat: 6.5, frost: 0, snow: 0, falloff: 0.68, cKind: 1.0,
-                age: 0, maxAge: 2.2, spin: 0, rgb: [1.0, 0.40, 0.12],
-              });
-            },
-          });
-        }
-      } else if (el.id === 'ice') {
-        dynamicSkills.push({
-          kind: 'downpourZone', subType: 'hailstorm', elemId: 'ice',
-          x: tx, z: tz, dirX, dirZ, radius: effRadius,
-          strength: 0, heat: 0, frost: 6.8, snow: 0.5, falloff: 0.72, cKind: 7.0,
-          age: 0, maxAge: dur, rgb: [0.48, 0.92, 1.0],
-        });
-      } else if (el.id === 'water') {
-        state.pendingBrushAction = 2;
-        state.pendingBrushPos = [tx, tz];
-        state.pendingBrushRad = effRadius;
-        dynamicSkills.push({
-          kind: 'downpourZone', subType: 'healingrain', elemId: 'water',
-          x: tx, z: tz, dirX, dirZ, radius: effRadius,
-          strength: 0, heat: 0, frost: 0, snow: 0, falloff: 0.85, cKind: 3.0,
-          age: 0, maxAge: dur, rgb: [0.36, 0.94, 0.68],
-        });
-      } else if (el.id === 'snow') {
-        dynamicSkills.push({
-          kind: 'downpourZone', subType: 'blizzard', elemId: 'snow',
-          x: tx, z: tz, dirX, dirZ, radius: effRadius,
-          strength: 0, heat: 0, frost: 0, snow: 2.2, falloff: 0.72, cKind: 5.0,
-          age: 0, maxAge: dur, rgb: [0.88, 0.96, 1.0],
-        });
-      } else if (el.id === 'lightning') {
-        // ⛈️ 雷 + 降雨 = 雷暴天劫 (Thunderstorm): ZERO wind force, rapid high-voltage sky lightning strikes!
-        dynamicSkills.push({
-          kind: 'downpourZone', subType: 'thunderstorm', elemId: 'lightning',
-          x: tx, z: tz, dirX, dirZ, radius: effRadius,
-          strength: 0, heat: 0, frost: 0, snow: 0, falloff: 0.75, cKind: 10.0,
-          impactForce: effForce, boltCd: 0.05,
-          age: 0, maxAge: dur, rgb: [0.80, 0.58, 1.0],
-        });
-      }
-    }
-
-    if (chargeRatio >= 0.95) {
-      const label = sk.type === 'downpour' ? DOWNPOUR_NAMES[el.id].name : `${el.name}·${sk.name}`;
-      showToast(`${el.icon} 满蓄力 150% 释放【${label}】(半径 ${effRadius.toFixed(1)}m · 射程 ${maxRange.toFixed(1)}m)`);
-    }
+    if (!HAS_SKILLS) return;
+    WF.Skills.cast(skillIdx, cursorX, cursorZ, chargeRatio, makePluginActionCtx());
   }
 
   // ===================== UI Construction & Event Bindings =====================
@@ -2543,6 +1651,14 @@
   const skillDescEl = document.getElementById('skill-desc');
 
   function renderSkillBar() {
+    if (!HAS_SKILLS || SKILLS.length === 0) {
+      if (skillBarEl) skillBarEl.style.display = 'none';
+      if (skillDescEl) skillDescEl.style.display = 'none';
+      document.getElementById('win-skill')?.classList.add('hidden');
+      document.querySelector('[data-win-toggle="win-skill"]')?.setAttribute('style', 'display:none');
+      document.querySelector('[data-mode="skill"]')?.setAttribute('style', 'display:none');
+      return;
+    }
     skillBarEl.innerHTML = '';
     const curEl = SKILL_ELEMENTS[state.activeElement] || SKILL_ELEMENTS[0];
 
@@ -2584,6 +1700,7 @@
   }
 
   function selectSkill(idx) {
+    if (!HAS_SKILLS || SKILLS.length === 0) return;
     cancelSkillCharge();
     state.activeSkill = idx % SKILLS.length;
     if (state.mode !== 'skill') setMode('skill');
@@ -2592,6 +1709,7 @@
   }
 
   function selectElement(idx) {
+    if (!HAS_SKILLS || SKILL_ELEMENTS.length === 0) return;
     state.activeElement = idx % SKILL_ELEMENTS.length;
     if (state.mode !== 'skill') setMode('skill');
     renderSkillBar();
@@ -2599,6 +1717,17 @@
   }
 
   function updateWeaponChargeBanner() {
+    if (!HAS_WEAPONS) {
+      document.querySelector('[data-mode="attack"]')?.setAttribute('style', 'display:none');
+      const heroWin = document.getElementById('win-hero');
+      if (heroWin) {
+        const cards = heroWin.querySelectorAll('.sub-card');
+        if (cards[0]) cards[0].style.display = 'none'; // Weapon/Mod/Enchant selector card
+        if (cards[2]) cards[2].style.display = 'none'; // Basic Attack params card
+        if (cards[3]) cards[3].style.display = 'none'; // Charged Attack banner card
+      }
+      return;
+    }
     const w = WEAPONS[state.weapon] || WEAPONS.sword;
     const mod = getActiveWeaponMod(w);
     const ench = ENCHANTS[state.weaponEnchant] || ENCHANTS[0];
@@ -2611,6 +1740,7 @@
   }
 
   function renderWeaponModBar() {
+    if (!HAS_WEAPONS) return;
     const bar = document.getElementById('weapon-mod-bar');
     if (!bar) return;
     const w = WEAPONS[state.weapon] || WEAPONS.sword;
@@ -2730,6 +1860,7 @@
   const rngSkFalloff = document.getElementById('rng-sk-falloff');
 
   function syncSkillConfigUI() {
+    if (!HAS_SKILLS || SKILLS.length === 0) return;
     const sk = SKILLS[state.activeSkill];
     const el = SKILL_ELEMENTS[state.activeElement] || SKILL_ELEMENTS[0];
     const noWindDownpour = sk.type === 'downpour' && el.id !== 'wind';
@@ -2880,6 +2011,16 @@
     const pill = document.querySelector(`[data-win-toggle="${winId}"]`);
     const minBtn = document.querySelector(`[data-win-min="${winId}"]`);
     if (!win) return;
+    // Keep missing hot-plug plugin windows & switcher pills cleanly hidden!
+    const disabled = (winId === 'win-skill' && !HAS_SKILLS)
+                  || (winId === 'win-attack' && !HAS_WEAPONS)
+                  || (winId === 'win-veg' && !HAS_VEG_ASSETS)
+                  || (winId === 'win-objects' && !HAS_PROPS);
+    if (disabled) {
+      win.classList.add('hidden');
+      if (pill) pill.style.display = 'none';
+      return;
+    }
     const isHidden = win.classList.contains('hidden');
     const isMin = win.classList.contains('minimized');
     if (minBtn) minBtn.textContent = isMin ? '+' : '—';
@@ -2969,13 +2110,40 @@
     state.shadowEnabled = !state.shadowEnabled;
     btnShadow.classList.toggle('on', state.shadowEnabled);
   }
+  const mobileBackdrop = document.getElementById('mobile-drawer-backdrop');
+  const mobTopPanelBtn = document.getElementById('mob-top-panel-btn');
+  function isMobileLayout() {
+    return window.innerWidth <= 900 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  }
+  function syncMobileLayoutClass() {
+    const mob = isMobileLayout();
+    document.body.classList.toggle('mobile-ui', mob);
+    if (mobileBackdrop) mobileBackdrop.classList.toggle('show', mob && !allDocksHidden);
+    if (mobTopPanelBtn) mobTopPanelBtn.classList.toggle('on', !allDocksHidden);
+  }
   function togglePanel() {
     allDocksHidden = !allDocksHidden;
     dockLeft.classList.toggle('all-hidden', allDocksHidden);
     dockRight.classList.toggle('all-hidden', allDocksHidden);
     btnPanel.classList.toggle('on', !allDocksHidden);
+    if (mobileBackdrop) mobileBackdrop.classList.toggle('show', isMobileLayout() && !allDocksHidden);
+    if (mobTopPanelBtn) mobTopPanelBtn.classList.toggle('on', !allDocksHidden);
   }
-  btnPanel.classList.add('on');
+  if (mobTopPanelBtn) mobTopPanelBtn.addEventListener('click', togglePanel);
+  if (mobileBackdrop) {
+    mobileBackdrop.addEventListener('click', () => { if (!allDocksHidden) togglePanel(); });
+  }
+  // Start with console drawer tucked away on phones so the 3D WebGPU world is immediately full-screen!
+  if (isMobileLayout()) {
+    allDocksHidden = true;
+    dockLeft.classList.add('all-hidden');
+    dockRight.classList.add('all-hidden');
+    btnPanel.classList.remove('on');
+  } else {
+    btnPanel.classList.add('on');
+  }
+  syncMobileLayoutClass();
+  window.addEventListener('resize', syncMobileLayoutClass);
   btnWindOv.addEventListener('click', toggleWindOverlay);
   btnChunkOv.addEventListener('click', toggleChunkOverlay);
   btnShadow.addEventListener('click', toggleShadow);
@@ -3028,53 +2196,66 @@
     syncConsolePill(winId);
   }
 
+  // Bind Core Services (PhysicsService, ObstacleService, CombatService) for zero-coupling plugin access!
+  WF.Services.obstacles.bind({
+    resolveCircle: resolveObstacleCircle,
+    steerAround: steerAroundObstacles,
+    raycastSegment: raycastObstacleSegment,
+  });
+  WF.Services.physics.registerImpulseHandler(applyWorldImpactImpulse);
+
+  const hostAPI = {
+    uploadMesh,
+    showToast,
+    triggerHeroHit,
+    registerConsoleWin,
+    resolveObstacleCircle,
+    steerAroundObstacles,
+    raycastObstacleSegment,
+    dataChannel: WF.DataChannel,
+    services: WF.Services,
+    getHeroPos: () => ({ x: hero.x, y: WF.terrainHeight(hero.x, hero.z), z: hero.z }),
+    // Lets Colossal Boss footsteps, bull-charges, leap-slams & Elite attacks physically smash trees via ActionChannel!
+    smashEnvironment: (x, z, radius, dirX = 0, dirZ = 1, dmg = 3.5, enchant = 0) => {
+      WF.DataChannel.pushAttack(x, z, radius, dirX, dirZ, -1.1, dmg, enchant);
+      hitBiomePropsWithSlash(x, z, radius, dirX, dirZ, -1.1, dmg, 1.5);
+    },
+    emitBurst: (x, y, z, r, g, b, count, kind = 5.0) => {
+      const arr = new Float32Array(count * 12);
+      for (let i = 0; i < count; i++) {
+        const base = i * 12;
+        const a = Math.random() * Math.PI * 2;
+        const spd = 2.5 + Math.random() * 6.5;
+        arr[base + 0] = x + (Math.random() - 0.5) * 0.8;
+        arr[base + 1] = y + Math.random() * 0.8;
+        arr[base + 2] = z + (Math.random() - 0.5) * 0.8;
+        arr[base + 3] = 0.7 + Math.random() * 1.1;
+        arr[base + 4] = Math.cos(a) * spd;
+        arr[base + 5] = 3.0 + Math.random() * 5.5;
+        arr[base + 6] = Math.sin(a) * spd;
+        arr[base + 7] = 0.09 + Math.random() * 0.09;
+        arr[base + 8] = r; arr[base + 9] = g; arr[base + 10] = b; arr[base + 11] = kind;
+      }
+      const baseSlot = 24576 + (cpuDebrisCursor % 4096);
+      const fit = Math.min(count, 28672 - baseSlot);
+      device.queue.writeBuffer(particleBuf, baseSlot * 48, arr, 0, fit * 12);
+      cpuDebrisCursor = (cpuDebrisCursor + count) % 4096;
+    },
+  };
+
   if (WF.Monsters) {
-    WF.Monsters.init({
-      uploadMesh,
-      showToast,
-      triggerHeroHit,
-      registerConsoleWin,
-      resolveObstacleCircle,
-      steerAroundObstacles,
-      raycastObstacleSegment,
-      getHeroPos: () => ({ x: hero.x, y: WF.terrainHeight(hero.x, hero.z), z: hero.z }),
-      // Lets Colossal Boss footsteps, bull-charges, leap-slams & Elite attacks physically smash trees into rolling logs!
-      smashEnvironment: (x, z, radius, dirX = 0, dirZ = 1, dmg = 3.5, enchant = 0) => {
-        if (state.pendingBrushAction === 0) {
-          state.pendingBrushAction = 4;
-          state.pendingBrushPos = [x, z];
-          state.pendingBrushRad = radius;
-          state.pendingAttack = { dirX, dirZ, cosHalf: -1.1, dmgScale: dmg, enchant };
-        }
-        hitBiomePropsWithSlash(x, z, radius, dirX, dirZ, -1.1, dmg, 1.5);
-      },
-      emitBurst: (x, y, z, r, g, b, count, kind = 5.0) => {
-        const arr = new Float32Array(count * 12);
-        for (let i = 0; i < count; i++) {
-          const base = i * 12;
-          const a = Math.random() * Math.PI * 2;
-          const spd = 2.5 + Math.random() * 6.5;
-          arr[base + 0] = x + (Math.random() - 0.5) * 0.8;
-          arr[base + 1] = y + Math.random() * 0.8;
-          arr[base + 2] = z + (Math.random() - 0.5) * 0.8;
-          arr[base + 3] = 0.7 + Math.random() * 1.1;
-          arr[base + 4] = Math.cos(a) * spd;
-          arr[base + 5] = 3.0 + Math.random() * 5.5;
-          arr[base + 6] = Math.sin(a) * spd;
-          arr[base + 7] = 0.09 + Math.random() * 0.09;
-          arr[base + 8] = r; arr[base + 9] = g; arr[base + 10] = b; arr[base + 11] = kind;
-        }
-        const baseSlot = 24576 + (cpuDebrisCursor % 4096);
-        const fit = Math.min(count, 28672 - baseSlot);
-        device.queue.writeBuffer(particleBuf, baseSlot * 48, arr, 0, fit * 12);
-        cpuDebrisCursor = (cpuDebrisCursor + count) % 4096;
-      },
-    });
+    WF.Monsters.init(hostAPI);
+    WF.Services.combat.bind(WF.Monsters);
     // Populate monsters for the initially loaded 5x5 chunks around origin
     for (let cid = 0; cid < C.CHUNK_COUNT; cid++) {
       const b = chunkBounds[cid];
       if (b) WF.Monsters.onChunkLoaded(cid, b.cx, b.cz, worldSeed);
     }
+  }
+  WF.Registry.initAll(hostAPI);
+  for (let cid = 0; cid < C.CHUNK_COUNT; cid++) {
+    const b = chunkBounds[cid];
+    if (b) WF.Registry.onChunkLoaded(cid, b.cx, b.cz, worldSeed);
   }
 
   // Interactive Wind Compass Canvas
@@ -3321,7 +2502,7 @@
   });
   document.getElementById('chk-fire-spread').addEventListener('change', (e) => { state.fireSpread = e.target.checked; });
   document.getElementById('btn-heal-all').addEventListener('click', () => {
-    state.pendingBrushAction = 3; // Global heal & regrow
+    WF.DataChannel.pushHealAll(); // Global heal & regrow via ActionChannel
     showToast('🌱 全局植被已复苏并解冻！');
   });
   document.getElementById('btn-regen-pcg').addEventListener('click', () => {
@@ -3438,11 +2619,11 @@
     else if (e.key === '0') { selectElement(3); }
     else if (e.key === '-' || e.key === '_') { selectElement(4); }
     else if (e.key === '=' || e.key === '+') { selectElement(5); }
-    else if (k === 'z') {
+    else if (k === 'z' && HAS_WEAPONS && WEAPON_KEYS.length > 0) {
       const nextIdx = (WEAPON_KEYS.indexOf(state.weapon) + 1) % WEAPON_KEYS.length;
       selectWeapon(WEAPON_KEYS[nextIdx]);
     }
-    else if (k === 'x') {
+    else if (k === 'x' && HAS_WEAPONS) {
       selectEnchant((state.weaponEnchant + 1) % ENCHANTS.length);
     }
     else if (k === 'q') setMode('skill');
@@ -3475,12 +2656,195 @@
     updateCursorWorld();
   }
 
+  // ===================== Mobile Virtual Joystick, ARPG Buttons & 2-Finger Pinch-to-Zoom =====================
+  const joyInput = { active: false, pointerId: -1, x: 0, z: 0 };
+  const mobHoldState = { skillBtn: false, attackBtn: false };
+  const activeCanvasTouches = new Map();
+  let pinchStartDist = 0, pinchStartZoom = 1.0;
+
+  function getMobileAimWorld(preferDist = 12.0) {
+    // Auto-lock nearest living monster within range for crisp mobile ARPG feel; otherwise aim ahead along hero.yaw!
+    let best = null, bestD = preferDist + 8.0;
+    const mobs = WF.Monsters?.active;
+    if (mobs && mobs.length > 0) {
+      for (let i = 0; i < mobs.length; i++) {
+        const m = mobs[i];
+        if (m.state === 'ragdoll') continue;
+        const d = Math.hypot(m.x - hero.x, m.z - hero.z);
+        if (d < bestD) { bestD = d; best = m; }
+      }
+    }
+    if (best) return { x: best.x, z: best.z };
+    const fX = Math.sin(hero.yaw), fZ = Math.cos(hero.yaw);
+    return { x: hero.x + fX * preferDist, z: hero.z + fZ * preferDist };
+  }
+
+  const joyZone = document.getElementById('joy-zone');
+  const joyKnob = document.getElementById('joy-knob');
+  if (joyZone && joyKnob) {
+    const updateJoy = (clientX, clientY) => {
+      const rect = joyZone.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const maxR = rect.width * 0.36;
+      const dx = clientX - cx, dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      const clamped = Math.min(dist, maxR);
+      const nx = dist > 1 ? dx / dist : 0;
+      const ny = dist > 1 ? dy / dist : 0;
+      joyKnob.style.transform = `translate(${(nx * clamped).toFixed(1)}px, ${(ny * clamped).toFixed(1)}px)`;
+      const mag = clamped / maxR;
+      joyInput.x = mag > 0.12 ? nx * mag : 0;
+      joyInput.z = mag > 0.12 ? ny * mag : 0;
+    };
+    const resetJoy = () => {
+      joyInput.active = false; joyInput.pointerId = -1; joyInput.x = 0; joyInput.z = 0;
+      joyZone.classList.remove('active');
+      joyKnob.style.transform = 'translate(0px, 0px)';
+    };
+    joyZone.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      joyInput.active = true; joyInput.pointerId = e.pointerId;
+      joyZone.classList.add('active');
+      joyZone.setPointerCapture(e.pointerId);
+      updateJoy(e.clientX, e.clientY);
+    });
+    joyZone.addEventListener('pointermove', (e) => {
+      if (!joyInput.active || e.pointerId !== joyInput.pointerId) return;
+      e.preventDefault();
+      updateJoy(e.clientX, e.clientY);
+    });
+    joyZone.addEventListener('pointerup', (e) => { if (e.pointerId === joyInput.pointerId) resetJoy(); });
+    joyZone.addEventListener('pointercancel', (e) => { if (e.pointerId === joyInput.pointerId) resetJoy(); });
+  }
+
+  // Mobile Action Buttons (respect hot-pluggable plugins cleanly!)
+  const mobBtnAttack  = document.getElementById('mob-btn-attack');
+  const mobBtnSkill   = document.getElementById('mob-btn-skill');
+  const mobBtnDash    = document.getElementById('mob-btn-dash');
+  const mobBtnWeapon  = document.getElementById('mob-btn-weapon');
+  const mobBtnEnchant = document.getElementById('mob-btn-enchant');
+
+  if (!HAS_WEAPONS) {
+    if (mobBtnAttack)  mobBtnAttack.style.display  = 'none';
+    if (mobBtnWeapon)  mobBtnWeapon.style.display  = 'none';
+    if (mobBtnEnchant) mobBtnEnchant.style.display = 'none';
+  }
+  if (!HAS_SKILLS && mobBtnSkill) mobBtnSkill.style.display = 'none';
+
+  if (mobBtnAttack && HAS_WEAPONS) {
+    const releaseMobAtk = () => {
+      mobBtnAttack.classList.remove('pressed');
+      if (!mobHoldState.attackBtn) return;
+      mobHoldState.attackBtn = false;
+      const elapsed = state.basicAttack.chargeElapsed;
+      state.basicAttack.charging = false;
+      state.basicAttack.chargeButton = -1;
+      state.basicAttack.chargeElapsed = 0;
+      const aim = getMobileAimWorld(10.0);
+      pointer.worldX = aim.x; pointer.worldZ = aim.z; pointer.valid = true;
+      if (elapsed >= 0.24) {
+        const ratio = Math.min(1.0, elapsed / Math.max(0.3, state.basicAttack.chargeDuration));
+        triggerChargedAttack(aim.x, aim.z, ratio);
+      } else {
+        triggerBasicAttack(aim.x, aim.z);
+      }
+    };
+    mobBtnAttack.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      mobBtnAttack.setPointerCapture(e.pointerId);
+      mobBtnAttack.classList.add('pressed');
+      mobHoldState.attackBtn = true;
+      const aim = getMobileAimWorld(10.0);
+      pointer.worldX = aim.x; pointer.worldZ = aim.z; pointer.valid = true;
+      state.basicAttack.charging = true;
+      state.basicAttack.chargeButton = 99;
+      state.basicAttack.chargeElapsed = 0;
+    });
+    mobBtnAttack.addEventListener('pointerup', releaseMobAtk);
+    mobBtnAttack.addEventListener('pointercancel', releaseMobAtk);
+  }
+
+  if (mobBtnSkill && HAS_SKILLS) {
+    const releaseMobSkill = () => {
+      mobBtnSkill.classList.remove('pressed');
+      if (!mobHoldState.skillBtn) return;
+      mobHoldState.skillBtn = false;
+      const wasActive = state.skillCharge.active;
+      const elapsed = state.skillCharge.elapsed;
+      const skIdx = state.skillCharge.skillIdx;
+      state.skillCharge.active = false;
+      state.skillCharge.elapsed = 0;
+      state.skillCharge.canceled = false;
+      if (wasActive) {
+        const ratio = elapsed < 0.12 ? 0.0 : Math.min(1.0, (elapsed - 0.12) / Math.max(0.25, state.skillCharge.maxDur - 0.12));
+        const aim = getMobileAimWorld(14.0);
+        triggerSkillWithCharge(skIdx, aim.x, aim.z, ratio);
+      }
+    };
+    mobBtnSkill.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      mobBtnSkill.setPointerCapture(e.pointerId);
+      mobBtnSkill.classList.add('pressed');
+      mobHoldState.skillBtn = true;
+      const aim = getMobileAimWorld(14.0);
+      pointer.worldX = aim.x; pointer.worldZ = aim.z; pointer.valid = true;
+      state.skillCharge.active = true;
+      state.skillCharge.skillIdx = state.activeSkill;
+      state.skillCharge.elapsed = 0;
+      state.skillCharge.canceled = false;
+      hero.vx *= 0.15; hero.vz *= 0.15;
+    });
+    mobBtnSkill.addEventListener('pointerup', releaseMobSkill);
+    mobBtnSkill.addEventListener('pointercancel', releaseMobSkill);
+  }
+
+  if (mobBtnDash) {
+    mobBtnDash.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      cancelSkillCharge('🚫 冲刺打断蓄力，施法已取消');
+      const jLen = Math.hypot(joyInput.x, joyInput.z);
+      hero.dashDirX = jLen > 0.15 ? joyInput.x / jLen : Math.sin(hero.yaw);
+      hero.dashDirZ = jLen > 0.15 ? joyInput.z / jLen : Math.cos(hero.yaw);
+      hero.dashTimer = 0.38;
+    });
+  }
+  if (mobBtnWeapon && HAS_WEAPONS) {
+    mobBtnWeapon.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const nextIdx = (WEAPON_KEYS.indexOf(state.weapon) + 1) % WEAPON_KEYS.length;
+      selectWeapon(WEAPON_KEYS[nextIdx]);
+    });
+  }
+  if (mobBtnEnchant && HAS_WEAPONS) {
+    mobBtnEnchant.addEventListener('click', (e) => {
+      e.stopPropagation();
+      selectEnchant((state.weaponEnchant + 1) % ENCHANTS.length);
+    });
+  }
+
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') {
+      activeCanvasTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activeCanvasTouches.size === 2) {
+        // 2-Finger Pinch-to-Zoom starts: cleanly cancel any accidental single-finger cast/charge!
+        cancelSkillCharge();
+        state.basicAttack.charging = false;
+        pointer.down = false;
+        draggingObj = null;
+        const pts = Array.from(activeCanvasTouches.values());
+        pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+        pinchStartZoom = state.zoom;
+        return;
+      }
+      if (activeCanvasTouches.size > 2) return;
+    }
     updatePointerNDC(e);
-    // Right-click starts Basic Attack / Hold-to-Charge immediately from ANY mode!
+    // Right-click starts Basic Attack / Hold-to-Charge immediately from ANY mode (when Weapons plugin loaded!)
     if (e.button === 2) {
+      if (!HAS_WEAPONS) return;
       state.basicAttack.charging = true;
       state.basicAttack.chargeButton = 2;
       state.basicAttack.chargeElapsed = 0;
@@ -3492,6 +2856,7 @@
     canvas.setPointerCapture(e.pointerId);
 
     if (state.mode === 'attack') {
+      if (!HAS_WEAPONS) return;
       state.basicAttack.charging = true;
       state.basicAttack.chargeButton = 0;
       state.basicAttack.chargeElapsed = 0;
@@ -3508,6 +2873,7 @@
         refreshObjectUI();
       }
     } else if (state.mode === 'skill') {
+      if (!HAS_SKILLS) return;
       // All 6 skills use Hold-to-Charge Release (Tap = 50% radius/range -> Full Charge = 150% radius/range; moving cancels cast!)
       state.skillCharge.active = true;
       state.skillCharge.skillIdx = state.activeSkill;
@@ -3519,13 +2885,22 @@
       addVegetationAt(pointer.worldX, pointer.worldZ, state.brushRadius, state.brushSpecies);
       pointer.paintCooldown = 0.08;
     } else if (state.mode === 'remove') {
-      state.pendingBrushAction = 1;
-      state.pendingBrushPos = [pointer.worldX, pointer.worldZ];
-      state.pendingBrushRad = state.brushRadius;
+      WF.DataChannel.pushRemove(pointer.worldX, pointer.worldZ, state.brushRadius);
     }
   });
 
   canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch' && activeCanvasTouches.has(e.pointerId)) {
+      activeCanvasTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activeCanvasTouches.size === 2 && pinchStartDist > 0) {
+        const pts = Array.from(activeCanvasTouches.values());
+        const dNow = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+        state.zoom = Math.max(0.65, Math.min(2.4, pinchStartZoom * (pinchStartDist / dNow)));
+        rngZoom.value = state.zoom;
+        document.getElementById('val-zoom').textContent = `${state.zoom.toFixed(2)}×`;
+        return;
+      }
+    }
     updatePointerNDC(e);
     if (draggingObj && pointer.down) {
       const nx = pointer.worldX;
@@ -3537,7 +2912,11 @@
     }
   });
 
-  canvas.addEventListener('pointerup', (e) => {
+  const handleCanvasPointerEnd = (e) => {
+    if (e.pointerType === 'touch') {
+      activeCanvasTouches.delete(e.pointerId);
+      if (activeCanvasTouches.size < 2) pinchStartDist = 0;
+    }
     if (e.button === 0 && (state.skillCharge.active || state.skillCharge.canceled)) {
       const wasActive = state.skillCharge.active;
       const elapsed = state.skillCharge.elapsed;
@@ -3565,10 +2944,12 @@
         triggerBasicAttack(pointer.worldX, pointer.worldZ);
       }
     }
-    if (e.button === 0) pointer.down = false;
+    if (e.button === 0 || e.pointerType === 'touch') pointer.down = false;
     draggingObj = null;
     if (state.mode === 'drag') canvas.style.cursor = 'grab';
-  });
+  };
+  canvas.addEventListener('pointerup', handleCanvasPointerEnd);
+  canvas.addEventListener('pointercancel', handleCanvasPointerEnd);
 
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -3579,6 +2960,8 @@
 
   renderSkillBar();
   syncSkillConfigUI();
+  syncAllConsolePills();
+  if (!HAS_SKILLS && state.mode === 'skill') setMode(HAS_WEAPONS ? 'attack' : HAS_PROPS ? 'drag' : 'none');
   drawWindCompass();
   refreshObjectUI();
 
@@ -3642,14 +3025,23 @@
       fpsAccum = 0; fpsFrames = 0; fpsDisplayTimer = 0;
     }
 
-    // 1. Hero Movement (WASD / Arrows / Shift / Space Dash)
-    let moveX = 0, moveZ = 0;
+    // 1. Hero Movement (WASD / Arrows / Mobile Virtual Analog Joystick / Shift / Space Dash)
+    let moveX = joyInput.x, moveZ = joyInput.z;
     if (keys['w'] || keys['arrowup'])    moveZ -= 1;
     if (keys['s'] || keys['arrowdown'])  moveZ += 1;
     if (keys['a'] || keys['arrowleft'])  moveX -= 1;
     if (keys['d'] || keys['arrowright']) moveX += 1;
     const mLen = Math.hypot(moveX, moveZ);
-    if (mLen > 0.01) { moveX /= mLen; moveZ /= mLen; }
+    if (mLen > 1.0) { moveX /= mLen; moveZ /= mLen; }
+
+    // Keep live mobile auto-aim telegraph updated while holding virtual skill/attack button!
+    if (mobHoldState.skillBtn && state.skillCharge.active) {
+      const aim = getMobileAimWorld(14.0);
+      pointer.worldX = aim.x; pointer.worldZ = aim.z; pointer.valid = true;
+    } else if (mobHoldState.attackBtn && state.basicAttack.charging) {
+      const aim = getMobileAimWorld(10.0);
+      pointer.worldX = aim.x; pointer.worldZ = aim.z; pointer.valid = true;
+    }
 
     if (state.basicAttack.timer > 0) state.basicAttack.timer = Math.max(0, state.basicAttack.timer - dt);
 
@@ -3735,9 +3127,7 @@
           pointer.paintCooldown = 0.08;
         }
       } else if (state.mode === 'remove') {
-        state.pendingBrushAction = 1;
-        state.pendingBrushPos = [pointer.worldX, pointer.worldZ];
-        state.pendingBrushRad = state.brushRadius;
+        WF.DataChannel.pushRemove(pointer.worldX, pointer.worldZ, state.brushRadius);
       }
     }
 
@@ -3948,12 +3338,7 @@
           ds.hitStepTimer -= dt;
           if (ds.hitStepTimer <= 0) {
             ds.hitStepTimer = 0.055;
-            if (state.pendingBrushAction === 0) {
-              state.pendingBrushAction = 4;
-              state.pendingBrushPos = [ds.x, ds.z];
-              state.pendingBrushRad = ds.radius;
-              state.pendingAttack = { dirX: ds.dirX, dirZ: ds.dirZ, cosHalf: -1.1, dmgScale: ds.dmgScale * 0.7, enchant: ds.enchantId || 0 };
-            }
+            WF.DataChannel.pushAttack(ds.x, ds.z, ds.radius, ds.dirX, ds.dirZ, -1.1, ds.dmgScale * 0.7, ds.enchantId || 0);
             hitBiomePropsWithSlash(ds.x, ds.z, ds.radius, ds.dirX, ds.dirZ, -1.1, ds.dmgScale * 0.7, 1.3);
           }
         }
@@ -3963,12 +3348,7 @@
         if (expired) {
           if (!ds.boomerang) {
             const ix = ds.x, iz = ds.z;
-            if (state.pendingBrushAction === 0) {
-              state.pendingBrushAction = 4;
-              state.pendingBrushPos = [ix, iz];
-              state.pendingBrushRad = ds.radius;
-              state.pendingAttack = { dirX: ds.dirX, dirZ: ds.dirZ, cosHalf: -1.1, dmgScale: ds.dmgScale, enchant: ds.enchantId || 0 };
-            }
+            WF.DataChannel.pushAttack(ix, iz, ds.radius, ds.dirX, ds.dirZ, -1.1, ds.dmgScale, ds.enchantId || 0);
             hitBiomePropsWithSlash(ix, iz, ds.radius, ds.dirX, ds.dirZ, -1.1, ds.dmgScale, ds.grenade ? 2.2 : 1.2);
             const wpnImpactForce = Math.round((ds.grenade ? 11500 : ds.isCharged ? 4800 : 1200) * Math.max(0.6, ds.dmgScale || 1.0));
             const wpnLift = ds.grenade ? 0.68 : 0.35;
@@ -4030,10 +3410,7 @@
           // ☄️ Projectile Impact Detonation! (Note: offensive Water Splash does NOT regrow forest — only [6]天降+水 does!)
           const ix = ds.x, iz = ds.z;
           if (ds.fromStaff) {
-            state.pendingBrushAction = 4;
-            state.pendingBrushPos = [ix, iz];
-            state.pendingBrushRad = ds.radius;
-            state.pendingAttack = { dirX: 0, dirZ: 1, cosHalf: -1.1, dmgScale: ds.dmgScale || 1.2, enchant: ds.enchantId || 0 };
+            WF.DataChannel.pushAttack(ix, iz, ds.radius, 0, 1, -1.1, ds.dmgScale || 1.2, ds.enchantId || 0);
             hitBiomePropsWithSlash(ix, iz, ds.radius, 0, 1, -1.1, ds.dmgScale || 1.2, 1.3);
           }
           const projForce = ds.impactForce || 4800;
@@ -4072,11 +3449,8 @@
           const mForce = ds.impactForce || 38000;
           const mLift = ds.liftRatio || 0.85;
           camShake = Math.max(camShake, Math.min(0.65, 0.24 + mForce / 140000));
-          state.pendingBrushAction = 4;
-          state.pendingBrushPos = [ix, iz];
-          state.pendingBrushRad = ds.radius * 0.78;
           const mEnch = ds.elemId === 'lightning' ? 5 : ds.elemId === 'fire' ? 1 : ds.elemId === 'ice' ? 2 : 0;
-          state.pendingAttack = { dirX: 0, dirZ: 1, cosHalf: -1.1, dmgScale: ds.dmgScale || 4.5, enchant: mEnch };
+          WF.DataChannel.pushAttack(ix, iz, ds.radius * 0.78, 0, 1, -1.1, ds.dmgScale || 4.5, mEnch, mForce);
           hitBiomePropsWithSlash(ix, iz, ds.radius * 0.85, 0, 1, -1.1, ds.dmgScale || 4.5, 2.2);
           // 🪨 Seismic Meteor Crater Catapult: blasts crates, 260kg iron boxes, 360kg boulders, Elites & even 9-ton Boss corpses!
           applyWorldImpactImpulse(ix, iz, ds.radius * 1.10, mForce, mLift, 'radial');
@@ -4120,10 +3494,8 @@
         }
       } else if (ds.kind === 'downpourZone') {
         // Periodic ticks for [6] Downpour Weather Zones (Healing Rain, Hailstorm, Blizzard, Thunderstorm!)
-        if (ds.subType === 'healingrain' && frameCounter % 18 === 0 && state.pendingBrushAction === 0) {
-          state.pendingBrushAction = 2;
-          state.pendingBrushPos = [ds.x, ds.z];
-          state.pendingBrushRad = ds.radius;
+        if (ds.subType === 'healingrain' && frameCounter % 18 === 0) {
+          WF.DataChannel.pushNatureRegrow(ds.x, ds.z, ds.radius);
         } else if (ds.subType === 'hailstorm' && frameCounter % 16 === 0) {
           WF.Monsters?.onPlayerAttack?.({
             x: ds.x, z: ds.z, dirX: 0, dirZ: 1, radius: ds.radius * 0.9, cosHalf: -1.1,
@@ -4248,29 +3620,9 @@
       }
     }
 
-    // Interactive 3D Object Emitters (plus Red-Hot Metal Crate heat radiation!)
-    for (const obj of interactiveObjects) {
-      if (!obj.enabled) continue;
-      const y = WF.terrainHeight(obj.x, obj.z) + 1.2;
-      if (obj.kind === 'fan') {
-        const a = (obj.angle * Math.PI) / 180;
-        pushEmitter(obj.x, y, obj.z, obj.radius, Math.cos(a), Math.sin(a), obj.strength * 1.45, 0.0, 0, 0, 0.30, 0.85, 0);
-      } else if (obj.kind === 'vortex') {
-        pushEmitter(obj.x, y, obj.z, obj.radius, 0, 0, obj.strength * 1.5, 1.0, 0, 0, 1.15, 0.85, 4);
-      } else if (obj.kind === 'fire') {
-        pushEmitter(obj.x, y, obj.z, obj.radius, 0, 0, obj.strength * 0.45, 2.0, 3.8, 0, 0, 1.1, 1);
-      } else if (obj.kind === 'frost') {
-        pushEmitter(obj.x, y, obj.z, obj.radius, 0, 0, obj.strength * 0.35, 2.0, 0, 4.4, 0, 1.0, 2);
-      } else if (obj.kind === 'orb') {
-        const spd = Math.hypot(obj.vx, obj.vz);
-        if (spd > 0.25) {
-          pushEmitter(obj.x, y, obj.z, obj.radius, obj.vx, obj.vz, obj.strength * 1.4, 3.0, 0, 0, 0, 1.0, -1.0);
-        }
-      } else if (obj.kind === 'crate' && (obj.burning || 0) >= 0.25) {
-        pushEmitter(obj.x, obj.y || y, obj.z, 4.8, 0, 0, 2.5, 2.0, 3.0, 0, 0, 1.0, 1);
-      } else if (obj.kind === 'metalcrate' && (obj.hotMetal || 0) >= 0.45) {
-        pushEmitter(obj.x, obj.y || y, obj.z, 3.8, 0, 0, 1.0, 2.0, 2.2 * obj.hotMetal, 0, 0, 1.1, 1);
-      }
+    // Interactive 3D Object & Streamed Biome Prop Emitters (delegated to hot-pluggable plugins/props.js!)
+    if (HAS_PROPS) {
+      WF.Props.emitEmitters({ interactiveObjects, chunkProps, hero, pushEmitter, C });
     }
 
     // Charging Gather-Wind Emitter: pulls nearby grass & air dust inward while Hero charges Basic Attack!
@@ -4278,21 +3630,6 @@
       const cRad = atk.radius * (1.0 + (atk.chargeRadMult - 1.0) * chargeRatio);
       const cKind = atk.chargeEffect === 'fireCleave' ? 1 : atk.chargeEffect === 'frostShatter' ? 2 : atk.chargeEffect === 'gravityVortex' ? 4 : 0;
       pushEmitter(hero.x, heroY + 1.0, hero.z, cRad, 0, 0, -16.0 * chargeRatio, 2.0, 0, 0, 0, 0.85, cKind);
-    }
-
-    // Streamed Biome Props that radiate heat (Lava Rocks, Volcanic Spires & Burning Flammable Props!)
-    for (let cid = 0; cid < C.CHUNK_COUNT; cid++) {
-      const list = chunkProps[cid];
-      if (!list || list.length === 0) continue;
-      for (const p of list) {
-        if (!p.alive) continue;
-        if (Math.hypot(p.x - hero.x, p.z - hero.z) > 42) continue;
-        if ((p.kind === 'lavarock' || p.kind === 'volcanicspire') && p.cooled < 0.5) {
-          pushEmitter(p.x, p.y, p.z, 5.0, 0, 0, 2.0, 2.0, 2.4, 0, 0, 1.1, 1);
-        } else if (p.flammable && p.burning >= 0.25) {
-          pushEmitter(p.x, p.y, p.z, 4.4, 0, 0, 2.5, 2.0, 3.2, 0, 0, 1.0, 1);
-        }
-      }
     }
 
     // Update Optional Hot-Pluggable Monsters Module (AI, Boss Mechanics, Ragdolls & Monster Skill Emitters!)
@@ -4599,7 +3936,11 @@
       }
     }
 
-    // 7. Upload SimUniforms (u8 carries Global Weather Mode, Coverage & Weapon Enchantment!)
+    // 7. Flush Niagara-Style GPU ActionChannel (up to 64 concurrent spatial actions/frame!) & Upload SimUniforms
+    const actionCount = WF.DataChannel.flushToFloat32(actionChannelCPU);
+    if (actionCount > 0) {
+      device.queue.writeBuffer(actionChannelBuf, 0, actionChannelCPU, 0, actionCount * WF.DataChannel.ACTION_FLOATS);
+    }
     simUniformData.set([
       simTime, dt, C.WORLD_SIZE, C.HALF_WORLD,
       gwDirX, gwDirZ, state.windSpeed, state.windGust,
@@ -4607,12 +3948,11 @@
       gridShiftX, gridShiftZ, emitterCount, state.fireSpread ? 1.0 : 0.0,
       hero.x, heroY, hero.z, heroSpeed,
       state.burnDuration, state.regrowDuration, state.freezeDuration, C.TOTAL_VEG_CAPACITY,
-      state.pendingBrushPos[0], state.pendingBrushPos[1], state.pendingBrushRad, state.pendingBrushAction,
-      state.pendingAttack.dirX, state.pendingAttack.dirZ, state.pendingAttack.cosHalf, state.pendingAttack.dmgScale,
-      state.weatherMode, state.weatherAccum, state.pendingAttack.enchant || 0, 0,
+      0, 0, 0, actionCount,
+      0, 0, -1.1, 1.0,
+      state.weatherMode, state.weatherAccum, 0, 0,
     ]);
     device.queue.writeBuffer(simUniformBuf, 0, simUniformData);
-    state.pendingBrushAction = 0; // consumed for this frame
 
     // 8. Chunk Frustum Culling (Partitioned Rendering — 64 Chunks)
     const frustumPlanes = M.extractFrustumPlanes(cam.viewProj);
@@ -4714,7 +4054,7 @@
       curRad = state.basicAttack.radius;
       curCol = [1.0, 0.82, 0.34, 0.82];
       renderUFloat.set([hero.x, hero.z, curRad, 4], 52);
-    } else if (state.mode === 'skill') {
+    } else if (state.mode === 'skill' && HAS_SKILLS && SKILLS[state.activeSkill]) {
       const sk = SKILLS[state.activeSkill];
       const el = SKILL_ELEMENTS[state.activeElement] || SKILL_ELEMENTS[0];
       const rgb = el.id === 'wind' ? sk.rgb : el.rgb;
@@ -4768,7 +4108,7 @@
     };
 
     // Hero Prop (with weapon-specific spin & charging coiled stance!)
-    const activeSk = SKILLS[state.activeSkill];
+    const activeSk = SKILLS[state.activeSkill] || { rgb: [0.48, 0.90, 1.0] };
     const enchObj = ENCHANTS[state.weaponEnchant] || ENCHANTS[0];
     const isChg = chargeRatio > 0.02;
     const pulseChg = isChg ? (0.85 + 0.15 * Math.sin(simTime * (12 + chargeRatio * 18))) : 1.0;
@@ -4798,9 +4138,9 @@
       true, false
     );
 
-    // Hero Equipped 3D Weapon(s) with DISTINCT Per-Weapon Poses & Attack Animations!
-    const wpnKey = state.weapon;
-    const wpnMesh = weaponMeshes[wpnKey] || weaponMeshes.sword;
+    // Hero Equipped 3D Weapon(s) — cleanly skipped when hot-pluggable weapons.js is removed!
+    const wpnKey = HAS_WEAPONS ? state.weapon : '__unarmed__';
+    const wpnMesh = HAS_WEAPONS ? (weaponMeshes[wpnKey] || weaponMeshes.sword) : null;
     const swingT = state.weaponSwingTimer > 0 ? (1.0 - state.weaponSwingTimer / Math.max(0.08, state.weaponSwingDur)) : 0;
     const swSin = Math.sin(swingT * Math.PI);
     const handCos = Math.cos(heroRenderYaw), handSin = Math.sin(heroRenderYaw);
@@ -4888,106 +4228,11 @@
       );
     }
 
-    // Render Streamed Biome-Specific Interactive 3D Props (Tumbleweeds, Snowballs, Lava Rocks, Spore Pods, Mossy Boulders!)
-    for (let i = 0; i < visibleChunks.length; i++) {
-      const list = chunkProps[visibleChunks[i]];
-      if (!list || list.length === 0) continue;
-      for (const p of list) {
-        if (!p.alive) continue;
-        const mesh = biomePropMeshes[p.kind];
-        if (!mesh) continue;
-        const sc = p.scale * (1.0 - p.melt * 0.72);
-        if (sc <= 0.1) continue;
-
-        let tint = [1, 1, 1, 1];
-        let accent = [0, 0, 0, 0];
-        if (p.flammable && p.burning > 0.1) {
-          const pulse = 0.8 + 0.2 * Math.sin(simTime * 16 + p.x);
-          tint = [1.0 + p.burning * 0.4 * pulse, Math.max(0.2, 0.7 - p.burning * 0.45), 0.15, 1];
-          accent = [1.0, 0.48, 0.08, p.burning * pulse];
-        } else if (p.kind === 'snowball' || p.kind === 'icespire') {
-          accent = [0.62, 0.94, 1.0, p.kind === 'icespire' ? 0.85 : 0.50];
-        } else if (p.kind === 'lavarock' || p.kind === 'volcanicspire') {
-          const hot = 1.0 - p.cooled;
-          accent = [1.0, 0.44, 0.08, hot * (0.85 + 0.15 * Math.sin(simTime * 6 + p.x))];
-          if (p.cooled > 0.3) tint = [0.75, 0.82, 0.92, 1];
-        } else if (p.kind === 'sporepod' || p.kind === 'mushroom') {
-          const glow = 0.72 + 0.28 * Math.sin(simTime * 4.5 + p.z);
-          accent = [0.35, 1.0, 0.76, glow];
-        } else if (p.kind === 'ancientmonolith') {
-          accent = [0.28, 0.88, 0.68, 0.42 + 0.16 * Math.sin(simTime * 2.2 + p.x)];
-        } else if (p.kind === 'glaciercrag') {
-          accent = [0.58, 0.90, 1.0, 0.55];
-        } else if (p.kind === 'basaltcolumn') {
-          accent = [1.0, 0.36, 0.06, 0.65 + 0.20 * Math.sin(simTime * 4.2 + p.z)];
-        } else if (p.kind === 'templepillar') {
-          accent = [0.22, 0.92, 0.72, 0.55 + 0.20 * Math.sin(simTime * 2.8 + p.x)];
-        }
-
-        const rx = p.staticRoot ? 0 : p.pitch;
-        const rz = p.staticRoot ? 0 : p.pitch * 0.5;
-        addPropDraw(
-          mesh,
-          makeModelMatrix(p.x, p.y, p.z, p.spin, sc, sc, sc, rx, rz),
-          tint, accent, [0, 0, simTime, 0], true, false
-        );
-      }
-    }
-
-    // Interactive 3D Objects
-    for (const obj of interactiveObjects) {
-      const oy = WF.terrainHeight(obj.x, obj.z);
-      const dim = obj.enabled ? 1.0 : 0.45;
-      const isSel = obj.id === selectedObjId;
-      const selBoost = isSel ? 1.18 : 1.0;
-
-      if (obj.kind === 'fan') {
-        const yaw = Math.atan2(Math.cos((obj.angle * Math.PI) / 180), Math.sin((obj.angle * Math.PI) / 180));
-        // Fan faces +Z in local mesh -> rotate so local +Z aligns with (cos(a), sin(a))
-        const aRad = (obj.angle * Math.PI) / 180;
-        const fanYaw = Math.atan2(Math.cos(aRad), Math.sin(aRad));
-        addPropDraw(fanTowerMesh, makeModelMatrix(obj.x, oy, obj.z, fanYaw, selBoost, selBoost, selBoost),
-          [dim, dim, dim, 1], [0.4, 0.9, 1.0, obj.enabled ? 0.9 : 0.1], [0, 0, simTime, 0], true, false);
-        // Spinning blades mounted in front of nacelle at local (0, 3.2, 0.85)
-        const bx = obj.x + Math.sin(fanYaw) * 0.88 * selBoost;
-        const bz = obj.z + Math.cos(fanYaw) * 0.88 * selBoost;
-        addPropDraw(fanBladesMesh, makeModelMatrix(bx, oy + 3.2 * selBoost, bz, fanYaw, selBoost, selBoost, selBoost, 0, obj.spin),
-          [dim, dim, dim, 1], [0.5, 0.9, 1.0, 0.4], [0, 0, simTime, 0], true, false);
-      } else if (obj.kind === 'vortex') {
-        const hover = Math.sin(simTime * 3.0 + obj.id) * 0.25;
-        addPropDraw(vortexTotemMesh, makeModelMatrix(obj.x, oy + hover, obj.z, obj.spin, selBoost, selBoost, selBoost),
-          [dim, dim, dim, 1], [0.68, 0.42, 1.0, obj.enabled ? 1.0 : 0.15], [0, 0, simTime, 0], true, false);
-      } else if (obj.kind === 'fire') {
-        addPropDraw(fireBrazierMesh, makeModelMatrix(obj.x, oy, obj.z, obj.id, selBoost, selBoost, selBoost),
-          [dim, dim, dim, 1], [1.0, 0.45, 0.10, obj.enabled ? 1.0 : 0.1], [0, 0, simTime, obj.enabled ? 1.1 : 0], true, false);
-      } else if (obj.kind === 'frost') {
-        const hover = Math.sin(simTime * 2.4 + obj.id) * 0.18;
-        addPropDraw(frostObeliskMesh, makeModelMatrix(obj.x, oy + hover, obj.z, obj.spin, selBoost, selBoost, selBoost),
-          [dim, dim, dim, 1], [0.55, 0.94, 1.0, obj.enabled ? 0.95 : 0.15], [0, 0, simTime, 0], true, false);
-      } else if (obj.kind === 'orb') {
-        const orbY = Number.isFinite(obj.y) ? obj.y : oy + 0.98 * selBoost;
-        addPropDraw(windOrbMesh, makeModelMatrix(obj.x, orbY, obj.z, obj.spin, selBoost, selBoost, selBoost, obj.spin * 0.7 + (obj.pitch || 0), 0),
-          [dim, dim, dim, 1], [0.48, 0.92, 1.0, obj.enabled ? 0.85 : 0.2], [0, 0, simTime, 0], true, false);
-      } else if (obj.kind === 'crate') {
-        const crY = Number.isFinite(obj.y) ? obj.y : oy + 0.62 * selBoost;
-        const b = obj.burning || 0;
-        const crTint = b > 0.1
-          ? [1.15 - b * 0.4, Math.max(0.2, 0.7 - b * 0.5), 0.18, 1]
-          : [dim * (1 - (obj.wet || 0) * 0.25), dim * (1 - (obj.wet || 0) * 0.22), dim, 1];
-        addPropDraw(crateMesh, makeModelMatrix(obj.x, crY, obj.z, obj.spin, selBoost, selBoost, selBoost, obj.pitch || 0, (obj.pitch || 0) * 0.6),
-          crTint, [1.0, 0.45, 0.08, b], [0, 0, simTime, 0], true, false);
-      } else if (obj.kind === 'metalcrate') {
-        const mcY = Number.isFinite(obj.y) ? obj.y : oy + 0.62 * selBoost;
-        const hot = obj.hotMetal || 0;
-        const mcTint = hot > 0.1 ? [1.0 + hot * 0.45, 1.0 - hot * 0.35, 1.0 - hot * 0.6, 1] : [dim, dim, dim, 1];
-        addPropDraw(metalCrateMesh, makeModelMatrix(obj.x, mcY, obj.z, obj.spin, selBoost, selBoost, selBoost, obj.pitch || 0, (obj.pitch || 0) * 0.6),
-          mcTint, [1.0, 0.38, 0.06, hot], [0, 0, simTime, 0], true, false);
-      }
-
-      if (isSel) {
-        addPropDraw(shockRingVfxMesh, makeModelMatrix(obj.x, oy + 0.12, obj.z, simTime * 1.2, 2.2, 1.0, 2.2),
-          [1.0, 0.82, 0.30, 0.85], [1, 0.85, 0.35, 1.0], [0, 0, simTime, 0], false, true);
-      }
+    // Render Streamed Biome Props, Indestructible Obstacles & Interactive 3D Objects via Hot-Pluggable plugins/props.js!
+    if (HAS_PROPS) {
+      WF.Props.collectDraws(addPropDraw, makeModelMatrix, {
+        visibleChunks, chunkProps, interactiveObjects, selectedObjId, shockRingVfxMesh, simTime,
+      });
     }
 
     // Translucent 3D Skill & Weapon Projectile / Slash VFX Meshes
@@ -5232,13 +4477,24 @@
       device.queue.writeBuffer(propUniformBuf, 0, propUploadArray, 0, (propSlot * PROP_STRIDE) / 4);
     }
 
-    // Reset atomic ecosystem telemetry counters before veg_sim
+    // Reset atomic ecosystem telemetry counters & GPU Niagara Cull/Indirect buffers before command pass
     device.queue.writeBuffer(statsBuf, 0, zeroStats);
+    if (HAS_VEG_ASSETS && vegRenderers.length > 0) {
+      for (let pi = 0; pi < 6; pi++) {
+        vegCullFloat.set(frustumPlanes[pi], pi * 4);
+      }
+      vegCullUint[24] = C.TOTAL_VEG_CAPACITY;
+      vegCullUint[25] = vegRenderers.length;
+      vegCullUint[26] = 0;
+      vegCullUint[27] = 0;
+      device.queue.writeBuffer(vegCullUniformBuf, 0, vegCullUniformCPU);
+      device.queue.writeBuffer(vegIndirectBuf, 0, vegIndirectResetCPU, 0, vegRenderers.length * 4);
+    }
 
     // ===================== Record WebGPU Command Buffer =====================
     const enc = device.createCommandEncoder();
 
-    // --- Pass 1: GPU Compute Simulation (Local Wind + Vegetation Physics + Airborne Particles) ---
+    // --- Pass 1: GPU Compute Simulation (Local Wind + Vegetation Physics + GPU Frustum Cull + Particles) ---
     const cp = enc.beginComputePass();
 
     // 1a. Local Wind & Element Field Ping-Pong
@@ -5249,10 +4505,16 @@
     // Downstream passes read from the just-written wind buffer (B when pingPong==0, A when pingPong==1)
     const readFromB = pingPong === 0;
 
-    // 1b. Vegetation GPU Physics & Fire/Frost/Regrow + Debris/Log Spawning (180,224 slots)
-    cp.setPipeline(vegSimPipe);
-    cp.setBindGroup(0, readFromB ? vegSimBG_B : vegSimBG_A);
-    cp.dispatchWorkgroups(Math.ceil(C.TOTAL_VEG_CAPACITY / 256));
+    // 1b. Niagara GPU Vegetation Physics + GPU Frustum Culling & Per-Asset Indirect Draw Compaction!
+    if (HAS_VEG_ASSETS && vegRenderers.length > 0) {
+      cp.setPipeline(vegSimPipe);
+      cp.setBindGroup(0, readFromB ? vegSimBG_B : vegSimBG_A);
+      cp.dispatchWorkgroups(Math.ceil(C.TOTAL_VEG_CAPACITY / 256));
+
+      cp.setPipeline(vegCullPipe);
+      cp.setBindGroup(0, vegCullBG);
+      cp.dispatchWorkgroups(Math.ceil(C.TOTAL_VEG_CAPACITY / 256));
+    }
 
     // 1c. GPU 3D Physical Rolling Wood Logs (512 logs: gravity, rolling, wind blow-away, fire thermal lift)
     cp.setPipeline(logSimPipe);
@@ -5277,18 +4539,21 @@
           depthStoreOp: 'store',
         },
       });
-      sp.setPipeline(vegShadowPipe);
-      sp.setBindGroup(0, vegShadowBG);
-      // Draw only tree & bush species (1..4) in shadow-visible chunks
-      for (let s = 1; s < C.SPECIES_COUNT; s++) {
-        sp.setVertexBuffer(0, vegMeshes[s].buffer);
-        const vc = vegMeshes[s].vertexCount;
-        const sOff = C.SPECIES_OFFSETS[s];
-        for (let i = 0; i < shadowChunks.length; i++) {
-          const cid = shadowChunks[i];
-          const cnt = chunkCounts[cid][s];
-          if (cnt > 0) {
-            sp.draw(vc, cnt, 0, cid * C.CHUNK_STRIDE + sOff);
+      if (HAS_VEG_ASSETS && vegRenderers.length > 0) {
+        sp.setPipeline(vegShadowPipe);
+        sp.setBindGroup(0, vegShadowBG);
+        for (let s = 0; s < vegRenderers.length; s++) {
+          const va = vegRenderers[s];
+          if (va.def.isGrass) continue;
+          sp.setVertexBuffer(0, va.mesh.buffer);
+          const vc = va.mesh.vertexCount;
+          const sOff = C.SPECIES_OFFSETS[s];
+          for (let i = 0; i < shadowChunks.length; i++) {
+            const cid = shadowChunks[i];
+            const cnt = chunkCounts[cid][s];
+            if (cnt > 0) {
+              sp.draw(vc, cnt, 0, cid * C.CHUNK_STRIDE + sOff);
+            }
           }
         }
       }
@@ -5333,32 +4598,18 @@
     rp.setVertexBuffer(0, terrainMesh.buffer);
     rp.draw(terrainMesh.vertexCount);
 
-    // 3b. Partitioned Vegetation Rendering — Grass (Species 0, double-sided, only frustum-visible chunks!)
-    rp.setPipeline(vegGrassPipe);
-    rp.setBindGroup(0, readFromB ? vegGrassBG_B : vegGrassBG_A);
-    rp.setVertexBuffer(0, vegMeshes[0].buffer);
-    const grassVC = vegMeshes[0].vertexCount;
-    for (let i = 0; i < visibleChunks.length; i++) {
-      const cid = visibleChunks[i];
-      const cnt = chunkCounts[cid][0];
-      if (cnt > 0) {
-        rp.draw(grassVC, cnt, 0, cid * C.CHUNK_STRIDE);
-      }
-    }
-
-    // 3c. Partitioned Vegetation Rendering — Trees & Bushes (Species 1..7, only frustum-visible chunks!)
-    rp.setPipeline(vegTreesPipe);
-    rp.setBindGroup(0, readFromB ? vegTreesBG_B : vegTreesBG_A);
-    for (let s = 1; s < C.SPECIES_COUNT; s++) {
-      rp.setVertexBuffer(0, vegMeshes[s].buffer);
-      const vc = vegMeshes[s].vertexCount;
-      const sOff = C.SPECIES_OFFSETS[s];
-      for (let i = 0; i < visibleChunks.length; i++) {
-        const cid = visibleChunks[i];
-        const cnt = chunkCounts[cid][s];
-        if (cnt > 0) {
-          rp.draw(vc, cnt, 0, cid * C.CHUNK_STRIDE + sOff);
+    // 3b. Niagara Per-Asset GPU Indirect Mesh Renderers: EXACTLY 1 drawIndirect() per vegetation asset!
+    if (HAS_VEG_ASSETS && vegRenderers.length > 0) {
+      let lastPipe = null;
+      for (let s = 0; s < vegRenderers.length; s++) {
+        const va = vegRenderers[s];
+        if (va.pipe !== lastPipe) {
+          rp.setPipeline(va.pipe);
+          lastPipe = va.pipe;
         }
+        rp.setBindGroup(0, readFromB ? va.bgB : va.bgA);
+        rp.setVertexBuffer(0, va.mesh.buffer);
+        rp.drawIndirect(vegIndirectBuf, s * 16);
       }
     }
 
