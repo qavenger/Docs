@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WebGPU 全局与局部风场 · 巨量PCG植被模拟</title>
+<style>
+  :root {
+    --bg-panel: rgba(13, 16, 23, 0.84);
+    --bg-card: rgba(24, 30, 42, 0.78);
+    --border: rgba(148, 176, 214, 0.22);
+    --border-strong: rgba(180, 210, 255, 0.42);
+    --text: #e8eef7;
+    --muted: #93a4bc;
+    --accent: #56c2ff;
+    --gold: #f5b952;
+    --fire: #ff6a33;
+    --ice: #6be4ff;
+    --nature: #5ee389;
+    --danger: #ff4f5e;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #0a0d12; color: var(--text);
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 13px;
+  }
+  #gpu-canvas {
+    position: fixed; inset: 0; width: 100vw; height: 100vh; display: block;
+    cursor: crosshair;
+  }
+  #hud-overlay {
+    position: fixed; inset: 0; width: 100vw; height: 100vh;
+    pointer-events: none; z-index: 15;
+  }
+  #hit-vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 16; opacity: 0;
+    background: radial-gradient(circle at center, transparent 52%, rgba(255, 42, 58, 0.58) 100%);
+    transition: opacity 0.14s ease-out;
+  }
+  #hit-vignette.flash { opacity: 1; transition: opacity 0.04s ease-in; }
+
+  /* Error Overlay */
+  #error-overlay {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: radial-gradient(circle at center, #182030, #090c12);
+    z-index: 9999; padding: 24px;
+  }
+  #error-overlay.show { display: flex; }
+  .error-box {
+    max-width: 560px; background: var(--bg-panel); border: 1px solid var(--danger);
+    border-radius: 14px; padding: 24px 28px; box-shadow: 0 20px 60px rgba(0,0,0,0.65);
+  }
+  .error-box h2 { margin: 0 0 10px; color: #ff7b86; font-size: 18px; }
+  .error-box p { margin: 8px 0; color: var(--muted); line-height: 1.6; }
+  .error-box pre {
+    background: rgba(0,0,0,0.45); padding: 10px 12px; border-radius: 8px;
+    color: #ffd0d5; overflow-x: auto; font-size: 12px; white-space: pre-wrap;
+  }
+
+  /* Top-Left Telemetry */
+  #telemetry {
+    position: fixed; top: 12px; left: 12px; z-index: 20;
+    background: var(--bg-panel); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 12px; display: flex; flex-direction: column; gap: 5px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4); pointer-events: none;
+    min-width: 270px;
+  }
+  .tele-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .fps-badge {
+    font-weight: 700; font-size: 15px; padding: 2px 8px; border-radius: 6px;
+    background: rgba(94, 227, 137, 0.16); color: var(--nature);
+    border: 1px solid rgba(94, 227, 137, 0.35);
+    font-variant-numeric: tabular-nums;
+  }
+  .fps-badge.warn { background: rgba(245, 185, 82, 0.18); color: var(--gold); border-color: rgba(245,185,82,0.4); }
+  .fps-badge.bad  { background: rgba(255, 79, 94, 0.18); color: var(--danger); border-color: rgba(255,79,94,0.4); }
+  .tele-stat { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .tele-stat b { color: var(--text); font-weight: 600; }
+  .tele-eco { display: flex; gap: 10px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .eco-normal { color: #7ce89e; }
+  .eco-burn   { color: #ff8a4c; }
+  .eco-ice    { color: #7ae9ff; }
+  .eco-regrow { color: #e2d178; }
+
+  /* Top-Center Mode Bar */
+  #mode-bar {
+    position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 25;
+    display: flex; align-items: center; gap: 6px;
+    background: var(--bg-panel); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 5px 7px; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+  .mode-btn, .toggle-chip {
+    background: transparent; color: var(--muted); border: 1px solid transparent;
+    border-radius: 8px; padding: 6px 11px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all 0.14s ease; display: flex; align-items: center; gap: 5px;
+    white-space: nowrap;
+  }
+  .mode-btn:hover, .toggle-chip:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+  .mode-btn.active {
+    background: rgba(86, 194, 255, 0.2); color: #e9f8ff;
+    border-color: rgba(86, 194, 255, 0.55); box-shadow: 0 0 12px rgba(86,194,255,0.22);
+  }
+  .mode-btn.active[data-mode="attack"] {
+    background: rgba(255, 196, 77, 0.22); border-color: rgba(255, 196, 77, 0.65); color: #fff5d6;
+  }
+  .mode-btn.active[data-mode="add"] {
+    background: rgba(94, 227, 137, 0.2); border-color: rgba(94, 227, 137, 0.55);
+  }
+  .mode-btn.active[data-mode="remove"] {
+    background: rgba(255, 79, 94, 0.2); border-color: rgba(255, 79, 94, 0.55);
+  }
+  .mode-btn.active[data-mode="drag"] {
+    background: rgba(245, 185, 82, 0.2); border-color: rgba(245, 185, 82, 0.55);
+  }
+  .toggle-chip.on {
+    background: rgba(245, 185, 82, 0.16); color: var(--gold); border-color: rgba(245,185,82,0.45);
+  }
+  .v-sep { width: 1px; height: 20px; background: var(--border); margin: 0 2px; }
+  .kbd {
+    font-size: 10px; padding: 1px 4px; border-radius: 4px;
+    background: rgba(255,255,255,0.1); color: #cbd8ea; font-family: monospace;
+  }
+
+  /* Right-Side Modular Console Launcher Strip (sits inside #dock-right as a flex item -> zero overlap!) */
+  #console-bar {
+    pointer-events: auto; flex-shrink: 0;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    background: var(--bg-panel); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 5px 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+  .console-bar-head {
+    grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between;
+    font-size: 10.5px; color: var(--muted); padding: 0 2px 2px;
+  }
+  .dock-pill {
+    background: rgba(255,255,255,0.04); color: var(--muted);
+    border: 1px solid transparent; border-radius: 6px;
+    padding: 4px 5px; font-size: 11px; font-weight: 600;
+    cursor: pointer; transition: all 0.13s ease; white-space: nowrap;
+    display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+  }
+  .dock-pill:hover { color: var(--text); background: rgba(255,255,255,0.09); }
+  .dock-pill.shown {
+    background: rgba(86, 194, 255, 0.18); color: #e8f7ff;
+    border-color: rgba(86, 194, 255, 0.45);
+  }
+  .dock-pill.minimized {
+    background: rgba(245, 185, 82, 0.14); color: #ffe0a3;
+    border-color: rgba(245, 185, 82, 0.36);
+  }
+
+  /* Left & Right Independent Modular Console Docks */
+  .console-dock {
+    position: fixed; z-index: 25;
+    display: flex; flex-direction: column; gap: 8px;
+    overflow-y: auto; overflow-x: hidden;
+    pointer-events: none; padding-right: 2px;
+  }
+  .console-dock::-webkit-scrollbar { width: 5px; }
+  .console-dock::-webkit-scrollbar-thumb { background: rgba(148,176,214,0.28); border-radius: 3px; }
+  #dock-left  { top: 120px; left: 12px;  width: 294px; max-height: calc(100vh - 235px); }
+  #dock-right { top: 56px;  right: 12px; width: 306px; max-height: calc(100vh - 170px); }
+  .console-dock.all-hidden { opacity: 0; pointer-events: none; visibility: hidden; }
+
+  .console-win {
+    pointer-events: auto;
+    background: var(--bg-panel); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 11px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.48);
+    display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0;
+    transition: border-color 0.15s ease;
+  }
+  .console-win:hover { border-color: rgba(148,176,214,0.36); }
+  .console-win.hidden { display: none; }
+  .console-win.minimized .win-body { display: none; }
+
+  .win-head {
+    padding: 7px 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    background: rgba(255,255,255,0.035); cursor: pointer;
+    border-bottom: 1px solid var(--border);
+  }
+  .console-win.minimized .win-head { border-bottom-color: transparent; }
+  .win-title {
+    font-size: 12px; font-weight: 700; color: var(--accent); letter-spacing: 0.3px;
+    display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .win-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .win-btn {
+    width: 21px; height: 21px; border-radius: 6px; border: 1px solid rgba(148,176,214,0.22);
+    background: rgba(255,255,255,0.05); color: var(--muted); font-size: 12px; font-weight: 700;
+    line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    padding: 0; transition: all 0.12s ease;
+  }
+  .win-btn:hover { color: #fff; background: rgba(86,194,255,0.22); border-color: rgba(86,194,255,0.5); }
+  .win-btn.close:hover { background: rgba(255,79,94,0.25); border-color: rgba(255,79,94,0.55); color: #ffb3ba; }
+
+  .win-body {
+    padding: 9px 11px 11px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .sub-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 9px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .compass-wrap {
+    display: flex; align-items: center; gap: 12px;
+  }
+  #wind-compass {
+    width: 96px; height: 96px; border-radius: 50%; cursor: pointer; flex-shrink: 0;
+    background: radial-gradient(circle at center, rgba(86,194,255,0.12), rgba(10,14,22,0.85));
+    border: 1px solid var(--border-strong);
+  }
+  .compass-info { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+  .ctrl-row { display: flex; flex-direction: column; gap: 3px; }
+  .ctrl-label {
+    display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted);
+  }
+  .ctrl-label span:last-child { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  input[type="range"] {
+    width: 100%; accent-color: var(--accent); height: 4px; cursor: pointer; margin: 2px 0;
+  }
+  .btn-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .btn-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+  .btn-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .btn {
+    background: rgba(255,255,255,0.06); color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 5px 7px; font-size: 11.5px; font-weight: 600;
+    cursor: pointer; transition: all 0.13s ease; text-align: center;
+  }
+  .btn:hover { background: rgba(86,194,255,0.18); border-color: rgba(86,194,255,0.48); }
+  .btn.active { background: rgba(86,194,255,0.28); border-color: var(--accent); color: #fff; }
+  .btn.fire:hover { background: rgba(255,106,51,0.24); border-color: var(--fire); }
+  .btn.ice:hover  { background: rgba(107,228,255,0.22); border-color: var(--ice); }
+  .btn.nature:hover { background: rgba(94,227,137,0.22); border-color: var(--nature); }
+  .btn.danger { color: #ff8e97; border-color: rgba(255,79,94,0.35); }
+  .btn.danger:hover { background: rgba(255,79,94,0.22); border-color: var(--danger); }
+
+  select, input[type="number"] {
+    background: rgba(12, 16, 24, 0.9); color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 5px 8px; font-size: 12px; width: 100%; outline: none;
+    user-select: text; font-variant-numeric: tabular-nums;
+  }
+  input[type="number"]:focus { border-color: var(--accent); }
+  .tp-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 5px; align-items: center; }
+  .tp-field { position: relative; display: flex; align-items: center; }
+  .tp-field span {
+    position: absolute; left: 8px; font-size: 11px; font-weight: 700; color: var(--accent); pointer-events: none;
+  }
+  .tp-field input { padding-left: 22px; }
+  .coord-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(86, 194, 255, 0.12); border: 1px solid rgba(86, 194, 255, 0.3);
+    border-radius: 6px; padding: 2px 7px; font-size: 11.5px; color: #bfe8ff;
+    font-variant-numeric: tabular-nums;
+  }
+  .coord-pill b { color: #ffffff; }
+  .biome-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: rgba(110, 231, 142, 0.14); border: 1px solid rgba(110, 231, 142, 0.38);
+    border-radius: 6px; padding: 2px 7px; font-size: 11.5px; font-weight: 700; color: #b8ffd0;
+  }
+  .btn-grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .btn-grid-5 .btn { padding: 4px 2px; font-size: 10.5px; white-space: nowrap; }
+  #charge-bar-wrap {
+    width: 240px; padding: 4px 10px; border-radius: 999px;
+    background: rgba(12, 16, 24, 0.88); border: 1px solid rgba(255, 210, 100, 0.45);
+    display: none; flex-direction: column; gap: 3px; align-items: center;
+    box-shadow: 0 0 20px rgba(255, 196, 77, 0.25);
+  }
+  #charge-bar-wrap.show { display: flex; }
+  #charge-bar-label { font-size: 11px; font-weight: 700; color: #ffe49c; letter-spacing: 0.3px; }
+  .charge-track { width: 100%; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
+  #charge-fill { width: 0%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #ffbe4d, #fff3a1); transition: width 0.03s linear; }
+  .check-row {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; color: var(--text); cursor: pointer;
+  }
+  .check-row input { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+
+  #selected-obj-card {
+    border-color: rgba(245, 185, 82, 0.45);
+    background: rgba(38, 32, 22, 0.72);
+    display: none;
+  }
+  #selected-obj-card.show { display: flex; }
+
+  /* Bottom Diablo-style Skill Hotbar */
+  #skill-bar-wrap {
+    position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 25;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  #skill-desc {
+    background: rgba(11, 14, 20, 0.85); border: 1px solid var(--border);
+    border-radius: 999px; padding: 4px 14px; font-size: 12px; color: #dbe6f5;
+    backdrop-filter: blur(8px); white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+  }
+  #skill-bar {
+    display: flex; gap: 6px; padding: 7px 9px;
+    background: linear-gradient(180deg, rgba(18, 22, 31, 0.92), rgba(10, 12, 18, 0.95));
+    border: 1px solid rgba(180, 164, 130, 0.38); border-radius: 14px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.08);
+  }
+  .skill-slot {
+    position: relative; width: 58px; height: 58px; border-radius: 10px;
+    background: rgba(26, 32, 44, 0.85); border: 1.5px solid rgba(130, 150, 180, 0.3);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; transition: all 0.13s ease; gap: 2px;
+  }
+  .skill-slot:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.55); }
+  .skill-slot.active {
+    transform: translateY(-4px);
+    box-shadow: 0 0 18px var(--slot-glow, rgba(86,194,255,0.65));
+    border-color: var(--slot-color, #56c2ff);
+    background: rgba(34, 46, 66, 0.96);
+  }
+  .skill-key {
+    position: absolute; top: 3px; left: 5px; font-size: 10px; font-weight: 700;
+    color: rgba(255,255,255,0.75); font-family: monospace;
+  }
+  .skill-icon { font-size: 21px; line-height: 1; }
+  .skill-name { font-size: 10px; font-weight: 600; color: #dbe7f7; white-space: nowrap; }
+  .controls-hint {
+    font-size: 11px; color: rgba(210, 224, 244, 0.72);
+    text-shadow: 0 1px 4px rgba(0,0,0,0.9);
+  }
+
+  /* Toast notification */
+  #toast {
+    position: fixed; top: 62px; left: 50%; transform: translateX(-50%); z-index: 30;
+    background: rgba(15, 22, 34, 0.9); border: 1px solid var(--accent);
+    color: #eef7ff; padding: 6px 14px; border-radius: 999px; font-size: 12px;
+    opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<canvas id="gpu-canvas"></canvas>
+<canvas id="hud-overlay"></canvas>
+<div id="hit-vignette"></div>
+
+<!-- WebGPU Error Fallback -->
+<div id="error-overlay">
+  <div class="error-box">
+    <h2>WebGPU 初始化失败</h2>
+    <p>当前浏览器或环境暂未启用 WebGPU。请使用最新版的 Chrome / Edge 浏览器，并确保硬件加速已开启。</p>
+    <p>如果是通过 <code>file://</code> 打开且浏览器限制了安全上下文，请在当前目录运行本地静态服务（例如 <code>npx serve .</code> 或 <code>python -m http.server</code>）后访问 <code>http://localhost</code>。</p>
+    <pre id="error-msg"></pre>
+  </div>
+</div>
+
+<!-- Top-Left Telemetry -->
+<div id="telemetry">
+  <div class="tele-row">
+    <span class="fps-badge" id="stat-fps">-- FPS</span>
+    <span class="tele-stat">耗时: <b id="stat-ms">--</b>ms</span>
+    <span class="tele-stat">区块: <b id="stat-chunks">0/25</b></span>
+    <span style="font-size:10.5px;color:var(--muted);margin-left:auto;" id="gpu-name">WebGPU</span>
+  </div>
+  <div class="tele-row">
+    <span class="coord-pill">📍 X: <b id="stat-pos-x">0.0</b> · Z: <b id="stat-pos-z">0.0</b></span>
+    <span class="biome-pill" id="stat-biome">🌿 普通丛林</span>
+  </div>
+  <div class="tele-row">
+    <span class="tele-stat">可见绘制: <b id="stat-drawn">0</b> / <b id="stat-total">0</b></span>
+    <span class="tele-stat">区块: <b id="stat-chunk-xy">(0, 0)</b> · 已卸载: <b id="stat-unloaded">0</b></span>
+  </div>
+  <div class="tele-eco">
+    <span class="eco-normal">🌿 <b id="eco-alive">0</b></span>
+    <span class="eco-burn">🔥 <b id="eco-burn">0</b></span>
+    <span class="eco-ice">❄️ <b id="eco-ice">0</b></span>
+    <span class="eco-regrow">🌱 <b id="eco-regrow">0</b></span>
+  </div>
+</div>
+
+<!-- Top-Center Mode Bar -->
+<div id="mode-bar">
+  <button class="mode-btn active" data-mode="skill" title="左键施放当前技能 (Q)">⚔️ 技能 <span class="kbd">Q</span></button>
+  <button class="mode-btn" data-mode="attack" title="左键挥砍割草/伐木，右键随时普攻 (F)">🗡️ 普攻 <span class="kbd">F</span></button>
+  <button class="mode-btn" data-mode="add" title="左键添加新植被 (E)">🌲 种树/草 <span class="kbd">E</span></button>
+  <button class="mode-btn" data-mode="remove" title="左键清除植被 (R)">🪓 清除植被 <span class="kbd">R</span></button>
+  <button class="mode-btn" data-mode="drag" title="点击并拖拽3D交互物件 (T)">🧲 3D物件 <span class="kbd">T</span></button>
+  <div class="v-sep"></div>
+  <button class="toggle-chip" id="btn-toggle-wind" title="显示局部风场矢量与温霜热力 (V)">💨 风场 <span class="kbd">V</span></button>
+  <button class="toggle-chip" id="btn-toggle-chunks" title="显示分区网格、视锥剔除与128m局部风域 (B)">🧱 分区 <span class="kbd">B</span></button>
+  <button class="toggle-chip on" id="btn-toggle-shadow" title="实时动态树影开关 (H)">☀️ 阴影 <span class="kbd">H</span></button>
+  <button class="toggle-chip" id="btn-toggle-panel" title="折叠/展开控制面板 (Tab)">⚙️ 面板</button>
+</div>
+
+<div id="toast"></div>
+
+<!-- Left Console Dock (World Teleport + Vegetation Ecosystem) -->
+<div id="dock-left" class="console-dock">
+
+  <!-- Console 1: Infinite World, Biomes & Teleport -->
+  <section class="console-win" id="win-world">
+    <div class="win-head" data-win-head="win-world">
+      <span class="win-title">🌍 无限世界与地貌传送 <span style="font-size:11px;color:var(--muted);font-weight:500;" id="panel-coord-live">0, 0</span></span>
+      <div class="win-actions">
+        <button class="win-btn" data-win-min="win-world" title="最小化 / 展开">—</button>
+        <button class="win-btn close" data-win-hide="win-world" title="隐藏控制台">×</button>
+      </div>
+    </div>
+    <div class="win-body">
+      <div class="tp-row">
+        <div class="tp-field"><span>X</span><input type="number" id="inp-tp-x" value="1000" step="50" /></div>
+        <div class="tp-field"><span>Z</span><input type="number" id="inp-tp-z" value="1000" step="50" /></div>
+        <button class="btn active" id="btn-teleport" style="padding:5px 9px;">⚡ 传送</button>
+      </div>
+      <div class="btn-grid">
+        <button class="btn" data-tp="0,0">原点</button>
+        <button class="btn" data-tp="1000,1000">+1千</button>
+        <button class="btn" data-tp="-5000,3200">-5千</button>
+        <button class="btn" id="btn-tp-rand">随机远点</button>
+      </div>
+      <div class="ctrl-label"><span>一键传送至 5 大随机地貌</span></div>
+      <div class="btn-grid-5">
+        <button class="btn nature" data-tp-biome="0" title="普通丛林">🌿丛林</button>
+        <button class="btn" data-tp-biome="1" title="黄金沙漠">🏜️沙漠</button>
+        <button class="btn ice" data-tp-biome="2" title="极寒积雪">❄️积雪</button>
+        <button class="btn fire" data-tp-biome="3" title="炽热熔岩">🌋熔岩</button>
+        <button class="btn nature" data-tp-biome="4" title="热带雨林">🌴雨林</button>
+      </div>
+      <label class="check-row">
+        <span>传送时携带 3D 物件</span>
+        <input type="checkbox" id="chk-tp-carry" checked />
+      </label>
+      <div class="ctrl-row">
+        <div class="ctrl-label"><span>镜头缩放 (滚轮)</span><span id="val-zoom">1.00×</span></div>
+        <input type="range" id="rng-zoom" min="0.65" max="2.4" step="0.05" value="1.0" />
+      </div>
+      <button class="btn" id="btn-summon-objs">🧲 召回全部 3D 物件到身边</button>
+    </div>
+  </section>
+
+  <!-- Console 2: Vegetation Brush & PCG Ecology -->
+  <section class="console-win minimized" id="win-veg">
+    <div class="win-head" data-win-head="win-veg">
+      <span class="win-title">🌲 植被笔刷与 PCG 生态</span>
+      <div class="win-actions">
+        <button class="win-btn" data-win-min="win-veg" title="最小化 / 展开">+</button>
+        <button class="win-btn close" data-win-hide="win-veg" title="隐藏控制台">×</button>
+      </div>
+    </div>
+    <div class="win-body">
+      <div class="ctrl-row">
+        <div class="ctrl-label"><span>添加植被种类</span></div>
+        <select id="sel-brush-species">
+          <option value="-1">随机混合 (树+灌木+草)</option>
+          <option value="0">茂密草丛 (Wild Grass)</option>
+          <option value="1">高大松树 (Tall Pine)</option>
+          <option value="2">阔叶橡树 (Sturdy Oak)</option>
+          <option value="3">柔韧白桦 (Flexible Birch)</option>
+          <option value="4">低矮灌木 (Low Bush)</option>
+          <option value="5">沙漠仙人掌 (Saguaro Cactus)</option>
+          <option value="6">火山焦枯秃树 (Bare Deadwood)</option>
+          <option value="7">热带棕榈树 (Tropical Palm)</option>
+        </select>
+      </div>
+      <div class="ctrl-row">
+        <div class="ctrl-label"><span>笔刷半径</span><span id="val-brush-rad">7.0 m</span></div>
+        <input type="range" id="rng-brush-rad" min="2" max="20" step="0.5" value="7.0" />
+      </div>
+      <div class="ctrl-row">
+        <div class="ctrl-label"><span>燃烧烧焦耗时 (N秒)</span><span id="val-burn-dur">5.0 s</span></div>
+        <input type="range" id="rng-burn-dur" min="2" max="15" step="0.5" value="5.0" />
+      </div>
+      <div class="ctrl-row">
+        <div class="ctrl-label"><span>烧毁后重生时间</span><span id="val-regrow-dur">30.0 s</span></div>
+        <input type="range" id="rng-regrow-dur" min="5" max="60" step="1" value="30" />
+      </div>
+      <div class="ctrl-row">
+        <div class="ctrl-label"><span>冰冻持续时间</span><span id="val-freeze-dur">12.0 s</span></div>
+        <input type="range" id="rng-freeze-dur" min="4" max="30" step="1" value="12" />
+      </div>
+      <label class="check-row">
+        <span>🔥 火焰随风蔓延周围植被</span>
+        <input type="checkbox" id="chk-fire-spread" checked />
+      </label>
+      <div class="btn-grid-2">
+        <button class="btn nature" id="btn-heal-all">🌱 全局复苏/解冻</button>
+        <button class="btn" id="btn-regen-pcg">🎲 重新PCG生成</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- Right Console Dock (Launcher + Global Wind + Active Skill + Hero/Basic Attack + 3D Objects) -->
+<div id="dock-right" class="console-dock">
+
+  <!-- Modular Console Launcher Bar (2x3 clean grid, zero overlap!) -->
+  <div id="console-bar" title="点击切换各独立控制台的显示 / 隐藏">
+    <div class="console-bar-head">
+      <span>🧩 控制台开关 (蓝=展开 · 黄=最小化 · 灰=隐藏)</span>
+      <button class="btn" id="btn-min-all" style="padding:1px 6px;font-size:10px;" title="最小化所有已打开的控制台">全部最小化</button>
+    </div>
+    <button class="dock-pill shown" data-win-toggle="win-wind">🌐 风场</button>
+    <button class="dock-pill minimized" data-win-toggle="win-skill">⚡ 技能</button>
+    <button class="dock-pill minimized" data-win-toggle="win-hero">🗡️ 普攻</button>
+    <button class="dock-pill minimized" data-win-toggle="win-objects">🗿 物件</button>
+    <button class="dock-pill minimized" data-win-toggle="win-veg">🌲 植被</button>
+    <button class="dock-pill shown" data-win-toggle="win-world">🌍 传送</button>
+  </div>
+
+  <!-- Console 3: Global Wind -->
+  <section class="console-win" id="win-wind">
+    <div class="win-head" data-win-head="win-wind">
+      <span class="win-title">🌐 全局风场 (连续可调)</span>
+      <div class="win-actions">
+        <button class="win-btn" data-win-min="win-wind" title="最小化 / 展开">—</button>
+        <button class="win-btn close" data-win-hide="win-wind" title="隐藏控制台">×</button>
+      </div>
+    </div>
+    <div class="win-body">
+      <div class="compass-wrap">
+        <canvas id="wind-compass" width="96" height="96"></canvas>
+        <div class="compass-info">
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>风向角度</span><span id="val-wind-angle">35°</span></div>
+            <input type="range" id="rng-wind-angle" min="0" max="360" step="1" value="35" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>全局风速</span><span id="val-wind-speed">8.5 m/s</span></div>
+            <input type="range" id="rng-wind-speed" min="0" max="28" step="0.2" value="8.5" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>阵风湍流</span><span id="val-wind-gust">5.5</span></div>
+            <input type="range" id="rng-wind-gust" min="0" max="16" step="0.2" value="5.5" />
+          </div>
+        </div>
+      </div>
+      <div class="btn-grid">
+        <button class="btn" data-preset="calm">微风</button>
+        <button class="btn active" data-preset="breeze">清风</button>
+        <button class="btn" data-preset="gale">狂风</button>
+        <button class="btn" data-preset="hurricane">飓风</button>
+      </div>
+      <div class="ctrl-label" style="margin-top:2px;"><span>🌦️ 全局天气与环境模式</span><span id="val-weather">☀️ 晴朗</span></div>
+      <div class="btn-grid-5">
+        <button class="btn active" data-weather="0" title="晴朗 (各地貌自然生态)">☀️晴朗</button>
+        <button class="btn nature" data-weather="1" title="下雨: 灭火、恢复秃树、木头受潮、催生植被">🌧️下雨</button>
+        <button class="btn ice" data-weather="2" title="下雪: 漫天飘雪、树冠地面积雪、雪球变大">🌨️下雪</button>
+        <button class="btn ice" data-weather="3" title="结冰: 植被冰冻锁死、地面结冰打滑、熔岩淬火">🧊结冰</button>
+        <button class="btn fire" data-weather="4" title="燃烧: 漫天火星、引燃草木与木桩、融化冰雪">🔥燃烧</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Console 4: Per-Skill Parameter Customizer -->
+  <section class="console-win minimized" id="win-skill">
+    <div class="win-head" data-win-head="win-skill">
+      <span class="win-title" id="sk-cfg-title">💨 技能 [1] 疾风刃 · 自定义</span>
+      <div class="win-actions">
+        <button class="btn" id="btn-sk-reset" style="padding:1px 6px;font-size:10.5px;" title="重置当前技能参数">↺</button>
+        <button class="win-btn" data-win-min="win-skill" title="最小化 / 展开">+</button>
+        <button class="win-btn close" data-win-hide="win-skill" title="隐藏控制台">×</button>
+      </div>
+    </div>
+    <div class="win-body">
+      <div class="ctrl-row">
+        <div class="ctrl-label"><span>风力强度</span><span id="val-sk-str">52</span></div>
+        <input type="range" id="rng-sk-str" min="0" max="100" step="1" value="52" />
+      </div>
+      <div class="ctrl-row">
+        <div class="ctrl-label"><span>影响范围 (半径)</span><span id="val-sk-rad">22 m</span></div>
+        <input type="range" id="rng-sk-rad" min="4" max="38" step="0.5" value="22" />
+      </div>
+      <div class="ctrl-row" id="row-sk-dur">
+        <div class="ctrl-label"><span>持续时间</span><span id="val-sk-dur">6.5 s</span></div>
+        <input type="range" id="rng-sk-dur" min="0.3" max="15" step="0.1" value="6.5" />
+      </div>
+      <div class="ctrl-row" id="row-sk-spread">
+        <div class="ctrl-label"><span>风道扩散角 / 旋涡度</span><span id="val-sk-spread">0.36</span></div>
+        <input type="range" id="rng-sk-spread" min="0.10" max="2.00" step="0.05" value="0.36" />
+      </div>
+      <div class="ctrl-row">
+        <div class="ctrl-label"><span>🔥 火焰热力</span><span id="val-sk-heat">0.0</span></div>
+        <input type="range" id="rng-sk-heat" min="0" max="12" step="0.2" value="0" />
+      </div>
+      <div class="ctrl-row">
+        <div class="ctrl-label"><span>❄️ 冰冻寒力</span><span id="val-sk-frost">0.0</span></div>
+        <input type="range" id="rng-sk-frost" min="0" max="12" step="0.2" value="0" />
+      </div>
+      <div class="ctrl-row">
+        <div class="ctrl-label"><span>距离衰减指数</span><span id="val-sk-falloff">0.75</span></div>
+        <input type="range" id="rng-sk-falloff" min="0.3" max="2.5" step="0.05" value="0.75" />
+      </div>
+    </div>
+  </section>
+
+  <!-- Console 5: Weapons, Enchantments, Hero Movement Wind & Basic / Charged Attack -->
+  <section class="console-win minimized" id="win-hero">
+    <div class="win-head" data-win-head="win-hero">
+      <span class="win-title">⚔️ 武器附魔 · 🏃 移动 & 🗡️ 普攻</span>
+      <div class="win-actions">
+        <button class="win-btn" data-win-min="win-hero" title="最小化 / 展开">+</button>
+        <button class="win-btn close" data-win-hide="win-hero" title="隐藏控制台">×</button>
+      </div>
+    </div>
+    <div class="win-body">
+      <div class="sub-card">
+        <div class="ctrl-label"><span>⚔️ 7 大武器 (Z 切换)</span><span id="val-weapon">🗡️ 烈风长剑</span></div>
+        <div class="btn-grid">
+          <button class="btn active" data-weapon="sword">🗡️长剑</button>
+          <button class="btn" data-weapon="axe">🪓巨斧</button>
+          <button class="btn" data-weapon="spear">🔱长枪</button>
+          <button class="btn" data-weapon="staff">🪄法杖</button>
+        </div>
+        <div class="btn-grid-3">
+          <button class="btn" data-weapon="dualblades">⚔️双刀</button>
+          <button class="btn" data-weapon="crossbow">🏹弓弩</button>
+          <button class="btn" data-weapon="gun">🔫枪械</button>
+        </div>
+        <div class="ctrl-label" style="margin-top:3px;"><span>🔧 武器改装</span><span id="val-mod" style="color:var(--gold);">标准刃</span></div>
+        <div class="btn-grid-3" id="weapon-mod-bar"></div>
+        <div class="ctrl-label" style="margin-top:3px;"><span>✨ 武器附魔 (X 切换)</span><span id="val-enchant">✨ 无附魔</span></div>
+        <div class="btn-grid-5">
+          <button class="btn active" data-enchant="0">✨无</button>
+          <button class="btn fire" data-enchant="1">🔥烈焰</button>
+          <button class="btn ice" data-enchant="2">❄️寒冰</button>
+          <button class="btn" data-enchant="3">⚡疾风</button>
+          <button class="btn nature" data-enchant="4">🌿自然</button>
+        </div>
+      </div>
+      <div class="sub-card">
+        <label class="check-row">
+          <span>启用主角移动尾流风</span>
+          <input type="checkbox" id="chk-hero-wind" checked />
+        </label>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>主角移动速度</span><span id="val-hero-spd">9.5 m/s</span></div>
+          <input type="range" id="rng-hero-spd" min="4" max="24" step="0.5" value="9.5" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>移动风力强度</span><span id="val-hero-wstr">24</span></div>
+          <input type="range" id="rng-hero-wstr" min="0" max="70" step="1" value="24" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>移动风影响范围</span><span id="val-hero-wrad">6.5 m</span></div>
+          <input type="range" id="rng-hero-wrad" min="2" max="18" step="0.5" value="6.5" />
+        </div>
+      </div>
+      <div class="sub-card">
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>🗡️ 普攻挥砍范围</span><span id="val-atk-rad">6.5 m</span></div>
+          <input type="range" id="rng-atk-rad" min="3" max="15" step="0.5" value="6.5" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>挥砍扇形角度 (360°旋风斩)</span><span id="val-atk-arc">135°</span></div>
+          <input type="range" id="rng-atk-arc" min="45" max="360" step="5" value="135" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>挥砍附带风力</span><span id="val-atk-wind">18</span></div>
+          <input type="range" id="rng-atk-wind" min="0" max="55" step="1" value="18" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>树木/灌木伐木威力</span><span id="val-atk-dmg">1.0× (草1刀/灌木3/橡树5)</span></div>
+          <input type="range" id="rng-atk-dmg" min="0.4" max="2.5" step="0.1" value="1.0" />
+        </div>
+      </div>
+      <div class="sub-card">
+        <div class="ctrl-label"><span style="color:var(--gold);font-weight:700;">⚡ 改装专属蓄力技 + 附魔</span></div>
+        <div id="val-wpn-charge" style="font-size:11.5px;color:#dbeaff;background:rgba(86,194,255,0.10);border:1px solid rgba(86,194,255,0.28);border-radius:7px;padding:6px 8px;line-height:1.45;">
+          🗡️ [标准刃] 裂空断岳斩 · 双重顺逆 220° 巨刃交叉重斩 + 冲击波
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>蓄满所需时间</span><span id="val-chg-time">1.1 s</span></div>
+          <input type="range" id="rng-chg-time" min="0.4" max="3.0" step="0.1" value="1.1" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>蓄力范围倍率</span><span id="val-chg-rad">1.9×</span></div>
+          <input type="range" id="rng-chg-rad" min="1.2" max="3.0" step="0.1" value="1.9" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>蓄力伤害倍率</span><span id="val-chg-dmg">4.5×</span></div>
+          <input type="range" id="rng-chg-dmg" min="1.5" max="6.0" step="0.5" value="4.5" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>蓄力附带风力</span><span id="val-chg-wind">56</span></div>
+          <input type="range" id="rng-chg-wind" min="10" max="90" step="2" value="56" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Console 6: Interactive 3D Objects & Inspector -->
+  <section class="console-win minimized" id="win-objects">
+    <div class="win-head" data-win-head="win-objects">
+      <span class="win-title">🗿 可交互 3D 物件 <span style="font-size:11px;color:var(--muted);font-weight:500;" id="obj-count-lbl">6 个</span></span>
+      <div class="win-actions">
+        <button class="win-btn" data-win-min="win-objects" title="最小化 / 展开">+</button>
+        <button class="win-btn close" data-win-hide="win-objects" title="隐藏控制台">×</button>
+      </div>
+    </div>
+    <div class="win-body">
+      <div class="btn-grid-3">
+        <button class="btn" data-spawn="fan">+ 定向风机</button>
+        <button class="btn" data-spawn="vortex">+ 漩涡图腾</button>
+        <button class="btn" data-spawn="orb">+ 可推风球</button>
+      </div>
+      <div class="btn-grid-3">
+        <button class="btn fire" data-spawn="fire">+ 🔥 火盆</button>
+        <button class="btn ice" data-spawn="frost">+ ❄️ 冰晶</button>
+        <button class="btn" data-spawn="crate">+ 🪵 木箱(木)</button>
+      </div>
+      <button class="btn" data-spawn="metalcrate">+ ⚙️ 金属铁箱 (重金属 · 防火导热)</button>
+      <div id="obj-list" class="btn-grid-2"></div>
+
+      <!-- Selected 3D Object Inspector -->
+      <div class="sub-card" id="selected-obj-card">
+        <div class="ctrl-label" style="color:var(--gold);font-weight:700;align-items:center;">
+          <span id="sel-obj-title">选中物件</span>
+          <button class="btn danger" id="btn-del-obj" style="padding:2px 8px;">删除</button>
+        </div>
+        <div class="ctrl-label"><span>材质属性</span><span id="val-obj-mat" style="color:#bfe8ff;">🪵 木材 (可燃)</span></div>
+        <label class="check-row">
+          <span>启用风力/元素发射</span>
+          <input type="checkbox" id="chk-obj-enabled" checked />
+        </label>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>作用强度</span><span id="val-obj-str">22</span></div>
+          <input type="range" id="rng-obj-str" min="0" max="45" step="0.5" value="22" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>影响半径</span><span id="val-obj-rad">14 m</span></div>
+          <input type="range" id="rng-obj-rad" min="4" max="28" step="0.5" value="14" />
+        </div>
+        <div class="ctrl-row" id="row-obj-angle">
+          <div class="ctrl-label"><span>吹风方向 (风机)</span><span id="val-obj-angle">0°</span></div>
+          <input type="range" id="rng-obj-angle" min="0" max="360" step="1" value="0" />
+        </div>
+        <div style="font-size:11px;color:var(--muted);">提示：切换至「🧲 3D物件 (T)」模式后可直接在地面拖拽移动此物件。</div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- Bottom Diablo-style Skill Bar -->
+<div id="skill-bar-wrap">
+  <div id="charge-bar-wrap">
+    <span id="charge-bar-label">⚡ 普攻蓄力中... 0%</span>
+    <div class="charge-track"><div id="charge-fill"></div></div>
+  </div>
+  <div id="skill-desc">当前技能 [1] 疾风刃 · 定向风力发射器 — 按住左键向光标方向吹出强风</div>
+  <div id="skill-bar"></div>
+  <div class="controls-hint">
+    WASD 移动 · 左键 施放/普攻(长按蓄力) · 右键 随时普攻/蓄力 · 1-6 技能类型 · 7,8,9,0,- 切换属性 · Z 切武器 · X 切附魔 · G 图鉴
+  </div>
+</div>
+
+<script src="meshes.js"></script>
+<script src="shaders.js"></script>
+<script src="monsters.js" onerror="console.info('[HotPlug] monsters.js removed — running cleanly without monsters.')"></script>
+<script src="app.js"></script>
+</body>
+</html>
