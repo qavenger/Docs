@@ -306,7 +306,7 @@
       if (!bindingAction) return;
       e.preventDefault();
       e.stopPropagation();
-      const k = e.key.toLowerCase();
+      const k = e.code === 'Space' ? 'space' : e.key.toLowerCase();
       if (k === 'escape') {
         bindingAction = null;
         render();
@@ -316,7 +316,7 @@
       if (ok) {
         _host?.showToast?.(`⌨️ 已绑定快捷键 [${k.toUpperCase()}]`);
       } else {
-        _host?.showToast?.(`⚠️ 按键 [${k.toUpperCase()}] 为系统保留键 (WASD/M/Space)，请选择其他按键！`);
+        _host?.showToast?.(`⚠️ 按键 [${k.toUpperCase()}] 为系统保留键 (WASD/M/Shift)，请选择其他按键！`);
       }
       bindingAction = null;
       render();

@@ -95,7 +95,8 @@
             vx: r.vx || 0, vz: r.vz || 0, yawVel: r.yawVel || 0,
             scale: r.sc,
             massKg: (r.tons || 11.0) * 1000,
-            isDashing: !!r.isDashing,
+            walkSpeed: r.walkSpeed || 11.8,
+            isThrusterGlide: !!r.isThrusterGlide,
             onPlant: (foot, worldPos) => {
               r.host?.emitBurst?.(worldPos[0], worldPos[1] + 0.18, worldPos[2], 0.50, 0.94, 1.0, 4, 3.4);
             },

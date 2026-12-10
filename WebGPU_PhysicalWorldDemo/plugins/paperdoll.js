@@ -85,7 +85,8 @@
         vz: hero.vz || 0,
         yawVel: hero.yawVel || 0,
         scale: hScaleXZ,
-        isDashing: (hero.dashTimer || 0) > 0,
+        walkSpeed: WF.Character?.effective?.moveSpeed || 9.5,
+        isThrusterGlide: (hero.dashTimer || 0) > 0,
       });
       _lastHeroIK = ikRes;
     }

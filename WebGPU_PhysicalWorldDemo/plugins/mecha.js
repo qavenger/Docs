@@ -165,8 +165,10 @@
   } catch (_) {}
 
   function setKeybind(actionKey, keyStr) {
-    const k = String(keyStr || '').toLowerCase();
-    if (!k || k === 'escape' || k === 'w' || k === 'a' || k === 's' || k === 'd' || k === 'm' || k === ' ') return false;
+    let k = String(keyStr || '').toLowerCase();
+    if (k === ' ' || k === 'spacebar') k = 'space';
+    // Space is now freely bindable as a Mecha hotkey slot! Only WASD / M / Shift / Escape are reserved.
+    if (!k || k === 'escape' || k === 'w' || k === 'a' || k === 's' || k === 'd' || k === 'm' || k === 'shift') return false;
     // Clear duplicate key from other actions
     for (const ak of Object.keys(keybinds)) {
       if (keybinds[ak] === k) keybinds[ak] = '';
@@ -176,6 +178,12 @@
     WF.EventBus?.emit('skills:updated');
     WF.MechaUI?.render?.();
     return true;
+  }
+  function hasThrusterDash() {
+    if (status !== 'piloting') return false;
+    const L = getLeg();
+    // Only Mecha equipped with a dedicated propulsion attachment/chassis (Wings, Hover, Afterburner, or Mod onDash) can jet-dash!
+    return loadout.back.includes('wings') || L.id === 'hover' || typeof L.onDash === 'function' || (torsoActiveId === 'afterburner' && torsoActiveTimer > 0);
   }
   function resetKeybinds() {
     Object.assign(keybinds, DEFAULT_KEYBINDS);
@@ -2291,6 +2299,7 @@
   function handleKeydown(keyLower, tx, tz, actCtx) {
     if (status !== 'piloting' || !keyLower) return false;
     if (WF.MechaUI?.isBindingKey?.()) return false;
+    if (keyLower === ' ' || keyLower === 'spacebar') keyLower = 'space';
     if (keybinds.eject && keyLower === keybinds.eject) {
       ejectAndDetonate();
       return true;
@@ -2428,7 +2437,8 @@
           yawVel: _lastChYawVel,
           scale: sc,
           massKg: tons * 1000,
-          isDashing: (hero.dashTimer || 0) > 0,
+          walkSpeed: WF.Character?.effective?.moveSpeed || L.spd,
+          isThrusterGlide: (hero.dashTimer || 0) > 0 && hasThrusterDash(),
           onPlant: (foot, worldPos) => {
             if (tons >= 2.8) {
               const stepForce = Math.min(1.0, Math.max(0.45, hSpd / 5.0 + Math.abs(_lastChYawVel) * 0.25));
@@ -2783,7 +2793,8 @@
       castShad, useAlphaPass, addPropDraw, makeModelMatrix,
       isPiloting: isPilotRender, yawVel: _lastChYawVel,
       vx: _host?.hero?.vx || 0, vz: _host?.hero?.vz || 0,
-      isDashing: (_host?.hero?.dashTimer || 0) > 0,
+      walkSpeed: WF.Character?.effective?.moveSpeed || L.spd,
+      isThrusterGlide: (_host?.hero?.dashTimer || 0) > 0 && hasThrusterDash(),
       host: _host, tons: getTotalMassTons(),
     });
 
@@ -3176,6 +3187,7 @@
     keybinds,
     setKeybind,
     resetKeybinds,
+    hasThrusterDash,
     equipPart,
     unequipPart,
     canDeploy,

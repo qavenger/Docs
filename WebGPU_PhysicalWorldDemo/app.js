@@ -2657,9 +2657,11 @@
     keys[k] = true;
 
     if (WF.Mecha?.isPiloting?.()) {
+      const mechaKey = e.code === 'Space' ? 'space' : k;
+      if (e.code === 'Space') e.preventDefault();
       const aimX = pointer.valid ? pointer.worldX : (hero.x + Math.sin(hero.yaw) * 14);
       const aimZ = pointer.valid ? pointer.worldZ : (hero.z + Math.cos(hero.yaw) * 14);
-      if (WF.Mecha.handleKeydown?.(k, aimX, aimZ, makePluginActionCtx())) {
+      if (WF.Mecha.handleKeydown?.(mechaKey, aimX, aimZ, makePluginActionCtx())) {
         renderSkillBar();
         return;
       }
@@ -2682,6 +2684,11 @@
     else if (e.key === 'Escape') { closeAllPopovers(); }
     else if (e.code === 'Space') {
       e.preventDefault();
+      // Normal Mecha have NO free Spacebar thruster-glide dash unless equipped with a propulsion module (Wings/Hover/Mod Dash);
+      // otherwise Space stays free as a customizable Mecha hotkey slot! Human on foot keeps normal dodge-dash.
+      if (WF.Mecha?.isPiloting?.() && !WF.Mecha.hasThrusterDash?.()) {
+        return;
+      }
       // Pure Input Intent ONLY — CharacterController decides dash physics & whether dash interrupts casting!
       const dx = pointer.worldX - hero.x, dz = pointer.worldZ - hero.z;
       const len = Math.hypot(dx, dz) || 1;

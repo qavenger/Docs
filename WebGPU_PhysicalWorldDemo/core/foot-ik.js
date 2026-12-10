@@ -276,6 +276,8 @@
         yawVel = 0,
         scale = 1.0,
         massKg = 75,
+        walkSpeed = 9.5,
+        isThrusterGlide = false,
         isDashing = false,
         groundYFn,
         onPlant,
@@ -290,7 +292,7 @@
       // Humans (~75kg, sc=1.0) have heaviness=0 (snappy); Boss Titans (13.6t, sc=2.88) have heaviness~1.45 (massive, slow, thunderous strides!)
       const heaviness = clamp((massKg - 1200) / 8500, 0, 1.55);
       const scalePow = Math.pow(Math.max(1.0, sc), 0.65);
-      const weightDurMul = scalePow * (1.0 + heaviness * 0.52);
+      const weightDurMul = scalePow * (1.0 + heaviness * 0.56);
 
       if (stompPauseTimer > 0) stompPauseTimer = Math.max(0, stompPauseTimer - safeDt);
       impactDip *= Math.exp(-safeDt * (9.0 - Math.min(4.0, heaviness * 2.5)));
@@ -309,10 +311,10 @@
         }
       }
 
-      // 0. Thruster-Dash / Boost-Glide Stance (Spacebar Dash or ultra-high boost speed):
-      // Legs tuck cleanly into an athletic jet-boost stance beneath the chassis instead of dragging behind!
-      const boostThresh = 18.0 * Math.pow(Math.max(1.0, sc), 0.25);
-      const dashMode = !!isDashing || speed > boostThresh;
+      // 0. Thruster-Glide / Special Mobility Boost Stance:
+      // ONLY triggered when a thruster/propulsion attachment (e.g. Seraphim Wings, Hover, Mod Dash) or Human Dodge is actively boosting!
+      // Regular walking & Shift sprinting NEVER slide — legs always step cleanly on the ground!
+      const dashMode = !!(isThrusterGlide || isDashing);
       if (dashMode) {
         stompPauseTimer = 0;
         const mvYaw = speed > 0.5 ? Math.atan2(vx, vz) : yaw;
@@ -381,9 +383,11 @@
       const predYaw = yaw + clamp(yawVel * angLead * (1.0 + heaviness * 0.45), -0.58, 0.58);
       const pCy = Math.cos(predYaw), pSy = Math.sin(predYaw);
       const yCy = Math.cos(yaw), ySy = Math.sin(yaw);
-      const stepDist = stepDistBase * sc * (1.0 + heaviness * 0.42);
+      const stepDist = stepDistBase * sc * (1.0 + heaviness * 0.44);
       const settleDist = settleDistBase * sc * (1.0 + heaviness * 0.25);
-      const maxFootLag = maxFootLagBase * sc;
+      // Generous max-lag leash: ALWAYS larger than full heavy stride span so normal walking NEVER gets cut short!
+      const maxFootLag = Math.max(stepDist * 1.48, maxFootLagBase * sc * (1.0 + heaviness * 0.48));
+      const isSprinting = speed > Math.max(3.0, walkSpeed * 1.12);
 
       // 1. Compute ideal ground-projected target for every foot
       for (const f of feet) {
@@ -434,11 +438,12 @@
           f.groundNormal[0] = g.nx;
           f.groundNormal[1] = g.ny;
           f.groundNormal[2] = g.nz;
-          // Heavy hydraulic stomp-down shock absorption + deliberate double-support weight transfer pause (skipped during fast sprint!)
+          // Heavy hydraulic stomp-down shock absorption + deliberate double-support weight transfer pause!
+          // Full heavy pause during normal WASD walking; gently eased only during Shift Sprint so legs keep up!
           if (heaviness > 0.10) {
             impactDip = Math.min(0.28 * sc, impactDip + (0.055 + heaviness * 0.095) * sc);
-            const sprintSuppress = clamp(1.0 - Math.max(0, speed - 9.0 * Math.sqrt(Math.max(1.0, sc))) / 5.0, 0, 1);
-            stompPauseTimer = Math.max(stompPauseTimer, heaviness * (syncGroup ? 0.11 : 0.16) * sprintSuppress);
+            const sprintSuppress = isSprinting ? 0.30 : 1.0;
+            stompPauseTimer = Math.max(stompPauseTimer, heaviness * (syncGroup ? 0.12 : 0.17) * sprintSuppress);
           }
           if (typeof onPlant === 'function') {
             onPlant(f, f.worldPos, sc);
@@ -475,21 +480,23 @@
         }
       }
 
-      // 3. Trigger new steps with Froude-scaled cadence + speed-safe duration cap so legs NEVER lag behind on sprint!
+      // 3. Trigger new steps:
+      //    - Normal WASD walk: pure slow, heavy Froude-scaled cadence (deep lumbering Titan footsteps!)
+      //    - Shift Sprint: smoothly compresses swing duration ONLY enough to prevent leg drag!
       const isIdle = speed < 0.25 && absYawVel < 0.35;
       const normSpeed = speed / Math.pow(Math.max(1.0, sc), 0.78);
-      const paceFactor = clamp(1.0 + normSpeed * 0.09 + absYawVel * 0.16, 1.0, heaviness > 0.35 ? 1.55 : 2.15);
+      const paceFactor = clamp(1.0 + normSpeed * 0.08 + absYawVel * 0.15, 1.0, heaviness > 0.35 ? 1.48 : 2.10);
       const froudeDur = (stepDurBase * weightDurMul) / paceFactor;
-      const speedSafeDur = speed > 1.0 ? ((maxFootLag * 1.45) / speed) : froudeDur;
-      const dynDur = clamp(Math.min(froudeDur, speedSafeDur), 0.105, stepDurBase * weightDurMul * 1.18);
+      const sprintSafeDur = (isSprinting && speed > 1.0) ? ((stepDist * 1.45) / speed) : froudeDur;
+      const dynDur = clamp(Math.min(froudeDur, sprintSafeDur), 0.105, stepDurBase * weightDurMul * 1.20);
 
       let bestCandidate = null;
       let bestScore = 0;
       for (const f of feet) {
         if (f.stepping) continue;
-        // Alternate gait groups & respect heavy double-support stomp pause (unless fast sprint / over-stretch!)
+        // Alternate gait groups & respect heavy double-support stomp pause (unless fast sprint over-stretch!)
         const otherInAir = steppingGroups.size > 0 && !steppingGroups.has(f.group);
-        const emergency = f.distErr > Math.min(stepDist * 1.85, maxFootLag * 1.25);
+        const emergency = f.distErr > (isSprinting ? stepDist * 1.55 : stepDist * 2.25);
         if ((otherInAir || stompPauseTimer > 0) && !emergency) continue;
 
         const dRatio = f.distErr / Math.max(0.05, stepDist);
