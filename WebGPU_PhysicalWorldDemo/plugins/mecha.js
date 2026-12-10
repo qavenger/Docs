@@ -121,22 +121,148 @@
   let overheatTimer = 0;
   let overheatDur = 3.8;
   let overheatWarnCd = 0;
-  let activeSlot = 0; // 0..5 on the Mecha Cockpit Hotbar
+  let activeSlot = 0;
   let backCd = 0;
+  const backSlotCds = new Map();    // Per-attachment remaining cooldown: backId -> seconds
+  const backSlotMaxCds = new Map(); // Per-attachment max cooldown: backId -> seconds (for exact radial progress!)
   let coreCd = 0;
+  let coreMaxCd = 4.0;
   let torsoCd = 0;
+  let torsoMaxCd = 11.0;
+  const customTorsoSkills = new Map();
   let torsoActiveId = null;
   let torsoActiveTimer = 0;
+  let torsoActiveMax = 5.0;
   let torsoPulseAcc = 0;
   let stealthAmbushReady = false;
   let sentinelDashBuff = 0;
   let autoFireCd = 1.4;
   let pdCd = 1.1;
+  let vegPlowCd = 0;
+
+  // Stateful Autonomous Servo-Drones (scale-aware orbit + active 8.5s hunting mode + return to orbit!)
+  const activeDrones = [];
+  let droneHuntTimer = 0;
+  const DRONE_HUNT_MAX = 8.5;
+
+  function setBackCd(bpId, sec) {
+    backSlotCds.set(bpId, sec);
+    backSlotMaxCds.set(bpId, Math.max(0.1, sec));
+  }
+
+  // Per-Component Customizable Hotkey Bindings (persisted in localStorage!)
+  const DEFAULT_KEYBINDS = {
+    back_0: '1', back_1: '2', back_2: '3', back_3: '4',
+    back_4: '5', back_5: '6', back_6: '7', back_7: '8',
+    torso: 'e',
+    core: 'r',
+    eject: 'x',
+  };
+  const keybinds = Object.assign({}, DEFAULT_KEYBINDS);
+  try {
+    const savedKb = JSON.parse(localStorage.getItem('wf_mecha_keybinds') || 'null');
+    if (savedKb && typeof savedKb === 'object') Object.assign(keybinds, savedKb);
+  } catch (_) {}
+
+  function setKeybind(actionKey, keyStr) {
+    const k = String(keyStr || '').toLowerCase();
+    if (!k || k === 'escape' || k === 'w' || k === 'a' || k === 's' || k === 'd' || k === 'm' || k === ' ') return false;
+    // Clear duplicate key from other actions
+    for (const ak of Object.keys(keybinds)) {
+      if (keybinds[ak] === k) keybinds[ak] = '';
+    }
+    keybinds[actionKey] = k;
+    try { localStorage.setItem('wf_mecha_keybinds', JSON.stringify(keybinds)); } catch (_) {}
+    WF.EventBus?.emit('skills:updated');
+    WF.MechaUI?.render?.();
+    return true;
+  }
+  function resetKeybinds() {
+    Object.assign(keybinds, DEFAULT_KEYBINDS);
+    try { localStorage.setItem('wf_mecha_keybinds', JSON.stringify(keybinds)); } catch (_) {}
+    WF.EventBus?.emit('skills:updated');
+    WF.MechaUI?.render?.();
+  }
   let walkPhase = 0;
   let lastStepHalf = 0;
   let wheelAngle = 0;
   let lArmAnim = 0;
   let rArmAnim = 0;
+  // Live Procedural 2-Bone Foot IK Rig for Bipedal (Dreadnought / Sentinel) & Hexapod Mecha!
+  let _mechaFootRig = null;
+  let _mechaFootRigKind = null;
+  let _lastMechaIK = null;
+  let _prevChYaw = null;
+  let _lastChYawVel = 0;
+
+  function ensureMechaFootRig(kind) {
+    if (!WF.FootIK) return null;
+    if (_mechaFootRig && _mechaFootRigKind === kind) return _mechaFootRig;
+    _mechaFootRigKind = kind;
+    if (kind === 'dread') {
+      _mechaFootRig = WF.FootIK.createRig({
+        feet: [
+          { id: 'L', group: 0, restX:  0.58, restZ:  0.04, yawOffset:  0.06 },
+          { id: 'R', group: 1, restX: -0.58, restZ: -0.04, yawOffset: -0.06 },
+        ],
+        stepDist: 0.74,
+        stepYaw: 0.34,      // ~19.5° twist triggers heavy alternating dreadnought turn-in-place stomp!
+        settleDist: 0.16,
+        settleYaw: 0.15,
+        stepDuration: 0.28,
+        stepHeight: 0.34,
+        velLead: 0.17,
+        maxLead: 0.78,
+        angLead: 0.20,
+        maxPelvisDrop: 0.42,
+        syncGroup: false,
+      });
+    } else if (kind === 'sentinel') {
+      _mechaFootRig = WF.FootIK.createRig({
+        feet: [
+          { id: 'L', group: 0, restX:  0.50, restZ:  0.06, yawOffset:  0.08 },
+          { id: 'R', group: 1, restX: -0.50, restZ: -0.06, yawOffset: -0.08 },
+        ],
+        stepDist: 0.82,
+        stepYaw: 0.32,
+        settleDist: 0.15,
+        settleYaw: 0.14,
+        stepDuration: 0.22,
+        stepHeight: 0.42,
+        velLead: 0.18,
+        maxLead: 0.88,
+        angLead: 0.18,
+        maxPelvisDrop: 0.48,
+        syncGroup: false,
+      });
+    } else if (kind === 'hexapod') {
+      // 6-Legged Tripod Gait: Group 0 = {L0, R1, L2}, Group 1 = {R0, L1, R2}
+      _mechaFootRig = WF.FootIK.createRig({
+        feet: [
+          { id: 'L0', group: 0, restX:  1.72, restZ: -0.96, yawOffset:  0 },
+          { id: 'R0', group: 1, restX: -1.72, restZ: -0.96, yawOffset:  0 },
+          { id: 'L1', group: 1, restX:  1.92, restZ:  0.00, yawOffset:  0 },
+          { id: 'R1', group: 0, restX: -1.92, restZ:  0.00, yawOffset:  0 },
+          { id: 'L2', group: 0, restX:  1.72, restZ:  0.96, yawOffset:  0 },
+          { id: 'R2', group: 1, restX: -1.72, restZ:  0.96, yawOffset:  0 },
+        ],
+        stepDist: 0.72,
+        stepYaw: 0.28,
+        settleDist: 0.18,
+        settleYaw: 0.14,
+        stepDuration: 0.20,
+        stepHeight: 0.46,
+        velLead: 0.14,
+        maxLead: 0.72,
+        angLead: 0.18,
+        maxPelvisDrop: 0.55,
+        syncGroup: true,
+      });
+    } else {
+      _mechaFootRig = null;
+    }
+    return _mechaFootRig;
+  }
   // Independent Simultaneous Dual-Arm Channeling State (LMB + RMB can fire/channel at the SAME TIME!)
   const handChan = {
     left:  { acc: 0, dur: 0, active: false },
@@ -224,6 +350,60 @@
       // Extending out along +X from hub pivot (0,0,0)!
       b.addLimb([0, 0, 0], [0.85, 0.28, 0], 0.14, 0.11, 5, 0, 0, armorL, gold);
       b.addLimb([0.85, 0.28, 0], [1.18, -0.96, 0], 0.11, 0.05, 5, 0, 0, dark, steel);
+      return b.build();
+    });
+
+    // ===================== 2-Bone Analytical Foot-IK Sub-Meshes (Dreadnought / Sentinel / Hexapod!) =====================
+    // All bone meshes extend from (0,0,0) down to (0,-unitLen,0), with local +Z facing knee-front / toe-front!
+    A.registerFactory('mecha:dread_thigh', () => {
+      const b = new MB();
+      b.addBox(0, -0.32, 0.00, 0.48, 0.64, 0.52, armorL);  // Armored hydraulic thigh
+      b.addBox(0, -0.62, 0.26, 0.38, 0.26, 0.20, gold);    // Gold knee guard facing +Z
+      return b.build();
+    });
+    A.registerFactory('mecha:dread_shin', () => {
+      const b = new MB();
+      b.addBox(0, -0.34, 0.00, 0.50, 0.68, 0.56, steel);   // Heavy greave shin
+      b.addBox(0, -0.32, 0.28, 0.24, 0.48, 0.10, armorL);  // Front shin rib
+      return b.build();
+    });
+    A.registerFactory('mecha:dread_foot', () => {
+      const b = new MB();
+      // Ground-aligned sole at y=0, toe pointing +Z
+      b.addBox(0, 0.13, 0.12, 0.60, 0.26, 0.88, dark);     // Heavy stomping armored foot
+      b.addBox(0, 0.10, 0.56, 0.50, 0.16, 0.14, gold);     // Gold toe bumper
+      b.addBox(0, 0.10, -0.32, 0.44, 0.16, 0.16, steel);   // Heel stabilizer spur
+      return b.build();
+    });
+    A.registerFactory('mecha:sent_thigh', () => {
+      const b = new MB();
+      b.addLimb([0, 0, 0], [0, -0.74, 0], 0.20, 0.16, 6, 0, 0, armorL, dark);
+      b.addIcoBlob(0, -0.72, 0, 0.21, 0.21, 0.21, gold, 1.0, 0, 0.02, rng); // Reverse knee joint sphere
+      return b.build();
+    });
+    A.registerFactory('mecha:sent_shin', () => {
+      const b = new MB();
+      b.addLimb([0, 0, 0], [0, -0.74, 0], 0.16, 0.12, 6, 0, 0, steel, dark);
+      b.addBox(0, -0.34, -0.10, 0.14, 0.46, 0.10, gold);   // Hydraulic piston rod
+      return b.build();
+    });
+    A.registerFactory('mecha:sent_foot', () => {
+      const b = new MB();
+      b.addBox(0, 0.09, 0.16, 0.42, 0.18, 0.66, gold);     // Strider foot base
+      b.addBox(-0.14, 0.06, 0.48, 0.14, 0.11, 0.26, dark); // Left talon
+      b.addBox( 0.14, 0.06, 0.48, 0.14, 0.11, 0.26, dark); // Right talon
+      b.addBox(0, 0.07, -0.24, 0.16, 0.11, 0.24, steel);   // Rear dewclaw
+      return b.build();
+    });
+    A.registerFactory('mecha:spider_femur', () => {
+      const b = new MB();
+      b.addLimb([0, 0, 0], [0, -1.0, 0], 0.16, 0.12, 6, 0, 0, armorL, gold);
+      b.addIcoBlob(0, -0.98, 0, 0.16, 0.16, 0.16, gold, 1.0, 0, 0.02, rng);
+      return b.build();
+    });
+    A.registerFactory('mecha:spider_tibia', () => {
+      const b = new MB();
+      b.addLimb([0, 0, 0], [0, -1.0, 0], 0.13, 0.045, 5, 0, 0, dark, steel);
       return b.build();
     });
     A.registerFactory('mecha:wheeled_hull', () => {
@@ -544,20 +724,117 @@
   function getTorso()   { return PARTS.torso.find((x) => x.id === loadout.torso) || PARTS.torso[1]; }
   function getCore()    { return PARTS.core.find((x) => x.id === loadout.core)   || PARTS.core[0]; }
   function getTwoHand() { return loadout.twoHandId ? (PARTS.arms.find((x) => x.id === loadout.twoHandId) || null) : null; }
-  function getLArm()    { return getTwoHand() || PARTS.arms.find((x) => x.id === loadout.larmId) || PARTS.arms[0]; }
-  function getRArm()    { return getTwoHand() || PARTS.arms.find((x) => x.id === loadout.rarmId) || PARTS.arms[1]; }
+  // Arms & Back Attachments are OPTIONAL! Empty arms return null (minimum viable Mecha = Legs + Torso + Core!)
+  function getLArm()    { return getTwoHand() || (loadout.larmId ? (PARTS.arms.find((x) => x.id === loadout.larmId) || null) : null); }
+  function getRArm()    { return getTwoHand() || (loadout.rarmId ? (PARTS.arms.find((x) => x.id === loadout.rarmId) || null) : null); }
+  function canDeploy()  { return !!(getLeg() && getTorso() && getCore()); }
   function getUsedSlots() {
     return loadout.back.reduce((s, id) => s + (PARTS.back.find((b) => b.id === id)?.slots || 0), 0);
   }
   function getPickupBonus() {
-    return (status === 'piloting' && loadout.back.includes('magnet')) ? 6.0 : 0.0;
+    if (status !== 'piloting') return 0.0;
+    const scBonus = Math.max(0.6, (getScaleMul() - 0.85) * 1.75);
+    return scBonus + (loadout.back.includes('magnet') ? 6.0 : 0.0);
   }
 
   function getTotalMassTons() {
     const L = getLeg(), T = getTorso(), C = getCore(), twoH = getTwoHand();
-    const armM = twoH ? twoH.mass : (getLArm().mass + getRArm().mass);
+    const la = getLArm(), ra = getRArm();
+    const armM = twoH ? twoH.mass : ((la?.mass || 0) + (ra?.mass || 0));
     const backM = loadout.back.reduce((s, id) => s + (PARTS.back.find((b) => b.id === id)?.mass || 0), 0);
     return L.mass + T.mass + C.mass + armM + backM;
+  }
+
+  // Unified Equipment Mutators (used by Paperdoll Drag-and-Drop & Double-Click!)
+  function equipPart(slot, partId, insertIndex = -1) {
+    if (!partId) return false;
+    if (slot === 'legs' || slot === 'torso' || slot === 'core') {
+      const p = PARTS[slot]?.find((x) => x.id === partId);
+      if (!p) return false;
+      loadout[slot] = partId;
+      if (slot === 'torso') {
+        while (getUsedSlots() > p.slots && loadout.back.length > 0) loadout.back.pop();
+      }
+    } else if (slot === 'larm' || slot === 'rarm' || slot === 'arms') {
+      const a = PARTS.arms.find((x) => x.id === partId);
+      if (!a) return false;
+      if (a.handRule === 'two_handed') {
+        loadout.twoHandId = a.id;
+      } else if (a.handRule === 'left_only' || slot === 'larm') {
+        if (a.handRule === 'right_only') { _host?.showToast?.('该武器仅可挂载于右臂！'); return false; }
+        loadout.twoHandId = null;
+        loadout.larmId = a.id;
+      } else if (a.handRule === 'right_only' || slot === 'rarm') {
+        if (a.handRule === 'left_only') { _host?.showToast?.('该武器仅可挂载于左臂！'); return false; }
+        loadout.twoHandId = null;
+        loadout.rarmId = a.id;
+      } else {
+        // Auto-pick empty arm first, otherwise left arm
+        loadout.twoHandId = null;
+        if (!loadout.larmId) loadout.larmId = a.id;
+        else if (!loadout.rarmId) loadout.rarmId = a.id;
+        else loadout.larmId = a.id;
+      }
+    } else if (slot === 'back') {
+      const bp = PARTS.back.find((x) => x.id === partId);
+      if (!bp) return false;
+      const T = getTorso();
+      if (bp.slots > T.slots) {
+        _host?.showToast?.(`当前躯干仅 ${T.slots} 个背部槽位，无法挂载占 ${bp.slots} 槽的【${bp.name}】！`);
+        return false;
+      }
+      // If already equipped and dragged to reorder, move it cleanly; otherwise insert/replace to fit budget
+      const existIdx = loadout.back.indexOf(partId);
+      if (existIdx >= 0) {
+        if (insertIndex >= 0 && insertIndex !== existIdx) {
+          loadout.back.splice(existIdx, 1);
+          loadout.back.splice(Math.min(loadout.back.length, insertIndex), 0, partId);
+        } else {
+          return true;
+        }
+      } else {
+        while (getUsedSlots() + bp.slots > T.slots && loadout.back.length > 0) {
+          loadout.back.pop();
+        }
+        if (insertIndex >= 0 && insertIndex <= loadout.back.length) {
+          loadout.back.splice(insertIndex, 0, partId);
+        } else {
+          loadout.back.push(partId);
+        }
+      }
+    } else {
+      return false;
+    }
+    syncCharacterModifier();
+    WF.EventBus?.emit('skills:updated');
+    WF.MechaUI?.render?.();
+    return true;
+  }
+
+  function unequipPart(slot, backIndexOrId) {
+    if (slot === 'legs' || slot === 'torso' || slot === 'core') {
+      _host?.showToast?.('⚠️ 底盘、躯干与动力核心为机甲最小运行必需部件，仅可替换不可置空！');
+      return false;
+    }
+    if (slot === 'larm') {
+      if (loadout.twoHandId) loadout.twoHandId = null;
+      else loadout.larmId = null;
+    } else if (slot === 'rarm') {
+      if (loadout.twoHandId) loadout.twoHandId = null;
+      else loadout.rarmId = null;
+    } else if (slot === 'twohand') {
+      loadout.twoHandId = null;
+    } else if (slot === 'back') {
+      if (typeof backIndexOrId === 'number') {
+        loadout.back.splice(backIndexOrId, 1);
+      } else if (typeof backIndexOrId === 'string') {
+        loadout.back = loadout.back.filter((id) => id !== backIndexOrId);
+      }
+    }
+    syncCharacterModifier();
+    WF.EventBus?.emit('skills:updated');
+    WF.MechaUI?.render?.();
+    return true;
   }
   function getScaleMul() {
     return status === 'piloting' ? (getTorso().scaleMul || 1.44) : 1.0;
@@ -639,25 +916,26 @@
 
       eff.moveSpeed = Math.max(3.2, (L.spd * T.spdMul + wingBonus + radBonus) * spdSkillMul);
       eff.massKg    = Math.round(tons * 1000);
-      eff.locomotionMode = L.id;
+      const locoKind = L.locomotionMode || L.id;
+      eff.locomotionMode = locoKind;
       eff.turnRate  = Math.max(1.2, Math.min(8.5, (8.4 / Math.pow(Math.max(1.0, tons / 2.2), 0.56)) * turnSkillMul));
-      if (L.id === 'wheeled') {
+      if (locoKind === 'wheeled') {
         eff.chassisTurnRate = Math.max(3.4, 6.2 / Math.pow(massFactor, 0.45));
         eff.accelRate = Math.max(2.6, 5.2 / Math.pow(massFactor, 0.55));
         eff.decelRate = Math.max(1.8, 3.4 / Math.pow(massFactor, 0.45));
-      } else if (L.id === 'tracked') {
+      } else if (locoKind === 'tracked') {
         eff.chassisTurnRate = Math.max(1.4, 2.8 / Math.pow(massFactor, 0.45));
         eff.accelRate = Math.max(1.9, 3.8 / Math.pow(massFactor, 0.55));
         eff.decelRate = Math.max(4.5, 7.5 / Math.pow(massFactor, 0.35));
-      } else if (L.id === 'hover') {
+      } else if (locoKind === 'hover') {
         eff.chassisTurnRate = 4.6;
         eff.accelRate = Math.max(2.4, 4.8 / Math.pow(massFactor, 0.45));
         eff.decelRate = 1.45;
-      } else if (L.id === 'hexapod') {
+      } else if (locoKind === 'hexapod') {
         eff.chassisTurnRate = 6.5;
         eff.accelRate = Math.max(5.0, 9.2 / Math.pow(massFactor, 0.45));
         eff.decelRate = Math.max(6.5, 11.0 / Math.pow(massFactor, 0.35));
-      } else if (L.id === 'sentinel') {
+      } else if (locoKind === 'sentinel') {
         eff.chassisTurnRate = 7.5;
         eff.accelRate = Math.max(4.2, 7.8 / Math.pow(massFactor, 0.48));
         eff.decelRate = Math.max(4.4, 7.6 / Math.pow(massFactor, 0.45));
@@ -854,15 +1132,16 @@
     const backInfo = getBackActiveInfo();
     const ovTag = overheated ? ` (🔥过热锁死 ${overheatTimer.toFixed(1)}s)` : '';
 
+    const fmtIcon = (obj, sz = 18) => (obj?.iconId && WF.ModAPI?.getIconHtml) ? WF.ModAPI.getIconHtml(obj.iconId, obj.icon || '✨', sz) : (obj?.icon || '✨');
     const slots = [
       {
-        key: 'LMB', icon: overheated ? '🔥' : (twoH ? twoH.icon : LA.icon),
+        key: 'LMB', icon: overheated ? '🔥' : fmtIcon(twoH || LA, 20),
         name: overheated ? '过热锁定' : (twoH ? '双手轻/蓄' : `左:${LA.name.slice(0, 4)}`),
         col: overheated ? '#ff3b5c' : '#ff852b',
         desc: twoH ? `左键【${twoH.name}】轻击/长按蓄力【${twoH.chargeName}】${ovTag}` : `左键控制左臂【${LA.name}】轻击 / 长按蓄力【${LA.chargeName}】${ovTag}`,
       },
       {
-        key: 'RMB', icon: overheated ? '🔥' : (twoH ? '💥' : RA.icon),
+        key: 'RMB', icon: overheated ? '🔥' : (twoH ? '💥' : fmtIcon(RA, 20)),
         name: overheated ? '过热锁定' : (twoH ? '双手过载' : `右:${RA.name.slice(0, 4)}`),
         col: overheated ? '#ff3b5c' : '#56c2ff',
         desc: twoH ? `右键直接过载释放【${twoH.chargeName}】${ovTag}` : `右键控制右臂【${RA.name}】轻击 / 长按蓄力【${RA.chargeName}】${ovTag}`,
@@ -872,11 +1151,11 @@
         desc: `按 [3] 立即释放 — ${backInfo.desc}${overheated ? ovTag : (backCd > 0 ? ` (冷却 ${backCd.toFixed(1)}s)` : ' (就绪)')}`,
       },
       {
-        key: '4', icon: C.icon, name: overheated ? '急冷泄热!' : C.activeName.slice(0, 5), col: C.col,
+        key: '4', icon: fmtIcon(C, 20), name: overheated ? '急冷泄热!' : C.activeName.slice(0, 5), col: C.col,
         desc: `按 [4] 立即释放 — 核心技【${C.activeName}】(可瞬间打破过热锁死！)${coreCd > 0 ? ` (冷却 ${coreCd.toFixed(1)}s)` : ' (就绪)'}`,
       },
       {
-        key: '5', icon: T.skillIcon || '✨', name: torsoActiveTimer > 0 ? `${T.skillName} ${torsoActiveTimer.toFixed(0)}s` : (T.skillName || '躯干技'), col: T.skillCol || '#56f0ff',
+        key: '5', icon: (T.iconId && WF.ModAPI?.getIconHtml) ? WF.ModAPI.getIconHtml(T.iconId, T.skillIcon || '✨', 20) : (T.skillIcon || '✨'), name: torsoActiveTimer > 0 ? `${T.skillName} ${torsoActiveTimer.toFixed(0)}s` : (T.skillName || '躯干技'), col: T.skillCol || '#56f0ff',
         desc: `按 [5] 躯干专属技【${T.skillName}】— ${T.skillDesc}${torsoCd > 0 ? ` (冷却 ${torsoCd.toFixed(1)}s)` : ' (就绪)'}`,
       },
       {
@@ -913,9 +1192,134 @@
       const heatTxt = overheated
         ? `🔥 过热锁死强制散热中 ${overheatTimer.toFixed(1)}s (按 [4] 立即急冷)`
         : `🔥热量 ${heatPct}% (${Math.round(heat)}/${getMaxHeat()})`;
-      skillDescEl.textContent = `🤖 ${T.tier}·${T.skillName}：左/右键并发开火 · [3]背部 · [4]核心 · [5]躯干技 · [6]弹射 ｜ ${cur.icon} ${cur.desc} ｜ ${heatTxt}`;
+      const curIconLabel = (typeof cur.icon === 'string' && cur.icon.includes('<svg')) ? (T.skillIcon || '✨') : cur.icon;
+      skillDescEl.textContent = `🤖 ${T.tier}·${T.skillName}：左/右键并发开火 · [3]背部 · [4]核心 · [5]躯干技 · [6]弹射 ｜ ${curIconLabel} ${cur.desc} ｜ ${heatTxt}`;
     }
     return true;
+  }
+
+  // ===================== 3D Weapon & Back Hardpoint Muzzle Socket System =====================
+  // Exact local socket coordinates [x, y, z] matching each weapon's 3D mesh geometry (scaled automatically by T.scaleMul!)
+  const ARM_MUZZLE_SOCKETS = {
+    arm_gatling:    [0.00, 0.00, 2.08],
+    arm_laser:      [0.00, 0.00, 2.16],
+    arm_missile:    [0.00, 0.06, 1.02],
+    arm_cannon:     [0.00, 0.00, 2.26],
+    arm_chainsword: [0.00, -0.05, 1.85],
+    arm_claw:       [0.00, 0.00, 1.62],
+    arm_shield:     [0.16, 0.00, 0.80],
+  };
+  const TWO_HAND_MUZZLE_SOCKETS = {
+    '2h_flamer':   [0.00, 1.70, 2.92],
+    '2h_railgun':  [0.00, 1.72, 3.92],
+    '2h_chainaxe': [0.80, 1.92, 1.68],
+  };
+  const BACK_MUZZLE_SOCKETS = {
+    railcannon: [ 0.78, 2.66,  2.34],
+    silo:       [-0.78, 3.12, -0.22],
+    micromis:   [ 0.00, 2.98, -0.66],
+    pdlaser:    [ 0.00, 2.98, -0.66],
+    dronebay:   [ 0.00, 3.10, -0.45],
+    cathedral:  [ 0.00, 3.45, -0.22],
+  };
+  let _flamerNozzleToggle = 1;
+
+  function resolveArmMeshKey(wpn) {
+    if (wpn?.meshArmId) return wpn.meshArmId;
+    const id = typeof wpn === 'string' ? wpn : wpn?.id;
+    return id === 'chainsword' ? 'arm_chainsword'
+      : id === 'laser' ? 'arm_laser'
+      : id === 'missile' ? 'arm_missile'
+      : id === 'gatling' ? 'arm_gatling'
+      : id === 'claw' ? 'arm_claw'
+      : id === 'shield' ? 'arm_shield'
+      : 'arm_cannon';
+  }
+
+  // Transforms a weapon's local muzzle socket into exact 3D world space (honoring Mecha scale, hover offset & live turret yaw!)
+  function getWeaponMuzzleWorld(hero, wpn, sideSign, nozzleSide = 0) {
+    const L = getLeg();
+    const T = getTorso();
+    const sc = T.scaleMul || 1.44;
+    const hoverOff = (L.id === 'hover' || loadout.back.includes('wings')) ? (0.36 * Math.min(1.5, sc * 0.72)) : 0;
+    const rootY = WF.terrainHeight(hero.x, hero.z) + hoverOff;
+    const yaw = hero.yaw || 0;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    // World right = (cy, 0, -sy), World forward = (sy, 0, cy)
+
+    if (sideSign === 0 || wpn?.handRule === 'two_handed') {
+      const sock = wpn?.muzzleSocket || TWO_HAND_MUZZLE_SOCKETS[wpn?.id] || [0, 1.72, 2.85];
+      const lx = (sock[0] + (wpn?.id === '2h_flamer' ? nozzleSide * 0.24 : 0)) * sc;
+      const ly = sock[1] * sc;
+      const lz = sock[2] * sc;
+      return {
+        x: hero.x + cy * lx + sy * lz,
+        y: rootY + ly,
+        z: hero.z - sy * lx + cy * lz,
+      };
+    }
+
+    // Single-arm weapon: shoulder pivot + scaled weapon-local muzzle offset along Mecha turret orientation!
+    const sideOff = (T.armOff || 1.16) * sc;
+    const shoulderX = hero.x + cy * (sideSign * sideOff);
+    const shoulderY = rootY + 1.88 * sc;
+    const shoulderZ = hero.z - sy * (sideSign * sideOff);
+    const sock = wpn?.muzzleSocket || ARM_MUZZLE_SOCKETS[resolveArmMeshKey(wpn)] || [0, 0, 2.0];
+    const lx = sock[0] * sc;
+    const ly = sock[1] * sc;
+    const lz = sock[2] * sc;
+    return {
+      x: shoulderX + cy * lx + sy * lz,
+      y: shoulderY + ly,
+      z: shoulderZ - sy * lx + cy * lz,
+    };
+  }
+
+  function getBackSocketWorld(hero, backId) {
+    const L = getLeg();
+    const T = getTorso();
+    const sc = T.scaleMul || 1.44;
+    const hoverOff = (L.id === 'hover' || loadout.back.includes('wings')) ? (0.36 * Math.min(1.5, sc * 0.72)) : 0;
+    const rootY = WF.terrainHeight(hero.x, hero.z) + hoverOff;
+    const yaw = hero.yaw || 0;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const bp = PARTS.back.find((b) => b.id === backId);
+    const sock = bp?.muzzleSocket || BACK_MUZZLE_SOCKETS[backId] || BACK_MUZZLE_SOCKETS.railcannon;
+    const lx = sock[0] * sc, ly = sock[1] * sc, lz = sock[2] * sc;
+    return {
+      x: hero.x + cy * lx + sy * lz,
+      y: rootY + ly,
+      z: hero.z - sy * lx + cy * lz,
+    };
+  }
+
+  // Computes exact 3D ballistic direction & beam pitch ALONG THE WEAPON HARDPOINT'S PHYSICAL FORWARD AXIS!
+  // Horizontal firing direction strictly obeys the Mecha turret/weapon forward `yaw` (NEVER shoots sideways out of a barrel toward a fast-whipped cursor!),
+  // while vertical elevation (`pitch` / `uy`) slopes naturally from the elevated muzzle socket to ground at cursor distance!
+  function compute3DAim(sx, sy, sz, tx, tz, targetHeightOffset = 1.1, forwardYaw) {
+    const yaw = forwardYaw !== undefined ? forwardYaw : (mechPos.yaw || 0);
+    const dirX = Math.sin(yaw);
+    const dirZ = Math.cos(yaw);
+    const rawDist = Math.hypot(tx - sx, tz - sz);
+    const hDist = Math.max(8.0, Math.min(48.0, Number.isFinite(rawDist) ? rawDist : 18.0));
+    const gx = sx + dirX * hDist;
+    const gz = sz + dirZ * hDist;
+    const ty = WF.terrainHeight(gx, gz) + targetHeightOffset;
+    const dy = ty - sy;
+    const d3 = Math.hypot(hDist, dy) || 1;
+    return {
+      dirX,
+      dirZ,
+      ux: dirX * (hDist / d3),
+      uy: dy / d3,
+      uz: dirZ * (hDist / d3),
+      hDist,
+      gx,
+      gz,
+      ty,
+      yaw,
+      pitch: -Math.atan2(dy, hDist),
+    };
   }
 
   // ===================== Bespoke Light + Charged 3D Combat for ALL 11 Mecha Arm Weapons! =====================
@@ -948,10 +1352,10 @@
     const { hero, dynamicSkills, delayedActions, spawnLightningBolt, triggerChainLightning, addCamShake } = actCtx;
     const T = getTorso();
     const sc = T.scaleMul || 1.44;
-    const dx = tx - hero.x, dz = tz - hero.z;
-    const dist = Math.hypot(dx, dz) || 1;
-    const dirX = dx / dist, dirZ = dz / dist;
-    const aimYaw = Math.atan2(dirX, dirZ);
+    const dist = Math.hypot(tx - hero.x, tz - hero.z) || 1;
+    // All direct-fire & melee weapon directions obey the weapon hardpoint's actual physical forward (hero.yaw)!
+    const aimYaw = hero.yaw || 0;
+    const dirX = Math.sin(aimYaw), dirZ = Math.cos(aimYaw);
 
     if (sideSign <= 0) lArmAnim = 0.34;
     if (sideSign >= 0) rArmAnim = 0.34;
@@ -970,10 +1374,23 @@
     const dmg = (wpn.power / 22.0) * pwrMul;
     addHeat(wpn.heat * (isCharged ? 1.4 : 0.85));
 
-    const armSide = (T.armOff || 1.16) * sc;
-    const sx = hero.x + Math.cos(hero.yaw) * sideSign * armSide + dirX * (1.55 * sc);
-    const sz = hero.z - Math.sin(hero.yaw) * sideSign * armSide + dirZ * (1.55 * sc);
-    const sy = WF.terrainHeight(sx, sz) + 1.88 * sc;
+    // Exact 3D Weapon Muzzle Socket scaled automatically by Mecha size & barrel length!
+    const muzzle = getWeaponMuzzleWorld(hero, wpn, sideSign, _flamerNozzleToggle);
+    _flamerNozzleToggle *= -1;
+    const sx = muzzle.x, sy = muzzle.y, sz = muzzle.z;
+    const aim3 = compute3DAim(sx, sy, sz, tx, tz, 1.1);
+    const mDirX = aim3.dirX, mDirZ = aim3.dirZ;
+    const mYaw = aim3.yaw, mPitch = aim3.pitch;
+
+    // Generic Open Mod Weapon Hook: Mods implement their OWN firing logic inside their own folder!
+    if (typeof wpn.onFire === 'function') {
+      wpn.onFire({
+        wpn, sideSign, hero, tx, tz, muzzle, aim3,
+        dmg, rangeMul, blastMul, spreadMul, isCharged, chargeRatio, sc,
+        actCtx, host: _host, getWeaponMuzzleWorld, compute3DAim,
+      });
+      return;
+    }
 
     if (wpn.id === 'chainsword' || wpn.id === '2h_chainaxe') {
       const is2H = wpn.id === '2h_chainaxe';
@@ -1021,39 +1438,41 @@
         dynamicSkills.push({ kind: 'shockwave', elemId: 'lightning', x: cx, z: cz, vx: 0, vz: 0, radius: 1.2, maxRadius: 9.5, strength: -36, heat: 0, frost: 0, snow: 0, falloff: 0.76, cKind: 4, age: 0, maxAge: 0.45, rgb: [0.76, 0.40, 1.0] });
       }
     } else if (wpn.id === '2h_flamer') {
-      // 🌋 Combat Effect Template #2 — Propagating Fluid Flamethrower Plume (travels outward & expands, NOT an instant laser!)
+      // 🌋 Combat Effect Template #2 — Propagating Fluid Flamethrower Plume from Exact 3D Twin Nozzle Socket!
       const count = isCharged ? 9 : 4;
       for (let k = 0; k < count; k++) {
         const emitPlume = () => {
+          const mNow = getWeaponMuzzleWorld(hero, wpn, 0, k % 2 === 0 ? -1 : 1);
+          const a3 = compute3DAim(mNow.x, mNow.y, mNow.z, tx, tz, 1.0);
           const spAng = (Math.random() - 0.5) * (isCharged ? 0.36 : 0.22);
           const ca = Math.cos(spAng), sa = Math.sin(spAng);
-          const bx = dirX * ca - dirZ * sa, bz = dirX * sa + dirZ * ca;
+          const bx = a3.dirX * ca - a3.dirZ * sa, bz = a3.dirX * sa + a3.dirZ * ca;
           const spd = (isCharged ? 31.0 : 25.0) + Math.random() * 5.0;
           dynamicSkills.push({
             kind: 'flameJet', elemId: 'fire',
-            x: sx, y: sy, z: sz,
-            vx: bx * spd, vz: bz * spd, dirX: bx, dirZ: bz,
-            startRad: 0.75, maxRadius: isCharged ? 4.4 : 3.2,
+            x: mNow.x, y: mNow.y, z: mNow.z,
+            vx: bx * spd, vy: a3.uy * spd, vz: bz * spd, dirX: bx, dirZ: bz,
+            startRad: 0.75 * Math.min(1.4, sc * 0.75), maxRadius: (isCharged ? 4.4 : 3.2) * blastMul,
             drag: 2.25, heat: isCharged ? 10.5 : 8.2,
             dmgScale: dmg * 0.65, impactForce: isCharged ? 14000 : 6500,
             age: 0, maxAge: isCharged ? 0.85 : 0.65, hitTimer: 0, spin: Math.random() * 6.28,
           });
+          _host?.emitBurst?.(mNow.x, mNow.y, mNow.z, 1.0, 0.58, 0.14, 5, 5.0);
         };
         if (k === 0 || !delayedActions) emitPlume();
         else delayedActions.push({ delay: k * 0.05, fn: emitPlume });
       }
-      _host?.emitBurst?.(sx, sy, sz, 1.0, 0.58, 0.14, 16, 5.0);
     } else if (wpn.id === 'laser' || wpn.id === '2h_railgun') {
-      // 🔦 Arm Laser / ☄️ 2H Railgun — beam length & blast radius scale with Torso size (rangeMul / blastMul)!
+      // 🔦 Arm Laser / ☄️ 2H Railgun — fired from exact 3D muzzle socket with true downward 3D pitch toward target!
       const isRail = wpn.id === '2h_railgun';
       const len = (isRail ? (isCharged ? 52.0 : 42.0) : (isCharged ? 38.0 : 30.0)) * rangeMul;
       const width = (isRail ? (isCharged ? 3.8 : 2.4) : (isCharged ? 1.45 : 0.92)) * Math.min(1.45, blastMul);
       const dur = isRail ? (isCharged ? 0.58 : 0.42) : (isCharged ? 0.38 : 0.26);
-      const ex = sx + dirX * len, ez = sz + dirZ * len;
+      const ex = sx + mDirX * len, ez = sz + mDirZ * len;
       const rgb = isRail ? [0.64, 0.44, 1.0] : [0.22, 0.96, 1.0];
       dynamicSkills.push({
         kind: isRail ? 'railBeam' : 'laserBeam',
-        x: sx, y: sy, z: sz, yaw: aimYaw,
+        x: sx, y: sy, z: sz, yaw: mYaw, pitch: mPitch,
         length: len, width, ringCount: isCharged ? 9 : 6,
         age: 0, maxAge: dur, rgb,
       });
@@ -1141,61 +1560,63 @@
         });
       }
     } else if (wpn.id === 'gatling') {
-      // 🔫 High-RPM Rotary Gatling Minigun — spread tightened by Hexapod, range scaled by Torso!
+      // 🔫 High-RPM Rotary Gatling Minigun — spawns from EXACT 3D barrel socket & flies along true 3D ballistic ray (freeY: true)!
       const rounds = isCharged ? 18 : 6;
       const gatRange = 32 * rangeMul;
       for (let r = 0; r < rounds; r++) {
         const fireRound = () => {
-          const spread = (Math.random() - 0.5) * (isCharged ? 0.22 : 0.11) * spreadMul;
+          const mNow = getWeaponMuzzleWorld(hero, wpn, sideSign);
+          const a3 = compute3DAim(mNow.x, mNow.y, mNow.z, tx, tz, 1.1);
+          const spread = (Math.random() - 0.5) * (isCharged ? 0.20 : 0.10) * spreadMul;
           const ca = Math.cos(spread), sa = Math.sin(spread);
-          const bx = dirX * ca - dirZ * sa, bz = dirX * sa + dirZ * ca;
-          const ox = hero.x + Math.cos(hero.yaw) * sideSign * armSide + bx * (1.6 * sc);
-          const oz = hero.z - Math.sin(hero.yaw) * sideSign * armSide + bz * (1.6 * sc);
-          const oy = WF.terrainHeight(ox, oz) + 1.85 * sc;
+          const bx = a3.dirX * ca - a3.dirZ * sa, bz = a3.dirX * sa + a3.dirZ * ca;
+          const spd = 66;
           dynamicSkills.push({
-            kind: 'wpnProj', projMesh: 'tracer', elemId: 'wind',
-            x: ox, y: oy, z: oz,
-            vx: bx * 66, vy: 0, vz: bz * 66, dirX: bx, dirZ: bz, yaw: Math.atan2(bx, bz),
-            targetX: ox + bx * gatRange, targetZ: oz + bz * gatRange,
+            kind: 'wpnProj', projMesh: 'tracer', elemId: 'wind', freeY: true,
+            x: mNow.x, y: mNow.y, z: mNow.z,
+            vx: bx * spd, vy: a3.uy * spd, vz: bz * spd, dirX: bx, dirZ: bz, yaw: Math.atan2(bx, bz), pitch: a3.pitch,
+            targetX: mNow.x + bx * gatRange, targetZ: mNow.z + bz * gatRange,
             radius: 2.5 * blastMul, hitRadius: 1.15, strength: 22, dmgScale: dmg * 0.48, heat: 0, frost: 0,
             cKind: 0, enchantId: 0, isCharged, hitIds: new Set(), hitStepTimer: 0,
-            age: 0, maxAge: gatRange / 66 + 0.06, spin: 0, rgb: [1.0, 0.92, 0.42],
+            age: 0, maxAge: gatRange / spd + 0.06, spin: 0, rgb: [1.0, 0.92, 0.42],
           });
-          _host?.emitBurst?.(ox, oy, oz, 1.0, 0.86, 0.28, 3, 5.0);
+          _host?.emitBurst?.(mNow.x, mNow.y, mNow.z, 1.0, 0.86, 0.28, 3, 5.0);
         };
         if (r === 0) fireRound();
         else if (delayedActions) delayedActions.push({ delay: r * 0.032, fn: fireRound });
       }
     } else {
-      // 🚀 Quad/Octo Guided Missile Pod — blast radius scaled by Tracked & Torso size!
+      // 🚀 Quad/Octo Guided Missile Pod — spawns from EXACT 3D Missile Pod Socket scaled by Mecha size!
       const mobs = (WF.Monsters?.active || []).filter((m) => m.state !== 'ragdoll' && m.hp > 0 && Math.hypot(m.x - tx, m.z - tz) < 16.0 * rangeMul);
       const directShots = 4;
       for (let k = 0; k < directShots; k++) {
         const fireMissile = () => {
+          const mNow = getWeaponMuzzleWorld(hero, wpn, sideSign);
+          const a3 = compute3DAim(mNow.x, mNow.y, mNow.z, tx, tz, 1.1);
           const lat = ((k % 2 === 0 ? -1 : 1) * (0.45 + (k >= 2 ? 0.25 : 0)));
-          const rx = -dirZ, rz = dirX;
+          const rx = -a3.dirZ, rz = a3.dirX;
           const lockMob = mobs.length > 0 ? mobs[k % mobs.length] : null;
           const tgtX = lockMob ? lockMob.x : (tx + (Math.random() - 0.5) * 3.8);
           const tgtZ = lockMob ? lockMob.z : (tz + (Math.random() - 0.5) * 3.8);
           dynamicSkills.push({
             kind: 'homingMissile', elemId: 'fire',
-            x: sx + rx * lat * 0.5, y: sy + (k >= 2 ? 0.35 : -0.15), z: sz + rz * lat * 0.5,
-            vx: dirX * 14.0 + rx * lat * 12.0,
-            vy: 4.5 + (k % 2) * 2.5,
-            vz: dirZ * 14.0 + rz * lat * 12.0,
+            x: mNow.x + rx * lat * 0.35 * sc, y: mNow.y + (k >= 2 ? 0.22 : -0.10) * sc, z: mNow.z + rz * lat * 0.35 * sc,
+            vx: a3.dirX * 14.0 + rx * lat * 12.0,
+            vy: 3.5 + (k % 2) * 2.2,
+            vz: a3.dirZ * 14.0 + rz * lat * 12.0,
             ejectDur: 0.11, curSpeed: 16.0, maxSpeed: 42.0 * Math.min(1.25, rangeMul), steerRate: 7.8,
             weavePhase: k * 1.57 + Math.random() * 0.5,
             targetX: tgtX, targetZ: tgtZ, lockMob,
             radius: (isCharged ? 6.2 : 5.2) * blastMul, hitRadius: 1.35, impactForce: 17500 * blastMul, dmgScale: dmg * 0.96,
-            hitIds: new Set(), age: 0, maxAge: 2.2 * rangeMul, yaw: aimYaw, pitch: -0.25,
+            hitIds: new Set(), age: 0, maxAge: 2.2 * rangeMul, yaw: a3.yaw, pitch: -0.25,
           });
-          _host?.emitBurst?.(sx, sy, sz, 0.92, 0.88, 0.82, 6, 4.0);
+          _host?.emitBurst?.(mNow.x, mNow.y, mNow.z, 0.92, 0.88, 0.82, 6, 4.0);
         };
         if (k === 0 || !delayedActions) fireMissile();
         else delayedActions.push({ delay: k * 0.055, fn: fireMissile });
       }
       if (isCharged) {
-        spawnVlsSalvo(4, sx, sy + 0.8 * sc, sz, tx, tz, 4.5, dmg * 1.15, 6.2 * blastMul, 22000 * blastMul, dynamicSkills, delayedActions);
+        spawnVlsSalvo(4, sx, sy + 0.4 * sc, sz, tx, tz, 4.5, dmg * 1.15, 6.2 * blastMul, 22000 * blastMul, dynamicSkills, delayedActions);
       }
     }
     addCamShake?.(isCharged ? 0.26 : 0.14);
@@ -1217,15 +1638,15 @@
     const { hero, dynamicSkills, addCamShake } = actCtx;
     const T = getTorso();
     const sc = T.scaleMul || 1.44;
-    const dx = tx - hero.x, dz = tz - hero.z;
-    const dist = Math.hypot(dx, dz) || 1;
-    const dirX = dx / dist, dirZ = dz / dist;
-    const aimYaw = Math.atan2(dirX, dirZ);
+    const aimYaw = hero.yaw || 0;
+    const dirX = Math.sin(aimYaw), dirZ = Math.cos(aimYaw);
 
-    const armSide = (T.armOff || 1.16) * sc;
-    const sx = hero.x + Math.cos(hero.yaw) * sideSign * armSide + dirX * (1.6 * sc);
-    const sz = hero.z - Math.sin(hero.yaw) * sideSign * armSide + dirZ * (1.6 * sc);
-    const sy = WF.terrainHeight(sx, sz) + 1.88 * sc;
+    const muzzle = getWeaponMuzzleWorld(hero, wpn, sideSign, _flamerNozzleToggle);
+    _flamerNozzleToggle *= -1;
+    const sx = muzzle.x, sy = muzzle.y, sz = muzzle.z;
+    const aim3 = compute3DAim(sx, sy, sz, tx, tz, 1.1, aimYaw);
+    const mDirX = aim3.dirX, mDirZ = aim3.dirZ;
+    const mYaw = aim3.yaw, mPitch = aim3.pitch;
 
     ch.dur = holdElapsed;
     ch.active = true;
@@ -1253,12 +1674,12 @@
     if (wpn.id === '2h_flamer') {
       const spAng = (Math.random() - 0.5) * 0.24 * spreadMul;
       const ca = Math.cos(spAng), sa = Math.sin(spAng);
-      const bx = dirX * ca - dirZ * sa, bz = dirX * sa + dirZ * ca;
+      const bx = mDirX * ca - mDirZ * sa, bz = mDirX * sa + mDirZ * ca;
       const spd = (27.0 + Math.random() * 5.0) * rangeMul;
       dynamicSkills.push({
         kind: 'flameJet', elemId: 'fire',
         x: sx, y: sy, z: sz,
-        vx: bx * spd, vz: bz * spd, dirX: bx, dirZ: bz,
+        vx: bx * spd, vy: aim3.uy * spd, vz: bz * spd, dirX: bx, dirZ: bz,
         startRad: 0.72 * Math.min(1.4, sc * 0.75), maxRadius: 3.7 * blastMul, drag: 2.20, heat: 9.2,
         dmgScale: tickDmg * 0.95, impactForce: 6200 * blastMul,
         age: 0, maxAge: 0.74 * Math.min(1.3, rangeMul), hitTimer: 0, spin: Math.random() * 6.28,
@@ -1273,31 +1694,32 @@
       WF.Services.combat.onPlayerAttack({ x: hero.x, z: hero.z, dirX, dirZ, radius: rad, cosHalf, dmg: tickDmg * 1.35, attackType: is2H ? 'fire' : 'wind', enchantId: is2H ? 1 : 0, isCharged: false, impactForce: is2H ? 18000 : 10000 });
       WF.Services.physics.applyImpulse(hero.x + dirX * 3.0, hero.z + dirZ * 3.0, rad * 0.85, is2H ? 18000 : 9500, 0.35, 'radial');
       dynamicSkills.push({ kind: 'slash', x: hero.x, z: hero.z, baseYaw: aimYaw, arcRad: is2H ? Math.PI * 2 : 2.7, radius: rad * 0.92, swingSign: Math.random() < 0.5 ? 1 : -1, age: 0, maxAge: 0.16, rgb: is2H ? [1.0, 0.36, 0.10] : [1.0, 0.68, 0.22] });
-      _host?.emitBurst?.(sx + dirX * 2.4, sy - 0.3, sz + dirZ * 2.4, 1.0, 0.72, 0.22, 10, 5.0);
+      _host?.emitBurst?.(sx, sy, sz, 1.0, 0.72, 0.22, 10, 5.0);
       addCamShake?.(0.09);
     } else if (wpn.id === 'gatling') {
-      const spread = (Math.random() - 0.5) * 0.15 * spreadMul;
+      const spread = (Math.random() - 0.5) * 0.14 * spreadMul;
       const ca = Math.cos(spread), sa = Math.sin(spread);
-      const bx = dirX * ca - dirZ * sa, bz = dirX * sa + dirZ * ca;
+      const bx = mDirX * ca - mDirZ * sa, bz = mDirX * sa + mDirZ * ca;
       const gLen = 34 * rangeMul;
+      const spd = 68;
       dynamicSkills.push({
-        kind: 'wpnProj', projMesh: 'tracer', elemId: 'wind',
-        x: sx, y: sy, z: sz, vx: bx * 68, vy: 0, vz: bz * 68, dirX: bx, dirZ: bz, yaw: Math.atan2(bx, bz),
+        kind: 'wpnProj', projMesh: 'tracer', elemId: 'wind', freeY: true,
+        x: sx, y: sy, z: sz, vx: bx * spd, vy: aim3.uy * spd, vz: bz * spd, dirX: bx, dirZ: bz, yaw: Math.atan2(bx, bz), pitch: mPitch,
         targetX: sx + bx * gLen, targetZ: sz + bz * gLen,
         radius: 2.4 * blastMul, hitRadius: 1.2, strength: 18, dmgScale: tickDmg * 0.68, heat: 0, frost: 0,
         cKind: 0, enchantId: 0, isCharged: false, hitIds: new Set(), hitStepTimer: 0,
-        age: 0, maxAge: gLen / 68 + 0.05, spin: 0, rgb: [1.0, 0.94, 0.44],
+        age: 0, maxAge: gLen / spd + 0.05, spin: 0, rgb: [1.0, 0.94, 0.44],
       });
       _host?.emitBurst?.(sx, sy, sz, 1.0, 0.86, 0.30, 3, 5.0);
       addCamShake?.(0.05);
     } else if (wpn.id === 'laser') {
       const len = 35.0 * rangeMul, width = 1.12 * Math.min(1.4, blastMul);
-      const ex = sx + dirX * len, ez = sz + dirZ * len;
-      dynamicSkills.push({ kind: 'laserBeam', x: sx, y: sy, z: sz, yaw: aimYaw, length: len, width, age: 0, maxAge: 0.16, rgb: [0.22, 0.96, 1.0] });
-      WF.Services.combat.checkProjectileSegment({ x0: sx, z0: sz, x1: ex, z1: ez, hitRadius: 1.5, dirX, dirZ, dmg: tickDmg * 1.45, attackType: 'fire', enchantId: 1, isCharged: false, piercing: true, hitIds: new Set() });
+      const ex = sx + mDirX * len, ez = sz + mDirZ * len;
+      dynamicSkills.push({ kind: 'laserBeam', x: sx, y: sy, z: sz, yaw: mYaw, pitch: mPitch, length: len, width, age: 0, maxAge: 0.16, rgb: [0.22, 0.96, 1.0] });
+      WF.Services.combat.checkProjectileSegment({ x0: sx, z0: sz, x1: ex, z1: ez, hitRadius: 1.5, dirX: mDirX, dirZ: mDirZ, dmg: tickDmg * 1.45, attackType: 'fire', enchantId: 1, isCharged: false, piercing: true, hitIds: new Set() });
       for (let s = 1; s <= 3; s++) {
-        const bx = sx + dirX * ((len / 3) * s), bz = sz + dirZ * ((len / 3) * s);
-        WF.DataChannel.pushAttack(bx, bz, 2.4 * blastMul, dirX, dirZ, -1.1, tickDmg * 1.2, 1);
+        const bx = sx + mDirX * ((len / 3) * s), bz = sz + mDirZ * ((len / 3) * s);
+        WF.DataChannel.pushAttack(bx, bz, 2.4 * blastMul, mDirX, mDirZ, -1.1, tickDmg * 1.2, 1);
         dynamicSkills.push({ kind: 'shockwave', elemId: 'fire', x: bx, z: bz, vx: 0, vz: 0, radius: 0.6, maxRadius: 2.6 * blastMul, strength: 12, heat: 5.5, frost: 0, snow: 0, falloff: 0.8, cKind: 1, age: 0, maxAge: 0.20, rgb: [0.32, 0.96, 1.0] });
       }
       addCamShake?.(0.05);
@@ -1316,24 +1738,20 @@
     }
   }
 
-  // Dual-Trigger API: hand = 'left' (LMB) | 'right' (RMB), supports BOTH Light Tap & Hold-to-Charge!
+  // Dual-Trigger API: hand = 'left' (LMB) | 'right' (RMB), cleanly supports EMPTY arms!
   function fireHand(hand, tx, tz, isCharged, chargeRatio, actCtx) {
     if (status !== 'piloting') return false;
     const twoH = getTwoHand();
     if (twoH) {
       fireArmWeapon(twoH, 0, tx, tz, isCharged || hand === 'right', hand === 'right' ? Math.max(chargeRatio, 0.75) : chargeRatio, actCtx);
     } else if (hand === 'left') {
-      fireArmWeapon(getLArm(), -1, tx, tz, isCharged, chargeRatio, actCtx);
+      const la = getLArm();
+      if (!la) { _host?.showToast?.('⚪ 左臂未挂载武器（可在 🤖机甲 组装模式中拖入武器）'); return false; }
+      fireArmWeapon(la, -1, tx, tz, isCharged, chargeRatio, actCtx);
     } else {
-      fireArmWeapon(getRArm(),  1, tx, tz, isCharged, chargeRatio, actCtx);
-    }
-    if (isCharged && loadout.back.includes('railcannon')) {
-      const { hero, dynamicSkills } = actCtx;
-      const sc = getTorso().scaleMul || 1.44;
-      const dx = tx - hero.x, dz = tz - hero.z, dl = Math.hypot(dx, dz) || 1;
-      const dirX = dx / dl, dirZ = dz / dl;
-      dynamicSkills.push({ kind: 'railBeam', x: hero.x + dirX * (1.2 * sc), y: WF.terrainHeight(hero.x, hero.z) + 2.65 * sc, z: hero.z + dirZ * (1.2 * sc), yaw: Math.atan2(dirX, dirZ), length: 44.0, width: 2.4, ringCount: 7, age: 0, maxAge: 0.44, rgb: [0.46, 0.94, 1.0] });
-      WF.Services.combat.checkProjectileSegment({ x0: hero.x, z0: hero.z, x1: hero.x + dirX * 44, z1: hero.z + dirZ * 44, hitRadius: 1.5, dirX, dirZ, dmg: 3.4, attackType: 'lightning', enchantId: 5, isCharged: true, piercing: true, hitIds: new Set() });
+      const ra = getRArm();
+      if (!ra) { _host?.showToast?.('⚪ 右臂未挂载武器（可在 🤖机甲 组装模式中拖入武器）'); return false; }
+      fireArmWeapon(ra,  1, tx, tz, isCharged, chargeRatio, actCtx);
     }
     return true;
   }
@@ -1341,29 +1759,47 @@
   function getChargeHudInfo(button) {
     const twoH = getTwoHand();
     const wpn = twoH || (button === 2 ? getRArm() : getLArm());
+    if (!wpn) return null;
     const sideLbl = twoH ? '双手重器' : (button === 2 ? '右臂(RMB)' : '左臂(LMB)');
     return { sideLbl, wpn };
   }
 
-  function fireBackHardpointsActive(tx, tz, actCtx) {
-    if (rejectOverheated()) return;
-    if (loadout.back.length === 0) {
-      _host?.showToast?.('背部未装配附件，请打开 🤖机甲 安装背部组件！');
-      return;
+  // ===================== Independent Per-Attachment Activation (Each Back Hardpoint Fires Solo!) =====================
+  function getBackCooldown(bpId) {
+    return backSlotCds.get(bpId) || 0;
+  }
+
+  function fireSingleBackAttachment(bpId, tx, tz, actCtx) {
+    if (status !== 'piloting') return false;
+    if (rejectOverheated()) return false;
+    if (!loadout.back.includes(bpId)) return false;
+    const bp = PARTS.back.find((b) => b.id === bpId);
+    if (!bp) return false;
+    const cdLeft = backSlotCds.get(bpId) || 0;
+    if (cdLeft > 0) {
+      _host?.showToast?.(`${bp.icon} 【${bp.name}】装填冷却中 (${cdLeft.toFixed(1)}s)`);
+      return false;
     }
-    if (backCd > 0) {
-      _host?.showToast?.(`背部武器装填中 (${backCd.toFixed(1)}s)`);
-      return;
-    }
-    backCd = 2.6;
+
     const { hero, dynamicSkills, triggerChainLightning, addCamShake } = actCtx;
     const dx = tx - hero.x, dz = tz - hero.z;
     const dist = Math.hypot(dx, dz) || 1;
     const dirX = dx / dist, dirZ = dz / dist;
-    hero.yaw = Math.atan2(dirX, dirZ);
 
-    // Activate EVERY single equipped Back Hardpoint!
-    if (loadout.back.includes('wings')) {
+    if (typeof bp.onActive === 'function') {
+      setBackCd(bpId, bp.cooldown || 3.0);
+      bp.onActive({
+        bp, hero, tx, tz, socket: getBackSocketWorld(hero, bpId),
+        compute3DAim, actCtx, host: _host, sc: getTorso().scaleMul || 1.44,
+        rangeMul: getTorso().rangeMul || 1.0,
+      });
+      addCamShake?.(0.20);
+      WF.EventBus?.emit('skills:updated');
+      return true;
+    }
+
+    if (bpId === 'wings') {
+      setBackCd(bpId, 2.8);
       hero.dashDirX = dirX; hero.dashDirZ = dirZ; hero.dashTimer = 0.44;
       dynamicSkills.push({
         kind: 'shockwave', elemId: 'fire', x: hero.x, z: hero.z, vx: 0, vz: 0,
@@ -1371,9 +1807,9 @@
         falloff: 0.72, cKind: 1, age: 0, maxAge: 0.55, rgb: [1.0, 0.62, 0.18],
       });
       WF.Services.physics.applyImpulse(hero.x, hero.z, 12.0, 22000, 0.6, 'radial');
-    }
-    if (loadout.back.includes('cathedral')) {
-      // 🛰️ Combat Effect Template #4 — Orbital Strike Designator Beacon (0.62s lock -> 48kN Orbital Plasma Strike!)
+      _host?.showToast?.('🪽 炽天使喷射飞翼点火俯冲！');
+    } else if (bpId === 'cathedral') {
+      setBackCd(bpId, 4.2);
       for (let k = -1; k <= 1; k += 2) {
         dynamicSkills.push({
           kind: 'orbitalBeacon', x: tx + k * 4.2, z: tz + (k > 0 ? 1.5 : -1.5),
@@ -1381,51 +1817,89 @@
           age: 0, maxAge: 0.62, rgb: [1.0, 0.68, 0.22],
         });
       }
-    }
-    if (loadout.back.includes('silo') || loadout.back.includes('micromis')) {
-      // 🚀 Combat Effect Template #1 — VLS Vertical Launch System! Launches UP from back Silo -> apex pitch-over -> guided dive!
-      const cnt = loadout.back.includes('silo') ? 8 : 3;
-      const siloY = WF.terrainHeight(hero.x, hero.z) + 3.8;
-      spawnVlsSalvo(cnt, hero.x, siloY, hero.z, tx, tz, 4.8, loadout.back.includes('silo') ? 2.2 : 1.5, 5.8, 19000, dynamicSkills, actCtx.delayedActions);
-    }
-    if (loadout.back.includes('railcannon')) {
-      const sc = getTorso().scaleMul || 1.44;
-      const ex = hero.x + dirX * 46.0, ez = hero.z + dirZ * 46.0;
+      _host?.showToast?.('⛪ 圣殿双塔炮发射轨道激光信标！');
+    } else if (bpId === 'silo' || bpId === 'micromis') {
+      setBackCd(bpId, bpId === 'silo' ? 3.2 : 1.8);
+      const cnt = bpId === 'silo' ? 8 : 3;
+      const sm = getBackSocketWorld(hero, bpId);
+      spawnVlsSalvo(cnt, sm.x, sm.y, sm.z, tx, tz, 4.8, bpId === 'silo' ? 2.2 : 1.5, 5.8, 19000, dynamicSkills, actCtx.delayedActions);
+      _host?.showToast?.(bpId === 'silo' ? '🎯 八联导弹井 VLS 垂直发射！' : '🚀 蜂群微导弹垂直升空！');
+    } else if (bpId === 'railcannon') {
+      setBackCd(bpId, 2.8);
+      const rm = getBackSocketWorld(hero, 'railcannon');
+      const a3 = compute3DAim(rm.x, rm.y, rm.z, tx, tz, 1.1);
+      const len = 46.0 * (getTorso().rangeMul || 1.0);
       dynamicSkills.push({
-        kind: 'railBeam', x: hero.x + dirX * (1.2 * sc), y: WF.terrainHeight(hero.x, hero.z) + 2.65 * sc, z: hero.z + dirZ * (1.2 * sc),
-        yaw: Math.atan2(dirX, dirZ), length: 46.0, width: 2.8, ringCount: 8, age: 0, maxAge: 0.48, rgb: [0.46, 0.94, 1.0],
+        kind: 'railBeam', x: rm.x, y: rm.y, z: rm.z,
+        yaw: a3.yaw, pitch: a3.pitch, length: len, width: 2.8, ringCount: 8, age: 0, maxAge: 0.48, rgb: [0.46, 0.94, 1.0],
       });
-      WF.Services.combat.checkProjectileSegment({ x0: hero.x, z0: hero.z, x1: ex, z1: ez, hitRadius: 1.8, dirX, dirZ, dmg: 3.6, attackType: 'lightning', enchantId: 5, isCharged: true, piercing: true, hitIds: new Set() });
-    }
-    if (loadout.back.includes('voidshield')) {
+      WF.Services.combat.checkProjectileSegment({ x0: rm.x, z0: rm.z, x1: rm.x + a3.dirX * len, z1: rm.z + a3.dirZ * len, hitRadius: 1.8, dirX: a3.dirX, dirZ: a3.dirZ, dmg: 3.6, attackType: 'lightning', enchantId: 5, isCharged: true, piercing: true, hitIds: new Set() });
+      _host?.showToast?.('💥 肩载电磁轨道炮开火！');
+    } else if (bpId === 'voidshield') {
+      setBackCd(bpId, 4.0);
+      const r = 12.5 * Math.min(1.5, 0.7 + (getTorso().scaleMul || 1.44) * 0.3);
       dynamicSkills.push({
         kind: 'shockwave', elemId: 'lightning', x: hero.x, z: hero.z, vx: 0, vz: 0,
-        radius: 1.5, maxRadius: 12.5, strength: 46, heat: 0, frost: 0, snow: 0,
+        radius: 1.5, maxRadius: r, strength: 46, heat: 0, frost: 0, snow: 0,
         falloff: 0.72, cKind: 4, age: 0, maxAge: 0.55, rgb: [0.76, 0.42, 1.0],
       });
-      WF.Services.physics.applyImpulse(hero.x, hero.z, 12.5, 26000, 0.55, 'radial');
-    }
-    if (loadout.back.includes('dronebay') || loadout.back.includes('pdlaser')) {
-      triggerChainLightning?.(hero.x, hero.z, 16.0, 2.2, 5, true);
-    }
-    if (loadout.back.includes('magnet')) {
-      WF.Services.physics.applyImpulse(hero.x, hero.z, 22.0, 28000, 0.25, 'pull');
+      WF.Services.physics.applyImpulse(hero.x, hero.z, r, 26000, 0.55, 'radial');
+      _host?.showToast?.('🛡️ 虚空穹顶护盾震荡脉冲！');
+    } else if (bpId === 'dronebay') {
+      setBackCd(bpId, 11.0);
+      droneHuntTimer = DRONE_HUNT_MAX;
+      ensureActiveDrones(hero);
+      for (const dr of activeDrones) {
+        dr.mode = 'hunt';
+        dr.huntTimer = DRONE_HUNT_MAX;
+        dr.fireCd = 0.08;
+      }
+      _host?.showToast?.('📡 伺服无人机蜂群出击！主动索敌追击 8.5 秒后自动返航环绕！');
+    } else if (bpId === 'pdlaser') {
+      setBackCd(bpId, 1.6);
+      const hits = WF.Monsters?.findChainTargets?.(hero.x, hero.z, 18.0, 3) || [];
+      const tur = getBackSocketWorld(hero, 'pdlaser');
+      for (const m of hits) {
+        dynamicSkills.push({ kind: 'pulseBeam', ax: tur.x, ay: tur.y, az: tur.z, bx: m.x, by: m.y + m.scale, bz: m.z, x: m.x, z: m.z, thickness: 0.28, age: 0, maxAge: 0.24, rgb: [1.0, 0.22, 0.44] });
+        WF.Monsters?.shockMonsterDirect?.(m, 44, hero.x, hero.z, 0.6, 1200);
+      }
+      if (!hits.length) triggerChainLightning?.(hero.x, hero.z, 15.0, 1.8, 3, false);
+      _host?.showToast?.('🔦 点防激光塔三连齐射！');
+    } else if (bpId === 'magnet') {
+      setBackCd(bpId, 3.0);
+      WF.Services.physics.applyImpulse(hero.x, hero.z, 24.0, 28000, 0.25, 'pull');
+      WF.Resources?.vacuumNearby?.(hero.x, hero.z, 24.0);
+      WF.Loot?.vacuumNearby?.(hero.x, hero.z, 24.0);
       dynamicSkills.push({
         kind: 'gravityWell', elemId: 'wind', x: hero.x, z: hero.z, vx: 0, vz: 0,
-        radius: 18.0, impactForce: 20000, strength: -42, heat: 0, frost: 0, snow: 0,
-        falloff: 0.75, cKind: 0, age: 0, maxAge: 1.1, rgb: [0.36, 1.0, 0.72],
+        radius: 20.0, impactForce: 20000, strength: -42, heat: 0, frost: 0, snow: 0,
+        falloff: 0.75, cKind: 0, age: 0, maxAge: 1.2, rgb: [0.36, 1.0, 0.72],
       });
-    }
-    if (loadout.back.includes('radiator')) {
-      heat = Math.max(0, heat - 55);
+      _host?.showToast?.('🧲 磁吸采矿脉冲聚拢并吸取 24m 资源与掉落物！');
+    } else if (bpId === 'radiator') {
+      setBackCd(bpId, 3.5);
+      heat = Math.max(0, heat - getMaxHeat() * 0.55);
+      if (overheated) clearOverheat(true);
       dynamicSkills.push({
         kind: 'shockwave', elemId: 'wind', x: hero.x, z: hero.z, vx: 0, vz: 0,
         radius: 1.2, maxRadius: 11.0, strength: 58, heat: 2.0, frost: 0, snow: 0,
         falloff: 0.72, cKind: 0, age: 0, maxAge: 0.5, rgb: [0.85, 0.96, 1.0],
       });
+      _host?.showToast?.('💨 热风散热翼紧急泄热 55%！');
     }
-    addCamShake?.(0.22);
-    _host?.showToast?.(`🎯 背部全挂件齐射触发！`);
+    addCamShake?.(0.18);
+    WF.EventBus?.emit('skills:updated');
+    return true;
+  }
+
+  function fireBackHardpointsActive(tx, tz, actCtx) {
+    if (loadout.back.length === 0) {
+      _host?.showToast?.('背部未装配附件，请打开 🤖机甲 安装背部组件！');
+      return;
+    }
+    for (const bpId of loadout.back) {
+      fireSingleBackAttachment(bpId, tx, tz, actCtx);
+    }
   }
 
   function fireCoreAbility(tx, tz, actCtx) {
@@ -1480,8 +1954,10 @@
     const { hero, dynamicSkills, delayedActions, triggerChainLightning, addCamShake } = actCtx;
     const sk = T.skillId || 'aegis_field';
     torsoCd = T.skillCd || 11.0;
+    torsoMaxCd = torsoCd;
     torsoActiveId = sk;
     torsoActiveTimer = T.skillDur || 5.0;
+    torsoActiveMax = torsoActiveTimer;
     torsoPulseAcc = 0;
 
     if (sk === 'stealth') {
@@ -1522,6 +1998,8 @@
       WF.Services.physics.applyImpulse(tx, tz, 18.5, 34000, 0.25, 'pull');
       triggerChainLightning?.(tx, tz, 19.0, 3.8, 6, true);
       addCamShake?.(0.32);
+    } else if (customTorsoSkills.has(sk)) {
+      try { customTorsoSkills.get(sk)({ hero, tx, tz, T, dynamicSkills, delayedActions, triggerChainLightning, addCamShake, host: _host }); } catch (e) { console.warn('[Mecha] custom torso skill err:', e); }
     }
 
     syncCharacterModifier();
@@ -1546,16 +2024,153 @@
     return true;
   }
 
-  function handleAttack(tx, tz, isCharged, chargeRatio, actCtx) {
-    if (status !== 'piloting') return false;
-    const twoH = getTwoHand();
-    if (twoH) {
-      fireArmWeapon(twoH, 0, tx, tz, isCharged, chargeRatio, actCtx);
-    } else {
-      fireArmWeapon(getLArm(), -1, tx, tz, isCharged, chargeRatio, actCtx);
-      fireArmWeapon(getRArm(),  1, tx, tz, isCharged, chargeRatio, actCtx);
+  // ===================== Scale-Aware Autonomous Hunting Servo-Drones State Machine =====================
+  function ensureActiveDrones(hero) {
+    if (!loadout.back.includes('dronebay')) {
+      activeDrones.length = 0;
+      return;
     }
-    return true;
+    const sc = getTorso().scaleMul || 1.44;
+    const orbitR = 2.35 * sc + 1.0;
+    const gnd = WF.terrainHeight(hero.x, hero.z);
+    while (activeDrones.length < 2) {
+      const idx = activeDrones.length;
+      const a = idx * Math.PI;
+      activeDrones.push({
+        idx,
+        x: hero.x + Math.cos(a) * orbitR,
+        y: gnd + 2.75 * sc,
+        z: hero.z + Math.sin(a) * orbitR,
+        mode: 'orbit', // 'orbit' | 'hunt' | 'return'
+        huntTimer: 0,
+        fireCd: 0.4,
+        orbitAng: a,
+        targetMob: null,
+      });
+    }
+  }
+
+  function updateActiveDrones(dt, hero, simTime, sc) {
+    if (!loadout.back.includes('dronebay')) {
+      activeDrones.length = 0;
+      droneHuntTimer = 0;
+      return;
+    }
+    ensureActiveDrones(hero);
+    if (droneHuntTimer > 0) droneHuntTimer = Math.max(0, droneHuntTimer - dt);
+    const orbitR = 2.35 * sc + 1.0;
+    const baseY = WF.terrainHeight(hero.x, hero.z) + 2.75 * sc;
+    const mobs = (WF.Monsters?.active || []).filter((m) => m.state !== 'ragdoll' && m.hp > 0);
+
+    for (let i = 0; i < activeDrones.length; i++) {
+      const dr = activeDrones[i];
+      dr.orbitAng += dt * (dr.mode === 'hunt' ? 4.2 : 2.3);
+      dr.fireCd = Math.max(0, dr.fireCd - dt);
+      const homeX = hero.x + Math.cos(dr.orbitAng + i * Math.PI) * orbitR;
+      const homeZ = hero.z + Math.sin(dr.orbitAng + i * Math.PI) * orbitR;
+      const homeY = baseY + Math.sin(simTime * 4.5 + i * 2.1) * (0.22 * sc);
+
+      if (dr.mode === 'hunt') {
+        dr.huntTimer -= dt;
+        if (dr.huntTimer <= 0) {
+          dr.mode = 'return';
+          dr.targetMob = null;
+        } else {
+          // Acquire or keep a living target within 28m (prefer distinct targets per drone!)
+          if (!dr.targetMob || dr.targetMob.state === 'ragdoll' || dr.targetMob.hp <= 0 || Math.hypot(dr.targetMob.x - hero.x, dr.targetMob.z - hero.z) > 32) {
+            const sorted = mobs
+              .map((m) => ({ m, d: Math.hypot(m.x - dr.x, m.z - dr.z) }))
+              .filter((x) => x.d <= 28.0)
+              .sort((a, b) => a.d - b.d);
+            dr.targetMob = sorted.length > 0 ? sorted[Math.min(i, sorted.length - 1)].m : null;
+          }
+          if (dr.targetMob) {
+            const tm = dr.targetMob;
+            const hoverR = 3.2 + (tm.scale || 1.0) * 0.85;
+            const gx = tm.x + Math.cos(dr.orbitAng) * hoverR;
+            const gz = tm.z + Math.sin(dr.orbitAng) * hoverR;
+            const gy = WF.terrainHeight(gx, gz) + 2.2 + (tm.scale || 1.0) * 0.7;
+            const lerpF = Math.min(1.0, dt * 6.5);
+            dr.x += (gx - dr.x) * lerpF;
+            dr.y += (gy - dr.y) * lerpF;
+            dr.z += (gz - dr.z) * lerpF;
+            // Rapid hunter laser fire!
+            if (dr.fireCd <= 0) {
+              dr.fireCd = 0.55;
+              _host?.spawnDynamicVfx?.({
+                kind: 'pulseBeam',
+                ax: dr.x, ay: dr.y, az: dr.z,
+                bx: tm.x, by: tm.y + (tm.scale || 1.0) * 1.0, bz: tm.z,
+                x: tm.x, z: tm.z, thickness: 0.24, age: 0, maxAge: 0.20, rgb: [1.0, 0.28, 0.42],
+              });
+              WF.Monsters?.shockMonsterDirect?.(tm, 42 * (getCore().dmgMul || 1.0), dr.x, dr.z, 0.35, 1100);
+              _host?.emitBurst?.(tm.x, tm.y + (tm.scale || 1.0), tm.z, 1.0, 0.32, 0.46, 6, 5.0);
+            }
+          } else {
+            // No enemy in range yet -> patrol wider scouting orbit waiting for prey!
+            const patrolR = orbitR + 2.8;
+            const px = hero.x + Math.cos(dr.orbitAng + i * Math.PI) * patrolR;
+            const pz = hero.z + Math.sin(dr.orbitAng + i * Math.PI) * patrolR;
+            dr.x += (px - dr.x) * Math.min(1, dt * 5.0);
+            dr.y += (homeY - dr.y) * Math.min(1, dt * 5.0);
+            dr.z += (pz - dr.z) * Math.min(1, dt * 5.0);
+          }
+        }
+      } else if (dr.mode === 'return') {
+        dr.x += (homeX - dr.x) * Math.min(1, dt * 7.5);
+        dr.y += (homeY - dr.y) * Math.min(1, dt * 7.5);
+        dr.z += (homeZ - dr.z) * Math.min(1, dt * 7.5);
+        if (Math.hypot(homeX - dr.x, homeZ - dr.z) < 0.75) {
+          dr.mode = 'orbit';
+        }
+      } else {
+        // Scale-aware smooth orbit around Mecha!
+        dr.x += (homeX - dr.x) * Math.min(1, dt * 10.0);
+        dr.y += (homeY - dr.y) * Math.min(1, dt * 10.0);
+        dr.z += (homeZ - dr.z) * Math.min(1, dt * 10.0);
+      }
+    }
+  }
+
+  // Trigger ANY Mecha action by custom bound keyboard key (called from app.js keydown while piloting!)
+  function handleKeydown(keyLower, tx, tz, actCtx) {
+    if (status !== 'piloting' || !keyLower) return false;
+    if (WF.MechaUI?.isBindingKey?.()) return false;
+    if (keybinds.eject && keyLower === keybinds.eject) {
+      ejectAndDetonate();
+      return true;
+    }
+    if (keybinds.torso && keyLower === keybinds.torso) {
+      fireTorsoAbility(tx, tz, actCtx);
+      WF.EventBus?.emit('skills:updated');
+      return true;
+    }
+    if (keybinds.core && keyLower === keybinds.core) {
+      fireCoreAbility(tx, tz, actCtx);
+      WF.EventBus?.emit('skills:updated');
+      return true;
+    }
+    for (let i = 0; i < loadout.back.length; i++) {
+      const bindK = keybinds[`back_${i}`];
+      if (bindK && keyLower === bindK) {
+        fireSingleBackAttachment(loadout.back[i], tx, tz, actCtx);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function triggerAction(actionId, tx, tz, actCtx) {
+    if (status !== 'piloting') return false;
+    if (actionId === 'larm') return fireHand('left', tx, tz, false, 0, actCtx);
+    if (actionId === 'rarm') return fireHand('right', tx, tz, false, 0, actCtx);
+    if (actionId === 'core') { fireCoreAbility(tx, tz, actCtx); return true; }
+    if (actionId === 'torso') { fireTorsoAbility(tx, tz, actCtx); return true; }
+    if (actionId === 'eject') { ejectAndDetonate(); return true; }
+    if (actionId.startsWith('back:')) {
+      return fireSingleBackAttachment(actionId.slice(5), tx, tz, actCtx);
+    }
+    return false;
   }
 
   // ===================== Simulation Update (Orbital Drop, Meltdown Countdown, Back Auto-Fire, Animations) =====================
@@ -1565,10 +2180,15 @@
       if (ejectBoostTimer === 0) syncCharacterModifier();
     }
     if (backCd > 0) backCd = Math.max(0, backCd - dt);
+    for (const [k, v] of backSlotCds.entries()) {
+      if (v <= dt) backSlotCds.delete(k);
+      else backSlotCds.set(k, v - dt);
+    }
     if (coreCd > 0) coreCd = Math.max(0, coreCd - dt);
     if (torsoCd > 0) torsoCd = Math.max(0, torsoCd - dt);
     if (overheatWarnCd > 0) overheatWarnCd = Math.max(0, overheatWarnCd - dt);
     if (sentinelDashBuff > 0) sentinelDashBuff = Math.max(0, sentinelDashBuff - dt);
+    if (vegPlowCd > 0) vegPlowCd = Math.max(0, vegPlowCd - dt);
     if (lArmAnim > 0) lArmAnim = Math.max(0, lArmAnim - dt);
     if (rArmAnim > 0) rArmAnim = Math.max(0, rArmAnim - dt);
 
@@ -1620,18 +2240,51 @@
     const T = getTorso();
     const sc = T.scaleMul || 1.44;
     const chYaw = hero.chassisYaw !== undefined ? hero.chassisYaw : hero.yaw;
+    const locoKind = L.locomotionMode || L.id;
+    const tons = getTotalMassTons();
+
+    // Track chassis rotational speed & drive Procedural 2-Bone Foot IK for bipedal/hexapod Mecha!
+    if (_prevChYaw === null) _prevChYaw = chYaw;
+    const dChYaw = WF.FootIK ? WF.FootIK.wrapAngle(chYaw - _prevChYaw) : 0;
+    _prevChYaw = chYaw;
+    _lastChYawVel = _lastChYawVel + ((dChYaw / Math.max(0.001, dt)) - _lastChYawVel) * Math.min(1, dt * 10.0);
+
+    const useLiveMechaIK = !!(WF.FootIK && (locoKind === 'dread' || locoKind === 'sentinel' || locoKind === 'hexapod') && typeof L.onRender !== 'function');
+    if (useLiveMechaIK) {
+      const rig = ensureMechaFootRig(locoKind);
+      if (rig) {
+        _lastMechaIK = rig.update(dt, {
+          x: hero.x,
+          z: hero.z,
+          yaw: chYaw,
+          vx: hero.vx || 0,
+          vz: hero.vz || 0,
+          yawVel: _lastChYawVel,
+          scale: sc,
+          onPlant: (foot, worldPos) => {
+            if (tons >= 2.8) {
+              const stepForce = Math.min(1.0, Math.max(0.35, hSpd / 5.5 + Math.abs(_lastChYawVel) * 0.25));
+              const stompShake = Math.min(0.18, (tons - 2.0) * 0.012 * stepForce);
+              _host?.addCamShake?.(stompShake);
+              _host?.emitBurst?.(worldPos[0], worldPos[1] + 0.24, worldPos[2], 0.76, 0.68, 0.54, tons >= 9 ? 11 : 5, 3.6);
+            }
+          },
+        });
+      }
+    } else {
+      _lastMechaIK = null;
+    }
+
     if (hSpd > 0.35) {
       const strideRate = (2.8 + hSpd * 0.56) / Math.pow(sc / 1.35, 0.45);
       walkPhase += dt * Math.min(12.0, strideRate);
-      // Signed wheel rotation: spins forward when driving forward, backward when reversing!
       const fwdSign = (hero.chassisFwdSpeed || 0) < -0.1 ? -1 : 1;
       wheelAngle += dt * fwdSign * (hSpd * 2.15 / Math.max(0.9, sc * 0.72));
 
-      if (L.id === 'dread' || L.id === 'sentinel' || L.id === 'hexapod') {
+      if (!useLiveMechaIK && (locoKind === 'dread' || locoKind === 'sentinel' || locoKind === 'hexapod')) {
         const halfIdx = Math.floor(walkPhase / Math.PI);
         if (halfIdx !== lastStepHalf) {
           lastStepHalf = halfIdx;
-          const tons = getTotalMassTons();
           if (tons >= 3.0) {
             const stompShake = Math.min(0.20, (tons - 2.2) * 0.014 * Math.min(1.0, hSpd / 5.0));
             _host?.addCamShake?.(stompShake);
@@ -1639,47 +2292,116 @@
             const fx = hero.x + Math.cos(chYaw) * side;
             const fz = hero.z - Math.sin(chYaw) * side;
             _host?.emitBurst?.(fx, WF.terrainHeight(fx, fz) + 0.35, fz, 0.76, 0.68, 0.54, tons >= 9 ? 14 : 6, 4.0);
-            if (tons >= 8.0) {
-              WF.DataChannel.pushAttack(fx, fz, 2.2 * sc, Math.sin(chYaw), Math.cos(chYaw), -1.1, 1.8, 0);
-            }
           }
         }
-      } else if (L.id === 'wheeled') {
-        // 🏎️ Wheeled 6x6 Drift Dust/Sparks + High-Speed Ramming Impact!
+      } else if (locoKind === 'wheeled') {
         if ((hero.driftSlip || 0) > 2.2 && Math.random() < 0.75) {
           const rx = hero.x - Math.sin(chYaw) * 0.9 * sc;
           const rz = hero.z - Math.cos(chYaw) * 0.9 * sc;
           _host?.emitBurst?.(rx, WF.terrainHeight(rx, rz) + 0.25, rz, 0.88, 0.76, 0.52, 4, 4.0);
         }
-        if (hSpd > 11.5 && Math.random() < 0.35) {
-          const ramX = hero.x + Math.sin(chYaw) * 1.45 * sc;
-          const ramZ = hero.z + Math.cos(chYaw) * 1.45 * sc;
-          WF.Services.physics.applyImpulse(ramX, ramZ, 2.6 * sc, 11000, 0.45, 'radial');
-          WF.DataChannel.pushAttack(ramX, ramZ, 2.0 * sc, Math.sin(chYaw), Math.cos(chYaw), 0.3, 1.2, 0);
-        }
-      } else if (L.id === 'tracked') {
-        // 🚜 Tracked Tank Twin-Tread Dust Plumes + Under-Tread Crushing!
+      } else if (locoKind === 'tracked') {
         if (Math.random() < 0.55) {
           const side = (Math.random() < 0.5 ? -1 : 1) * 1.05 * sc;
           const txp = hero.x + Math.cos(chYaw) * side - Math.sin(chYaw) * 0.8 * sc;
           const tzp = hero.z - Math.sin(chYaw) * side - Math.cos(chYaw) * 0.8 * sc;
           _host?.emitBurst?.(txp, WF.terrainHeight(txp, tzp) + 0.22, tzp, 0.68, 0.60, 0.46, 3, 3.5);
         }
-        if (Math.random() < 0.30) {
-          WF.DataChannel.pushAttack(hero.x, hero.z, 2.1 * sc, Math.sin(chYaw), Math.cos(chYaw), -1.1, 1.6, 0);
-        }
-      } else if (L.id === 'hover') {
-        // 🛸 Hover Anti-Grav Cyan Repulsor Plume Trail!
+      } else if (locoKind === 'hover') {
         if (Math.random() < 0.65) {
           _host?.emitBurst?.(hero.x, WF.terrainHeight(hero.x, hero.z) + 0.45, hero.z, 0.38, 0.92, 1.0, 2, 3.5);
         }
       }
-    } else if (L.id === 'tracked' && hero.isPivoting && Math.random() < 0.55) {
-      // Neutral-steer pivoting in place churns up twin-tread dirt clouds!
+    } else if (locoKind === 'tracked' && hero.isPivoting && Math.random() < 0.55) {
       const side = (Math.random() < 0.5 ? -1 : 1) * 1.05 * sc;
       const txp = hero.x + Math.cos(chYaw) * side;
       const tzp = hero.z - Math.sin(chYaw) * side;
       _host?.emitBurst?.(txp, WF.terrainHeight(txp, tzp) + 0.22, tzp, 0.66, 0.58, 0.44, 3, 3.5);
+    }
+
+    // ===================== Universal Newtonian Mass-Ratio & Relative-Velocity Trampling / Plowing =====================
+    // Applies cleanly to EVERY piloted Mecha (builtin OR Mod!) based purely on Tonnage, Footprint Scale & Relative Speed!
+    const mechaMassKg = tons * 1000.0;
+    const mvDirX = hSpd > 0.1 ? (hero.vx / hSpd) : Math.sin(chYaw);
+    const mvDirZ = hSpd > 0.1 ? (hero.vz / hSpd) : Math.cos(chYaw);
+
+    // A) Heavy Tree, Shrub & Prop Plowing (non-elemental enchantId=0 physical crush: Boss Titans fell full-grown oaks in 1 pass!)
+    if (tons >= 3.0 && hSpd > 0.85 && vegPlowCd <= 0) {
+      vegPlowCd = 0.14;
+      const plowRad = Math.max(1.9, 1.32 * sc);
+      const plowX = hero.x + mvDirX * (0.65 * sc);
+      const plowZ = hero.z + mvDirZ * (0.65 * sc);
+      // Oak tree falls at dmgScale >= 4.8; 13.6t Boss Titan walking at 8 m/s yields ~7.2 -> instant tree felling!
+      const vegDmg = Math.min(9.0, 0.95 + (tons / 3.0) * (0.55 + hSpd / 7.2));
+      const plowForce = Math.round(Math.min(48000, tons * hSpd * 340));
+      WF.DataChannel.pushAttack(plowX, plowZ, plowRad, mvDirX, mvDirZ, -1.1, vegDmg, 0, plowForce);
+      WF.Services.physics.applyImpulse(plowX, plowZ, plowRad * 1.15, plowForce, 0.35, 'plow');
+    }
+
+    // B) Monster Mass-Ratio × Closing Relative-Velocity Collision & Trample Damage!
+    const mobs = WF.Monsters?.active;
+    if (mobs && mobs.length > 0 && hSpd > 0.85) {
+      const mechaRad = 1.18 * sc;
+      for (let i = 0; i < mobs.length; i++) {
+        const m = mobs[i];
+        if (!m || m.state === 'ragdoll' || m.hp <= 0) continue;
+        if (m._trampleCd > 0) { m._trampleCd = Math.max(0, m._trampleCd - dt); continue; }
+        const dx = m.x - hero.x;
+        const dz = m.z - hero.z;
+        const contactR = mechaRad + 0.62 * (m.scale || 1.0);
+        const distSq = dx * dx + dz * dz;
+        if (distSq >= contactR * contactR) continue;
+
+        const dist = Math.sqrt(distSq) || 0.01;
+        const nx = dx / dist, nz = dz / dist;
+        // True closing relative velocity along collision normal (Mecha -> Monster)
+        const relVx = (hero.vx || 0) - (m.vx || 0);
+        const relVz = (hero.vz || 0) - (m.vz || 0);
+        const vRel = relVx * nx + relVz * nz;
+        if (vRel < 1.1) continue;
+
+        const mobMassKg = Math.max(40, m.mass || 80);
+        const massRatio = mechaMassKg / mobMassKg;
+
+        if (massRatio >= 2.2) {
+          // Heavy Mecha Trampling / Ramming Lighter Unit!
+          m._trampleCd = 0.34;
+          const isTitanCrush = massRatio >= 8.0;
+          const ratioFactor = Math.min(18.0, Math.pow(massRatio, 0.72));
+          const speedFactor = Math.pow(vRel / 5.0, 1.35);
+          const crushDmg = Math.max(12, Math.round(14.0 * ratioFactor * speedFactor * (isTitanCrush ? 1.65 : 1.0)));
+          const impactForce = Math.round(Math.min(48000, 2800 * Math.min(12.0, Math.pow(massRatio, 0.65)) * Math.max(1.0, vRel / 4.0)));
+          const lift = isTitanCrush ? 0.62 : 0.44;
+          const label = isTitanCrush ? '💥 碾压 ' : '💥 撞击 ';
+
+          WF.Monsters.applyCollisionImpact?.(m, crushDmg, hero.x, hero.z, nx, nz, impactForce, lift, label);
+          // Push monster cleanly out of overlap so it flies off the hull
+          const overlap = contactR - dist;
+          m.x += nx * overlap * 0.85;
+          m.z += nz * overlap * 0.85;
+          _host?.addCamShake?.(Math.min(0.20, 0.05 + (vRel / 22.0) * (isTitanCrush ? 0.14 : 0.08)));
+        } else if (vRel >= 3.6) {
+          // Equal-Weight Titan / Heavy Elite Clash: shoulder-check scrape + mutual elastic recoil!
+          m._trampleCd = 0.45;
+          const clashDmg = Math.max(10, Math.round(16.0 * Math.pow(vRel / 5.0, 1.25) * Math.max(0.4, massRatio)));
+          const clashForce = Math.round(Math.min(28000, 3200 * vRel));
+          WF.Monsters.applyCollisionImpact?.(m, clashDmg, hero.x, hero.z, nx, nz, clashForce, 0.25, '💥 猛撞 ');
+          // Elastic recoil on mecha proportional to opposing mass
+          const recoil = Math.min(4.5, (vRel * 0.35) / Math.max(0.5, massRatio));
+          hero.vx -= nx * recoil;
+          hero.vz -= nz * recoil;
+          _host?.addCamShake?.(0.18);
+        }
+      }
+    }
+
+    // Generic Open Mod Chassis Frame Hook: Mods write their OWN custom movement/environment logic!
+    if (typeof L.onUpdate === 'function') {
+      L.onUpdate(dt, {
+        hero, hSpd, chYaw, sc, walkPhase, wheelAngle, overheated,
+        coolHeat: (amt) => { if (!overheated && heat > 0) heat = Math.max(0, heat - amt); },
+        host: _host, ctx,
+      });
     }
 
     const C = getCore();
@@ -1782,22 +2504,24 @@
       }
     }
 
-    // Distinct Point-Defense Crimson Pulse Laser (pulseBeam) & Servo-Drone Beam Support!
-    if ((loadout.back.includes('pdlaser') || loadout.back.includes('dronebay')) && WF.Monsters?.active?.length > 0) {
+    // Update Scale-Aware Autonomous Servo-Drones (Orbit -> Active 8.5s Hunt -> Smooth Return!)
+    updateActiveDrones(dt, hero, ctx?.simTime || 0, sc);
+
+    // Distinct Point-Defense Crimson Pulse Laser (pdlaser passive point-defense!)
+    if (loadout.back.includes('pdlaser') && WF.Monsters?.active?.length > 0) {
       pdCd -= dt;
       if (pdCd <= 0) {
-        pdCd = loadout.back.includes('pdlaser') ? 0.85 : 1.35;
-        const maxT = loadout.back.includes('dronebay') ? 2 : 1;
-        const hits = WF.Monsters?.findChainTargets?.(hero.x, hero.z, 15.5, maxT) || [];
-        const turY = WF.terrainHeight(hero.x, hero.z) + 2.85 * sc;
+        pdCd = 0.95;
+        const hits = WF.Monsters?.findChainTargets?.(hero.x, hero.z, 15.5, 1) || [];
+        const tur = getBackSocketWorld(hero, 'pdlaser');
         for (const m of hits) {
           _host?.spawnDynamicVfx?.({
             kind: 'pulseBeam',
-            ax: hero.x, ay: turY, az: hero.z,
+            ax: tur.x, ay: tur.y, az: tur.z,
             bx: m.x, by: m.y + m.scale * 1.0, bz: m.z,
             x: m.x, z: m.z, thickness: 0.24, age: 0, maxAge: 0.22, rgb: [1.0, 0.22, 0.44],
           });
-          WF.Monsters?.shockMonsterDirect?.(m, loadout.back.includes('dronebay') ? 38 : 28, hero.x, hero.z, 0.4, 850);
+          WF.Monsters?.shockMonsterDirect?.(m, 28, hero.x, hero.z, 0.4, 850);
           _host?.emitBurst?.(m.x, m.y + m.scale, m.z, 1.0, 0.28, 0.48, 7, 5.0);
         }
       }
@@ -1819,11 +2543,14 @@
 
     const moveNorm = Math.min(1.0, hSpd / Math.max(4.0, L.spd));
     const breath = Math.sin(simTime * 2.2) * 0.018;
+    const isPilotRender = status === 'piloting' && !isMeltdown;
+    const legKind = L.locomotionMode || L.id;
+    const useIKRender = !!(isPilotRender && WF.FootIK && _lastMechaIK && (legKind === 'dread' || legKind === 'sentinel' || legKind === 'hexapod') && typeof L.onRender !== 'function');
     const hoverOff = (status === 'dropping') ? 0
       : (L.id === 'hover' || loadout.back.includes('wings')) ? ((0.36 + Math.sin(simTime * 4.2) * 0.14) * Math.min(1.5, sc * 0.72))
       : (L.id === 'wheeled' || L.id === 'tracked') ? 0
+      : useIKRender ? (_lastMechaIK.bobY - _lastMechaIK.pelvisDrop)
       : (Math.abs(Math.sin(walkPhase)) * 0.09 * sc * moveNorm);
-    const isPilotRender = status === 'piloting' && !isMeltdown;
     const isStealthNow = isPilotRender && torsoActiveId === 'stealth' && torsoActiveTimer > 0;
     const isOvNow = isPilotRender && overheated;
     const heatFrac = isPilotRender ? Math.min(1.0, heat / Math.max(1, getMaxHeat())) : 0;
@@ -1880,17 +2607,93 @@
       }
     }
 
-    // 1. Independent Split-Hull Articulated Locomotion Chassis (oriented by chYaw, independent of upper turret yaw!)
-    if (L.id === 'dread' || L.id === 'sentinel') {
-      const legM = A.get(L.id === 'dread' ? 'mecha:dread_leg' : 'mecha:sent_leg');
-      addPropDraw(A.get('mecha:hip_pelvis'), makeModelMatrix(px, py, pz, chYaw, sc, sc, sc), flashCol, acc, wZero, true, false);
-      const stride = Math.sin(walkPhase) * (L.id === 'sentinel' ? 0.68 : 0.46) * moveNorm;
-      const lxOff = (L.id === 'dread' ? 0.56 : 0.48) * sc;
-      const hipY = py + (L.id === 'dread' ? 1.24 : 1.30) * sc;
-      addPropDraw(legM, makeModelMatrix(px - chCy * lxOff, hipY, pz + chSy * lxOff, chYaw, sc, sc, sc,  stride, 0), flashCol, acc, wZero, true, false);
-      addPropDraw(legM, makeModelMatrix(px + chCy * lxOff, hipY, pz - chSy * lxOff, chYaw, sc, sc, sc, -stride, 0), flashCol, acc, wZero, true, false);
-    } else if (L.id === 'hexapod') {
-      addPropDraw(A.get('mecha:spider_hub'), makeModelMatrix(px, py, pz, chYaw, sc, sc, sc), flashCol, acc, wZero, true, false);
+    // 1. Independent Split-Hull Locomotion Chassis — Mods can supply their OWN `L.onRender(...)` skeletal renderer!
+    const customRendered = typeof L.onRender === 'function' && L.onRender({
+      A, px, py, pz, my, yaw, chYaw, sc, walkPhase, wheelAngle, moveNorm,
+      pitchLean, rollLean, steerAngle, simTime, flashCol, acc, wZero,
+      castShad, useAlphaPass, addPropDraw, makeModelMatrix,
+      isPiloting: isPilotRender, yawVel: _lastChYawVel,
+      vx: _host?.hero?.vx || 0, vz: _host?.hero?.vz || 0,
+      host: _host, tons: getTotalMassTons(),
+    });
+
+    const FIK = WF.FootIK;
+    if (customRendered) {
+      // Rendered completely by Mod's own logic!
+    } else if ((legKind === 'dread' || legKind === 'sentinel') && useIKRender && FIK && A.has('mecha:dread_thigh') && A.has('mecha:sent_thigh')) {
+      const ik = _lastMechaIK;
+      const rawHipErr = FIK.wrapAngle(ik.hipYaw - chYaw);
+      const pelvisYaw = chYaw + Math.max(-0.52, Math.min(0.52, rawHipErr));
+      const pCy = Math.cos(pelvisYaw), pSy = Math.sin(pelvisYaw);
+      addPropDraw(A.get('mecha:hip_pelvis'), makeModelMatrix(px, py, pz, pelvisYaw, sc, sc, sc), flashCol, acc, wZero, castShad, useAlphaPass);
+
+      const isSent = legKind === 'sentinel';
+      const thighM = A.get(isSent ? 'mecha:sent_thigh' : 'mecha:dread_thigh');
+      const shinM  = A.get(isSent ? 'mecha:sent_shin'  : 'mecha:dread_shin');
+      const footM  = A.get(isSent ? 'mecha:sent_foot'  : 'mecha:dread_foot');
+      const hipY   = py + (isSent ? 1.30 : 1.24) * sc;
+      const ankleH = (isSent ? 0.12 : 0.16) * sc;
+      const uLen   = isSent ? 0.74 : 0.68;
+      const L1 = uLen * sc, L2 = uLen * sc;
+      const kneeSign = isSent ? -1 : 1; // Sentinel bends knee BACKWARD (reverse-joint AT-ST), Dreadnought bends FORWARD!
+
+      for (let fi = 0; fi < ik.feet.length; fi++) {
+        const f = ik.feet[fi];
+        const hipX = px + pCy * (f.restX * sc);
+        const hipZ = pz - pSy * (f.restX * sc);
+        const fCy = Math.cos(f.worldYaw), fSy = Math.sin(f.worldYaw);
+        const outSign = f.restX >= 0 ? 1 : -1;
+        const poleX = fSy * kneeSign + fCy * (0.18 * outSign);
+        const poleZ = fCy * kneeSign - fSy * (0.18 * outSign);
+        const ankleTarget = [f.worldPos[0], f.worldPos[1] + ankleH, f.worldPos[2]];
+
+        const sol = FIK.solveTwoBoneIK([hipX, hipY, hipZ], ankleTarget, L1, L2, [poleX, 0.12, poleZ]);
+        const thighMat = FIK.makeBoneMatrix(hipX, hipY, hipZ, sol.knee[0], sol.knee[1], sol.knee[2], fSy, 0, fCy, sc, sc, uLen);
+        const shinMat  = FIK.makeBoneMatrix(sol.knee[0], sol.knee[1], sol.knee[2], sol.foot[0], sol.foot[1], sol.foot[2], fSy, 0, fCy, sc, sc, uLen);
+        const gn = f.groundNormal;
+        const toePitch = f.stepping ? (Math.sin(f.stepT * Math.PI) * (isSent ? 0.34 : 0.24)) : 0;
+        const footMat  = FIK.makeFootMatrix(sol.foot[0], sol.foot[1] - ankleH, sol.foot[2], f.worldYaw, toePitch, sc, sc, sc, gn[0], gn[1], gn[2]);
+
+        addPropDraw(thighM, thighMat, flashCol, acc, wZero, castShad, useAlphaPass);
+        addPropDraw(shinM,  shinMat,  flashCol, acc, wZero, castShad, useAlphaPass);
+        addPropDraw(footM,  footMat,  flashCol, acc, wZero, castShad, useAlphaPass);
+      }
+    } else if (legKind === 'dread' || legKind === 'sentinel') {
+      const legM = A.get(legKind === 'dread' ? 'mecha:dread_leg' : 'mecha:sent_leg');
+      addPropDraw(A.get('mecha:hip_pelvis'), makeModelMatrix(px, py, pz, chYaw, sc, sc, sc), flashCol, acc, wZero, castShad, useAlphaPass);
+      const stride = Math.sin(walkPhase) * (legKind === 'sentinel' ? 0.68 : 0.46) * moveNorm;
+      const lxOff = (legKind === 'dread' ? 0.56 : 0.48) * sc;
+      const hipY = py + (legKind === 'dread' ? 1.24 : 1.30) * sc;
+      addPropDraw(legM, makeModelMatrix(px - chCy * lxOff, hipY, pz + chSy * lxOff, chYaw, sc, sc, sc,  stride, 0), flashCol, acc, wZero, castShad, useAlphaPass);
+      addPropDraw(legM, makeModelMatrix(px + chCy * lxOff, hipY, pz - chSy * lxOff, chYaw, sc, sc, sc, -stride, 0), flashCol, acc, wZero, castShad, useAlphaPass);
+    } else if (legKind === 'hexapod' && useIKRender && FIK && A.has('mecha:spider_femur') && A.has('mecha:spider_tibia')) {
+      const ik = _lastMechaIK;
+      addPropDraw(A.get('mecha:spider_hub'), makeModelMatrix(px, py, pz, chYaw, sc, sc, sc), flashCol, acc, wZero, castShad, useAlphaPass);
+      const femM = A.get('mecha:spider_femur');
+      const tibM = A.get('mecha:spider_tibia');
+      const hipSockets = [
+        [ 0.72, -0.54], [-0.72, -0.54],
+        [ 0.76,  0.00], [-0.76,  0.00],
+        [ 0.72,  0.54], [-0.72,  0.54],
+      ];
+      const L1 = 1.08 * sc, L2 = 1.50 * sc;
+      for (let fi = 0; fi < ik.feet.length && fi < hipSockets.length; fi++) {
+        const f = ik.feet[fi];
+        const [sxOff, szOff] = hipSockets[fi];
+        const hipX = px + chCy * (sxOff * sc) + chSy * (szOff * sc);
+        const hipY = py + 0.96 * sc;
+        const hipZ = pz - chSy * (sxOff * sc) + chCy * (szOff * sc);
+        const dx = f.worldPos[0] - hipX, dz = f.worldPos[2] - hipZ;
+        const dH = Math.hypot(dx, dz) || 1.0;
+        const poleDir = [(dx / dH) * 0.42, 1.0, (dz / dH) * 0.42]; // Arched spider knee!
+        const sol = FIK.solveTwoBoneIK([hipX, hipY, hipZ], f.worldPos, L1, L2, poleDir);
+        const femMat = FIK.makeBoneMatrix(hipX, hipY, hipZ, sol.knee[0], sol.knee[1], sol.knee[2], dx / dH, 0.5, dz / dH, sc, sc, 1.0);
+        const tibMat = FIK.makeBoneMatrix(sol.knee[0], sol.knee[1], sol.knee[2], sol.foot[0], sol.foot[1], sol.foot[2], dx / dH, 0.2, dz / dH, sc, sc, 1.0);
+        addPropDraw(femM, femMat, flashCol, acc, wZero, castShad, useAlphaPass);
+        addPropDraw(tibM, tibMat, flashCol, acc, wZero, castShad, useAlphaPass);
+      }
+    } else if (legKind === 'hexapod') {
+      addPropDraw(A.get('mecha:spider_hub'), makeModelMatrix(px, py, pz, chYaw, sc, sc, sc), flashCol, acc, wZero, castShad, useAlphaPass);
       const sLegM = A.get('mecha:spider_leg');
       const zOffs = [-0.54, 0.0, 0.54];
       for (let li = 0; li < 3; li++) {
@@ -1899,31 +2702,30 @@
         const triR = -triL;
         const lx = px + chSy * zf, lz = pz + chCy * zf;
         const side = 0.72 * sc;
-        addPropDraw(sLegM, makeModelMatrix(lx + chCy * side, py + 0.96 * sc, lz - chSy * side, chYaw + zOffs[li] * 0.5 + triR * 0.28, sc, sc, sc, 0, triR * 0.25), flashCol, acc, wZero, true, false);
-        addPropDraw(sLegM, makeModelMatrix(lx - chCy * side, py + 0.96 * sc, lz + chSy * side, chYaw + Math.PI - zOffs[li] * 0.5 - triL * 0.28, sc, sc, sc, 0, -triL * 0.25), flashCol, acc, wZero, true, false);
+        addPropDraw(sLegM, makeModelMatrix(lx + chCy * side, py + 0.96 * sc, lz - chSy * side, chYaw + zOffs[li] * 0.5 + triR * 0.28, sc, sc, sc, 0, triR * 0.25), flashCol, acc, wZero, castShad, useAlphaPass);
+        addPropDraw(sLegM, makeModelMatrix(lx - chCy * side, py + 0.96 * sc, lz + chSy * side, chYaw + Math.PI - zOffs[li] * 0.5 - triL * 0.28, sc, sc, sc, 0, -triL * 0.25), flashCol, acc, wZero, castShad, useAlphaPass);
       }
-    } else if (L.id === 'wheeled') {
-      // 🏎️ 6×6 Armored Buggy Hull oriented by chYaw + Front 2 Wheels visibly steer left/right by steerAngle!
-      addPropDraw(A.get('mecha:wheeled_hull'), makeModelMatrix(px, py, pz, chYaw, sc, sc, sc, pitchLean * 0.35, rollLean * 0.55), flashCol, acc, wZero, true, false);
+    } else if (legKind === 'wheeled') {
+      addPropDraw(A.get('mecha:wheeled_hull'), makeModelMatrix(px, py, pz, chYaw, sc, sc, sc, pitchLean * 0.35, rollLean * 0.55), flashCol, acc, wZero, castShad, useAlphaPass);
       const wM = A.get('mecha:wheel');
       for (const sx of [-0.94, 0.94]) {
         for (const sz of [-0.82, 0.0, 0.82]) {
           const wx = px + chCy * (sx * sc) + chSy * (sz * sc);
           const wz = pz - chSy * (sx * sc) + chCy * (sz * sc);
           const wYaw = sz > 0.5 ? (chYaw + steerAngle) : chYaw;
-          addPropDraw(wM, makeModelMatrix(wx, py + 0.48 * sc, wz, wYaw, sc, sc, sc, wheelAngle, 0), flashCol, acc, wZero, true, false);
+          addPropDraw(wM, makeModelMatrix(wx, py + 0.48 * sc, wz, wYaw, sc, sc, sc, wheelAngle, 0), flashCol, acc, wZero, castShad, useAlphaPass);
         }
       }
-    } else if (L.id === 'tracked') {
-      // 🚜 Heavy Siege Tank Lower Hull completely decoupled from Upper Turret!
-      addPropDraw(A.get('mecha:tracked_hull'), makeModelMatrix(px, py, pz, chYaw, sc, sc, sc, pitchLean * 0.25, 0), flashCol, acc, wZero, true, false);
+    } else if (legKind === 'tracked') {
+      addPropDraw(A.get('mecha:tracked_hull'), makeModelMatrix(px, py, pz, chYaw, sc, sc, sc, pitchLean * 0.25, 0), flashCol, acc, wZero, castShad, useAlphaPass);
     } else {
-      // 🛸 Anti-Grav Hover Skirt banks dramatically into turns & strafes!
-      addPropDraw(A.get('mecha:hover_hull'), makeModelMatrix(px, py, pz, chYaw, sc, sc, sc, pitchLean * 0.85, rollLean * 0.95), flashCol, acc, wZero, true, false);
+      addPropDraw(A.get('mecha:hover_hull'), makeModelMatrix(px, py, pz, chYaw, sc, sc, sc, pitchLean * 0.85, rollLean * 0.95), flashCol, acc, wZero, castShad, useAlphaPass);
     }
 
-    // 2. Layered Warhammer Torso Carapace (respects Stealth alpha transparency!)
-    addPropDraw(A.get(`mecha:torso_${loadout.torso}`) || A.get('mecha:torso_standard'), baseMat, flashCol, acc, wZero, castShad, useAlphaPass);
+    // 2. Layered Warhammer Torso Carapace (supports full custom Mod GPU mesh IDs `mecha:...` or torso suffix!)
+    const tMeshKey = T.meshId || `mecha:torso_${T.meshTorsoId || loadout.torso}`;
+    const torsoMesh = A.get(tMeshKey) || A.get('mecha:torso_standard');
+    addPropDraw(torsoMesh, baseMat, flashCol, acc, wZero, castShad, useAlphaPass);
 
     // 3. Back Hardpoint Attachments (Articulated Flapping Wings, Cathedral Spires, Silos, Railcannon, Shield Bubble, Drones!)
     if (loadout.back.includes('wings')) {
@@ -1939,22 +2741,49 @@
     if (loadout.back.some((id) => id === 'magnet' || id === 'pdlaser' || id === 'micromis' || id === 'radiator')) {
       addPropDraw(A.get('mecha:back_pod'), baseMat, flashCol, [0.42, 1.0, 0.72, 1], wZero, true, false);
     }
+    // Render any Mod Back Hardpoint custom mesh or `bp.onRender(...)` hook!
+    for (const bpId of loadout.back) {
+      const bp = PARTS.back.find((b) => b.id === bpId);
+      if (typeof bp?.onRender === 'function') {
+        bp.onRender({ A, baseMat, flashCol, acc, wZero, castShad, useAlphaPass, addPropDraw, makeModelMatrix, px, py, pz, yaw, sc, simTime });
+      } else if (bp?.meshId && A.has(bp.meshId)) {
+        addPropDraw(A.get(bp.meshId), baseMat, flashCol, acc, wZero, castShad, useAlphaPass);
+      }
+    }
+    // Scale-Aware Voidshield Bubble & Scale-Aware Autonomous Hunting Servo-Drones!
     if (loadout.back.includes('voidshield') && vfxMeshes?.ring) {
-      addPropDraw(vfxMeshes.ring, makeModelMatrix(px, my + 1.45, pz, simTime * 2.2, 2.75, 2.3, 2.75), [0.74, 0.38, 1.0, 0.32], [0.88, 0.56, 1.0, 1], wZero, false, true);
+      const vsR = 2.15 * sc + 0.55;
+      addPropDraw(vfxMeshes.ring, makeModelMatrix(px, my + 1.45 * sc, pz, simTime * 2.2, vsR, 2.0 * sc, vsR), [0.74, 0.38, 1.0, 0.32], [0.88, 0.56, 1.0, 1], wZero, false, true);
     }
     if (loadout.back.includes('dronebay')) {
       const drMesh = A.get('res:scrap');
       if (drMesh) {
-        for (let k = 0; k < 2; k++) {
-          const a = simTime * 2.6 + k * Math.PI;
-          addPropDraw(drMesh, makeModelMatrix(px + Math.cos(a) * 2.8, py + 3.0 + Math.sin(simTime * 5 + k) * 0.22, pz + Math.sin(a) * 2.8, a * 2, 0.95, 0.95, 0.95), [0.85, 0.88, 0.94, 1], [1.0, 0.28, 0.22, 1], wZero, true, false);
+        const drSc = Math.max(0.95, 0.72 * sc);
+        if (isPilotRender && activeDrones.length > 0) {
+          for (const dr of activeDrones) {
+            const isHunting = dr.mode === 'hunt';
+            const drCol = isHunting ? [1.0, 0.35, 0.28, 1] : [0.86, 0.90, 0.96, 1];
+            const drAcc = isHunting ? [1.0, 0.18, 0.22, 1] : [0.38, 0.94, 1.0, 1];
+            addPropDraw(drMesh, makeModelMatrix(dr.x, dr.y, dr.z, dr.orbitAng * 2.0, drSc, drSc, drSc), drCol, drAcc, wZero, true, false);
+          }
+        } else {
+          // Parked/Dropping scale-aware orbit outside the Mecha silhouette!
+          const orbitR = 2.35 * sc + 1.0;
+          for (let k = 0; k < 2; k++) {
+            const a = simTime * 2.4 + k * Math.PI;
+            addPropDraw(drMesh, makeModelMatrix(px + Math.cos(a) * orbitR, py + 2.75 * sc + Math.sin(simTime * 4.5 + k) * (0.22 * sc), pz + Math.sin(a) * orbitR, a * 2, drSc, drSc, drSc), [0.85, 0.88, 0.94, 1], [1.0, 0.28, 0.22, 1], wZero, true, false);
+          }
         }
       }
     }
 
-    // 4. Arm Weapons with Level Horizontal Chainsaw Grinding & Independent Recoil / Slash Animation!
-    // NOTE: Positive rotX pitches +Z DOWN into ground, so Chainswords stay LEVEL (pitch ≈ -0.06) and sweep horizontally!
-    const armMeshId = (id) => id === 'chainsword' ? 'mecha:arm_chainsword' : id === 'laser' ? 'mecha:arm_laser' : id === 'missile' ? 'mecha:arm_missile' : id === 'gatling' ? 'mecha:arm_gatling' : id === 'claw' ? 'mecha:arm_claw' : id === 'shield' ? 'mecha:arm_shield' : 'mecha:arm_cannon';
+    // 4. Arm Weapons (cleanly handles NULL / unequipped arms!)
+    const armMeshId = (wpn) => {
+      if (wpn?.meshId) return wpn.meshId;
+      if (wpn?.meshArmId) return `mecha:${wpn.meshArmId}`;
+      const id = typeof wpn === 'string' ? wpn : wpn?.id;
+      return id === 'chainsword' ? 'mecha:arm_chainsword' : id === 'laser' ? 'mecha:arm_laser' : id === 'missile' ? 'mecha:arm_missile' : id === 'gatling' ? 'mecha:arm_gatling' : id === 'claw' ? 'mecha:arm_claw' : id === 'shield' ? 'mecha:arm_shield' : 'mecha:arm_cannon';
+    };
     if (twoH) {
       const sw = Math.max(lArmAnim, rArmAnim);
       const is2HChain = twoH.id === '2h_chainaxe';
@@ -1964,7 +2793,7 @@
         : 0;
       const swPitch = is2HChain ? -0.05 : (sw > 0 ? -Math.sin((sw / 0.34) * Math.PI) * 0.18 : 0);
       const swRoll = (is2HChain && is2HChan) ? Math.sin(simTime * 54.0) * 0.06 : 0;
-      addPropDraw(A.get(`mecha:${twoH.id}`), makeModelMatrix(px, py, pz, yaw + swYaw, sc, sc, sc, swPitch, swRoll), flashCol, acc, wZero, true, false);
+      addPropDraw(A.get(`mecha:${twoH.id}`), makeModelMatrix(px, py, pz, yaw + swYaw, sc, sc, sc, swPitch, swRoll), flashCol, acc, wZero, castShad, useAlphaPass);
     } else {
       const sideOff = (T.armOff || 1.16) * sc;
       const armY = py + 1.88 * sc;
@@ -1998,10 +2827,14 @@
         return { aYaw: 0, aPitch: -kick * 0.22 + walkSw * 0.55, aRoll: revRoll, fwdOff: -kick * 0.16 * sc };
       };
 
-      const lp = calcArmPose(LA.id, -1, lKick, handChan.left.active);
-      const rp = calcArmPose(RA.id,  1, rKick, handChan.right.active);
-      addPropDraw(A.get(armMeshId(LA.id)), makeModelMatrix(lx + sy * lp.fwdOff, armY, lz + cy * lp.fwdOff, yaw + lp.aYaw, sc, sc, sc, lp.aPitch, lp.aRoll), flashCol, acc, wZero, true, false);
-      addPropDraw(A.get(armMeshId(RA.id)), makeModelMatrix(rx + sy * rp.fwdOff, armY, rz + cy * rp.fwdOff, yaw + rp.aYaw, sc, sc, sc, rp.aPitch, rp.aRoll), flashCol, acc, wZero, true, false);
+      if (LA) {
+        const lp = calcArmPose(LA.id, -1, lKick, handChan.left.active);
+        addPropDraw(A.get(armMeshId(LA)), makeModelMatrix(lx + sy * lp.fwdOff, armY, lz + cy * lp.fwdOff, yaw + lp.aYaw, sc, sc, sc, lp.aPitch, lp.aRoll), flashCol, acc, wZero, castShad, useAlphaPass);
+      }
+      if (RA) {
+        const rp = calcArmPose(RA.id,  1, rKick, handChan.right.active);
+        addPropDraw(A.get(armMeshId(RA)), makeModelMatrix(rx + sy * rp.fwdOff, armY, rz + cy * rp.fwdOff, yaw + rp.aYaw, sc, sc, sc, rp.aPitch, rp.aRoll), flashCol, acc, wZero, castShad, useAlphaPass);
+      }
     }
   }
 
@@ -2095,165 +2928,46 @@
     ctx.restore();
   }
 
-  // ===================== Modular Mecha Assembly UI (#win-mecha, Top Menu: 🤖 机甲) =====================
-  function injectUI(host) {
-    if (document.getElementById('win-mecha')) return;
-    const win = document.createElement('section');
-    win.className = 'console-win hidden';
-    win.id = 'win-mecha';
-    win.style.cssText = 'position:fixed;top:calc(52px + env(safe-area-inset-top));right:12px;width:min(94vw,430px);z-index:42;';
-    win.innerHTML = `
-      <div class="win-head" data-win-head="win-mecha">
-        <span class="win-title">🤖 玩家定制机甲装配与空投 (热键 M)</span>
-        <div class="win-actions">
-          <button class="win-btn close" data-win-hide="win-mecha" title="关闭">×</button>
-        </div>
-      </div>
-      <div class="win-body" style="max-height:calc(100vh - 155px);overflow-y:auto;gap:7px;">
-        <div class="btn-grid-3">
-          <button class="btn fire" id="btn-mecha-drop" style="font-size:11px;padding:6px 4px;">🚀 呼叫空投</button>
-          <button class="btn active" id="btn-mecha-board" style="font-size:11px;padding:6px 4px;">🤖 登机/脱机 (M)</button>
-          <button class="btn danger" id="btn-mecha-eject" style="font-size:11px;padding:6px 4px;">☢️ 弹射(5s爆)</button>
-        </div>
-        <div id="mecha-live-summary" class="sub-card" style="font-size:11px;gap:4px;"></div>
-        <div class="sub-card" style="gap:5px;">
-          <div style="font-size:11px;font-weight:700;color:#ffe4a8;">1. 底盘下肢 (6种：含轮式/履带/悬浮)</div>
-          <div id="mc-legs" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
-          <div style="font-size:11px;font-weight:700;color:#ffe4a8;margin-top:2px;">2. 躯干构型 (决定背部挂点数 N)</div>
-          <div id="mc-torso" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
-          <div style="font-size:11px;font-weight:700;color:#ffe4a8;margin-top:2px;">3. 动力炉核心 (决定 [4] 槽主动核心技)</div>
-          <div id="mc-core" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px;">
-            <span style="font-size:11px;font-weight:700;color:#ffe4a8;">4. 背部多槽附件 ([3] 槽齐射 + 自动辅助)</span>
-            <span id="mc-slot-lbl" style="font-size:10.5px;color:#7df2b0;font-weight:700;">0/4 槽</span>
-          </div>
-          <div id="mc-back" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
-          <div style="font-size:11px;font-weight:700;color:#ffe4a8;margin-top:2px;">5. 左臂武装 ([1] 槽 · 通用可双持 / 仅左 / 双手)</div>
-          <div id="mc-larm" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
-          <div style="font-size:11px;font-weight:700;color:#ffe4a8;margin-top:2px;">6. 右臂武装 ([2] 槽 · 通用可双持 / 仅右 / 双手)</div>
-          <div id="mc-rarm" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(win);
-    host.registerConsoleWin?.('win-mecha', '🤖 机甲');
-
-    win.querySelector('#btn-mecha-drop')?.addEventListener('click', () => callOrbitalDrop());
-    win.querySelector('#btn-mecha-board')?.addEventListener('click', () => handleInteractOrSummon());
-    win.querySelector('#btn-mecha-eject')?.addEventListener('click', () => ejectAndDetonate());
-    WF.EventBus.on('stronghold:changed', renderUI);
-    renderUI();
+  function renderUI() {
+    WF.MechaUI?.render?.();
   }
 
-  function renderUI() {
-    const win = document.getElementById('win-mecha');
-    if (!win) return;
-    const bBtn = document.getElementById('btn-mecha-board');
-    if (bBtn) {
-      bBtn.textContent = status === 'piloting' ? '🚶 脱机停放 (M)' : status === 'parked' ? '🤖 靠近登机 (M)' : '🚀 呼叫空投 (M)';
+  function registerPart(slot, partDef) {
+    if (!PARTS[slot] || !partDef || !partDef.id) return false;
+    const arr = PARTS[slot];
+    const idx = arr.findIndex((x) => x.id === partDef.id);
+    if (idx >= 0) arr[idx] = Object.assign({}, arr[idx], partDef);
+    else arr.push(Object.assign({}, partDef));
+    syncCharacterModifier();
+    WF.EventBus?.emit('skills:updated');
+    renderUI();
+    return true;
+  }
+
+  function unregisterPart(slot, id) {
+    if (!PARTS[slot] || !id) return false;
+    const idx = PARTS[slot].findIndex((x) => x.id === id);
+    if (idx < 0) return false;
+    PARTS[slot].splice(idx, 1);
+    if (slot === 'legs' && loadout.legs === id) loadout.legs = PARTS.legs[0]?.id || 'dread';
+    if (slot === 'torso' && loadout.torso === id) loadout.torso = PARTS.torso[0]?.id || 'standard';
+    if (slot === 'core' && loadout.core === id) loadout.core = PARTS.core[0]?.id || 'plasma';
+    if (slot === 'back') loadout.back = loadout.back.filter((x) => x !== id);
+    if (slot === 'arms') {
+      if (loadout.larmId === id) loadout.larmId = null;
+      if (loadout.rarmId === id) loadout.rarmId = null;
+      if (loadout.twoHandId === id) loadout.twoHandId = null;
     }
+    syncCharacterModifier();
+    WF.EventBus?.emit('skills:updated');
+    renderUI();
+    return true;
+  }
 
-    const L = getLeg(), T = getTorso(), C = getCore(), twoH = getTwoHand(), LA = getLArm(), RA = getRArm();
-    const used = getUsedSlots();
-    const sumEl = document.getElementById('mecha-live-summary');
-    if (sumEl) {
-      const pwrMul = WF.Stronghold?.getMechaPowerMul ? WF.Stronghold.getMechaPowerMul() : 1.0;
-      const armPwr = twoH ? twoH.power : (LA.power + RA.power);
-      const backPwr = loadout.back.reduce((s, id) => s + (PARTS.back.find((b) => b.id === id)?.power || 0), 0);
-      const totalPwr = Math.round((armPwr + backPwr) * C.dmgMul * pwrMul);
-      const stTxt = status === 'piloting' ? '🟢 驾驶中' : status === 'parked' ? '🔵 已停放待登机' : status === 'dropping' ? '🟠 轨道空降中' : status === 'meltdown' ? '🔴 自爆倒计时中' : '⚪ 未呼叫空投';
-      const tons = getTotalMassTons();
-      const estTurn = Math.max(1.55, Math.min(7.2, 8.4 / Math.pow(Math.max(1.0, tons / 2.2), 0.56)));
-      sumEl.innerHTML = `
-        <div style="color:${status === 'piloting' ? '#7df2b0' : '#9cc2ea'};font-weight:700;">
-          ${stTxt} · ${L.name} · ${T.name} · ${twoH ? `🤝 ${twoH.name}` : `${LA.name} + ${RA.name}`}
-        </div>
-        <div style="color:#b8d4f4;">
-          ⚖️ ${tons.toFixed(1)}吨 (${T.tier} ${(T.scaleMul || 1.44).toFixed(2)}×) · 🔄 ${estTurn.toFixed(1)}rad/s · 💥 威力×${(T.dmgMul || 1).toFixed(2)} · 🎯 射程×${(T.rangeMul || 1).toFixed(2)} · 🔥热容 ${getMaxHeat()}
-        </div>
-        <div style="color:#ffd885;font-size:10.5px;">
-          🦶 底盘被动：${L.passive}<br/>
-          ${T.skillIcon} [5] 躯干技【${T.skillName}】：${T.skillDesc}
-        </div>
-      `;
-    }
-
-    const mkBtn = (txt, active, title, onClick, extraStyle = '') => {
-      const b = document.createElement('button');
-      b.className = 'btn' + (active ? ' active' : '');
-      b.style.cssText = `padding:2px 6px;font-size:10px;${extraStyle}`;
-      b.title = title || '';
-      b.textContent = txt;
-      b.addEventListener('click', onClick);
-      return b;
-    };
-
-    const fillSingle = (elId, list, key) => {
-      const el = document.getElementById(elId);
-      if (!el) return;
-      el.innerHTML = '';
-      for (const p of list) {
-        el.appendChild(mkBtn(p.name, loadout[key] === p.id, p.desc, () => {
-          loadout[key] = p.id;
-          if (key === 'torso') {
-            while (getUsedSlots() > p.slots && loadout.back.length > 0) loadout.back.pop();
-          }
-          syncCharacterModifier();
-          WF.EventBus?.emit('skills:updated');
-          renderUI();
-        }));
-      }
-    };
-    fillSingle('mc-legs', PARTS.legs, 'legs');
-    fillSingle('mc-torso', PARTS.torso, 'torso');
-    fillSingle('mc-core', PARTS.core, 'core');
-
-    const slotLbl = document.getElementById('mc-slot-lbl');
-    if (slotLbl) slotLbl.textContent = `背部 ${used} / ${T.slots} 槽`;
-    const backEl = document.getElementById('mc-back');
-    if (backEl) {
-      backEl.innerHTML = '';
-      for (const bp of PARTS.back) {
-        const on = loadout.back.includes(bp.id);
-        const canFit = on || (used + bp.slots <= T.slots);
-        backEl.appendChild(mkBtn(`${bp.name}[${bp.slots}槽]`, on, bp.desc, () => {
-          if (on) loadout.back = loadout.back.filter((x) => x !== bp.id);
-          else if (used + bp.slots <= T.slots) loadout.back.push(bp.id);
-          else if (bp.slots <= T.slots) {
-            while (getUsedSlots() + bp.slots > T.slots && loadout.back.length > 0) loadout.back.shift();
-            if (getUsedSlots() + bp.slots <= T.slots) loadout.back.push(bp.id);
-          }
-          syncCharacterModifier();
-          WF.EventBus?.emit('skills:updated');
-          renderUI();
-        }, canFit ? '' : 'opacity:0.42;'));
-      }
-    }
-
-    const RULE = { universal: '通用', left_only: '仅左', right_only: '仅右', two_handed: '双手' };
-    const fillArm = (elId, side) => {
-      const el = document.getElementById(elId);
-      if (!el) return;
-      el.innerHTML = '';
-      for (const a of PARTS.arms) {
-        if (a.handRule === 'left_only' && side !== 'left') continue;
-        if (a.handRule === 'right_only' && side !== 'right') continue;
-        const on = loadout.twoHandId ? (loadout.twoHandId === a.id) : (side === 'left' ? loadout.larmId === a.id : loadout.rarmId === a.id);
-        const style = a.handRule === 'two_handed' ? 'border-color:rgba(255,90,125,0.55);' : a.handRule !== 'universal' ? 'border-color:rgba(245,185,82,0.5);' : '';
-        el.appendChild(mkBtn(`${a.icon}${a.name}[${RULE[a.handRule]}]`, on, a.desc, () => {
-          if (a.handRule === 'two_handed') loadout.twoHandId = a.id;
-          else {
-            loadout.twoHandId = null;
-            if (side === 'left') loadout.larmId = a.id;
-            else loadout.rarmId = a.id;
-          }
-          WF.EventBus?.emit('skills:updated');
-          renderUI();
-        }, style));
-      }
-    };
-    fillArm('mc-larm', 'left');
-    fillArm('mc-rarm', 'right');
+  function registerTorsoSkill(skillId, fn) {
+    if (!skillId || typeof fn !== 'function') return false;
+    customTorsoSkills.set(skillId, fn);
+    return true;
   }
 
   registerMechaMeshes();
@@ -2262,35 +2976,74 @@
     id: 'mecha',
     parts: PARTS,
     loadout,
+    keybinds,
+    setKeybind,
+    resetKeybinds,
+    equipPart,
+    unequipPart,
+    canDeploy,
+    getLeg,
+    getTorso,
+    getCore,
+    getTwoHand,
+    getLArm,
+    getRArm,
+    getUsedSlots,
+    registerPart,
+    unregisterPart,
+    registerTorsoSkill,
+    getTorsoSkillIds: () => ['stealth', 'scan_pulse', 'aegis_field', 'arcane_surge', 'afterburner', 'siege_anchor', 'dome_barrier', 'imperator_wrath', 'leviathan_rift', ...customTorsoSkills.keys()],
     getStatus: () => status,
     getPos: () => mechPos,
     getMeltdownTimer: () => meltdownTimer,
     isPiloting: () => status === 'piloting',
     getActiveSlot: () => activeSlot,
     setActiveSlot: (idx) => {
-      if (idx === 5 && status === 'piloting') { ejectAndDetonate(); return; }
-      activeSlot = ((idx % 6) + 6) % 6;
+      activeSlot = idx;
       WF.EventBus?.emit('skills:updated');
     },
     getHeat: () => heat,
     getMaxHeat,
     getHeatPct,
     isOverheated,
+    getOverheatTimer: () => overheatTimer,
     isStealthed,
     getTorsoActive: () => ({ id: torsoActiveId, timer: torsoActiveTimer }),
+    getCooldowns: () => ({
+      core: coreCd,
+      coreMax: coreMaxCd,
+      torso: torsoCd,
+      torsoMax: torsoMaxCd,
+      torsoActive: torsoActiveTimer,
+      torsoActiveMax,
+      droneHunt: droneHuntTimer,
+      droneHuntMax: DRONE_HUNT_MAX,
+      overheat: overheatTimer,
+      overheatMax: overheatDur,
+      back: Object.fromEntries(backSlotCds.entries()),
+      backMax: Object.fromEntries(backSlotMaxCds.entries()),
+    }),
+    getBackCooldown,
+    getActiveDrones: () => activeDrones,
     onMechaDash: (dx, dz) => {
       if (status !== 'piloting') return;
       const L = getLeg();
-      if (L.id === 'sentinel') {
+      const h = _host?.getHeroPos?.();
+      if (typeof L.onDash === 'function' && h) {
+        L.onDash(dx, dz, { hero: _host?.hero, pos: h, sc: getTorso().scaleMul || 1.44, host: _host });
+      } else if (L.id === 'sentinel' && h) {
         sentinelDashBuff = 2.5;
-        const h = _host?.getHeroPos?.();
-        if (h) _host?.spawnDynamicVfx?.({ kind: 'shockwave', elemId: 'wind', x: h.x, z: h.z, vx: 0, vz: 0, radius: 1.0, maxRadius: 7.5, strength: 28, heat: 0, frost: 0, snow: 0, falloff: 0.78, cKind: 0, age: 0, maxAge: 0.36, rgb: [0.55, 0.94, 1.0] });
-      } else if (L.id === 'hover') {
-        const h = _host?.getHeroPos?.();
-        if (h) _host?.triggerChainLightning?.(h.x, h.z, 10.5, 1.2, 3, false);
+        _host?.spawnDynamicVfx?.({ kind: 'shockwave', elemId: 'wind', x: h.x, z: h.z, vx: 0, vz: 0, radius: 1.0, maxRadius: 7.5, strength: 28, heat: 0, frost: 0, snow: 0, falloff: 0.78, cKind: 0, age: 0, maxAge: 0.36, rgb: [0.55, 0.94, 1.0] });
+      } else if (L.id === 'hover' && h) {
+        _host?.triggerChainLightning?.(h.x, h.z, 10.5, 1.2, 3, false);
       }
     },
+    getWeaponMuzzleWorld,
+    getBackSocketWorld,
+    compute3DAim,
     getScaleMul,
+    getFootIKState: () => _lastMechaIK,
+    resetFootIK: () => { _mechaFootRig?.reset?.(); _lastMechaIK = null; },
     getTotalMassTons,
     getPickupBonus,
     callOrbitalDrop,
@@ -2299,18 +3052,26 @@
     handleInteractOrSummon,
     togglePiloting: handleInteractOrSummon,
     ejectAndDetonate,
-    renderHotbar,
+    renderHotbar: (skillBarEl, skillDescEl, onSelectSlot) => {
+      if (WF.MechaUI?.renderHotbar) return WF.MechaUI.renderHotbar(skillBarEl, skillDescEl, onSelectSlot);
+      return renderHotbar(skillBarEl, skillDescEl, onSelectSlot);
+    },
     castSlot,
     fireHand,
+    fireSingleBackAttachment,
+    fireBackHardpointsActive,
+    fireCoreAbility,
+    fireTorsoAbility,
+    handleKeydown,
+    triggerAction,
     tickChannelHold,
     resetChannel,
     getChargeHudInfo,
     renderPilotedHero,
-    handleAttack,
     init(host) {
       _host = host;
       syncCharacterModifier();
-      injectUI(host);
+      WF.EventBus.on('stronghold:changed', renderUI);
     },
     update,
     collectDraws,

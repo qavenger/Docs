@@ -106,9 +106,25 @@
     return picked;
   }
 
+  function vacuumNearby(heroX, heroZ, rad = 24.0) {
+    let n = 0;
+    for (let i = 0; i < drops.length; i++) {
+      const d = drops[i];
+      if (!d.playerDropped && Math.hypot(d.x - heroX, d.z - heroZ) <= rad) {
+        d.vacuuming = true;
+        n++;
+      }
+    }
+    return n;
+  }
+
   function update(dt, ctx) {
     const { hero, gwDirX, gwDirZ, windSpeed } = ctx;
     const pickupRad = WF.Resources?.getPickupRadius ? WF.Resources.getPickupRadius() : 3.2;
+    const heroSpd = Math.hypot(hero.vx || 0, hero.vz || 0);
+    const mechaCapture = WF.Mecha?.isPiloting?.()
+      ? Math.max(1.75, (WF.Mecha.getScaleMul?.() || 1.44) * 1.15)
+      : 1.35;
     let picked = 0;
 
     for (let i = drops.length - 1; i >= 0; i--) {
@@ -122,23 +138,23 @@
       // Explicitly player-dropped items from bag stay safely on ground until hero steps outside pickupRad + 2m!
       if (d.playerDropped && dist > pickupRad + 2.0) d.playerDropped = false;
 
-      if (!d.playerDropped && d.age >= 0.45 && dist <= pickupRad) {
+      if (!d.playerDropped && d.age >= 0.35 && dist <= pickupRad) {
         d.vacuuming = true;
       }
 
       if (d.vacuuming) {
         const inv = dist > 0.05 ? 1 / dist : 0;
-        const pullSpd = 14.0 + Math.max(0, pickupRad - dist) * 2.8;
-        d.vx += (dx * inv * pullSpd - d.vx) * Math.min(1, dt * 15.0);
-        d.vz += (dz * inv * pullSpd - d.vz) * Math.min(1, dt * 15.0);
-        const targetY = WF.terrainHeight(hero.x, hero.z) + 1.05;
+        const pullSpd = 16.0 + heroSpd * 1.35 + Math.max(0, pickupRad - dist) * 3.0;
+        d.vx += (dx * inv * pullSpd - d.vx) * Math.min(1, dt * 18.0);
+        d.vz += (dz * inv * pullSpd - d.vz) * Math.min(1, dt * 18.0);
+        const targetY = WF.terrainHeight(hero.x, hero.z) + (WF.Mecha?.isPiloting?.() ? 1.35 * (WF.Mecha.getScaleMul?.() || 1.44) : 1.05);
         d.y += (targetY - d.y) * Math.min(1, dt * 12.0);
         d.x += d.vx * dt;
         d.z += d.vz * dt;
         d.spin += dt * 8.0;
 
         const stepDist = Math.hypot(d.vx * dt, d.vz * dt);
-        if (dist <= Math.max(1.35, stepDist * 1.25)) {
+        if (dist <= Math.max(mechaCapture, stepDist * 1.35)) {
           const it = d.item;
           const rar = WF.Equipment.RARITIES[it.rarity] || WF.Equipment.RARITIES.common;
           WF.Equipment.addToInventory(it);
@@ -1795,16 +1811,25 @@
       }
     });
     WF.Services.physics.registerImpulseHandler((ox, oz, rad, force, lift, mode) => {
+      // Never kick loot drops away from walking Mecha tree-plowing!
+      if (mode === 'plow') return;
+      const hp = _host?.getHeroPos?.();
+      const pullNearHero = mode === 'pull' && hp && Math.hypot(ox - hp.x, oz - hp.z) < 4.5;
       for (let i = 0; i < drops.length; i++) {
         const d = drops[i];
+        if (d.vacuuming && mode !== 'pull') continue;
         const dx = d.x - ox, dz = d.z - oz;
         const dist = Math.hypot(dx, dz);
         if (dist > rad + 0.5) continue;
         const fall = Math.max(0, 1 - dist / Math.max(rad, 1));
         const inv = dist > 0.1 ? 1 / dist : 0;
         const dv = Math.min(8.0, force * fall * 0.0005);
-        if (mode === 'pull') { d.vx -= dx * inv * dv; d.vz -= dz * inv * dv; }
-        else { d.vx += dx * inv * dv; d.vz += dz * inv * dv; d.vy = Math.max(d.vy, Math.min(6.0, dv * lift)); }
+        if (mode === 'pull') {
+          if (pullNearHero && !d.playerDropped) d.vacuuming = true;
+          d.vx -= dx * inv * dv; d.vz -= dz * inv * dv;
+        } else {
+          d.vx += dx * inv * dv; d.vz += dz * inv * dv; d.vy = Math.max(d.vy, Math.min(6.0, dv * lift));
+        }
       }
     });
     injectUI(host);
@@ -1819,6 +1844,7 @@
     spawnLootDrop,
     spawnLootFountain,
     pickupNearby,
+    vacuumNearby,
     renderEquipUI,
     renderSpellUI,
   };

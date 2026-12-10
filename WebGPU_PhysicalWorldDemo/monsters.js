@@ -744,6 +744,35 @@
       this._damageMonster(m, Math.round(dmg), srcX, srcZ, m.x - srcX, m.z - srcZ, 'lightning', impactForce, 0.25);
     },
 
+    // Newtonian Mass-Ratio & Relative-Velocity Collision / Trample Impact (used by Heavy Mechas & Bosses!)
+    applyCollisionImpact(m, dmg, srcX, srcZ, dirX, dirZ, impactForce = 12000, liftRatio = 0.45, customPrefix = '💥 碾压 ') {
+      if (!m || m.state === 'ragdoll') return;
+      const finalDmg = Math.max(1, Math.round(dmg * (m.bossShield > 0 ? 0.55 : 1.0)));
+      m.hp -= finalDmg;
+      m.hitFlash = 0.22;
+      m.aggro = true;
+      m.state = 'aggro';
+      m.offScreenTimer = 0;
+
+      const mKg = Math.max(40, m.mass || computeMonsterMassKg(m.spec, m.scale));
+      const maxLiveKb = m.spec.tier === 'boss' ? 5.2 : m.spec.tier === 'elite' ? 11.5 : 16.5;
+      const dv = Math.min(maxLiveKb, (impactForce * 0.48) / mKg);
+      const dx = m.x - srcX, dz = m.z - srcZ;
+      const d = Math.hypot(dx, dz) || 1;
+      m.vx += (dx / d) * dv;
+      m.vz += (dz / d) * dv;
+
+      const color = customPrefix.includes('碾压') ? '#ff7b3b' : '#ffe066';
+      this._pushFloatText(m.x, m.y + m.scale * 2.15, m.z, `${customPrefix}-${finalDmg}`, color);
+      const [pr, pg, pb] = m.spec.accentCol;
+      this.host?.emitBurst(m.x, m.y + m.scale * 1.0, m.z, pr, pg, pb, finalDmg >= 120 ? 14 : 8, 5.0);
+
+      if (m.hp <= 0) {
+        m.hp = 0;
+        this._enterRagdoll(m, srcX, srcZ, dirX, dirZ, 'blast', impactForce, liftRatio);
+      }
+    },
+
     // ===================== Player Attack & Ragdoll Handling =====================
     onPlayerAttack(atk) {
       const baseDmg = (atk.dmg || 1.0) * (atk.isCharged ? 55 : 38);

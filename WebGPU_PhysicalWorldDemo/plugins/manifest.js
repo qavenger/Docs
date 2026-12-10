@@ -17,11 +17,12 @@
     'plugins/resources.js',
     'plugins/stronghold.js',
     'plugins/mecha.js',
+    'plugins/mecha-ui.js',
     'plugins/world-events.js',
     'plugins/elem-reactions.js',
     'plugins/mod-studio.js',
     'plugins/skills.js',
-    'plugins/skill-studio.js',
+    'plugins/dev-sandbox.js',
     'plugins/weapons.js',
     'monsters.js',
   ];

@@ -25,6 +25,30 @@
 
   let _heroWalkPhase = 0;
   let _lastHeroSimTime = 0;
+  let _heroFootRig = null;
+  let _lastHeroIK = null;
+
+  function ensureHeroFootRig() {
+    if (_heroFootRig || !WF.FootIK) return _heroFootRig;
+    _heroFootRig = WF.FootIK.createRig({
+      feet: [
+        { id: 'L', group: 0, restX:  0.19, restZ:  0.03, yawOffset:  0.08 },
+        { id: 'R', group: 1, restX: -0.19, restZ: -0.03, yawOffset: -0.08 },
+      ],
+      stepDist: 0.42,
+      stepYaw: 0.35,      // ~20° twist triggers crisp alternating turn-in-place footsteps!
+      settleDist: 0.11,
+      settleYaw: 0.14,
+      stepDuration: 0.20,
+      stepHeight: 0.24,
+      velLead: 0.15,
+      maxLead: 0.52,
+      angLead: 0.16,
+      maxPelvisDrop: 0.28,
+      syncGroup: false,
+    });
+    return _heroFootRig;
+  }
 
   function renderHero(ctx) {
     const {
@@ -37,30 +61,102 @@
     const A = WF.Services?.assets;
     if (!A || !A.has('hero:body_base')) return false;
 
-    // Procedural Skeletal Animation: idle breathing, running stride, forward lean & attack torso twist!
+    // Procedural Skeletal Animation + Analytical 2-Bone Foot IK & Automatic Turn-in-Place Stepping!
     const dtAnim = Math.min(0.05, Math.max(0.0, simTime - (_lastHeroSimTime || simTime)));
     _lastHeroSimTime = simTime;
     const spdNorm = Math.min(1.0, heroSpeed / 9.5);
     if (heroSpeed > 0.35) _heroWalkPhase += dtAnim * (5.2 + heroSpeed * 0.72);
     const walkSin = Math.sin(_heroWalkPhase) * spdNorm;
-    const walkBob = Math.abs(Math.sin(_heroWalkPhase)) * 0.085 * spdNorm;
     const breath  = Math.sin(simTime * 2.6) * 0.018 * (1.0 - spdNorm * 0.6);
     const runLean = spdNorm * 0.16 + (hero.dashTimer > 0 ? 0.26 : 0);
     const atkTwist = swingT > 0 ? Math.sin(swingT * Math.PI) * 0.38 * swingSign : (isChg ? -0.22 * chargeRatio : 0);
     const animYaw = heroRenderYaw + atkTwist;
 
-    const hx = hero.x + tremorX, hy = heroY + walkBob, hz = hero.z + tremorZ;
+    const FIK = WF.FootIK;
+    const useFootIK = !!(FIK && A.has('hero:thigh_limb') && A.has('hero:shin_limb') && A.has('hero:foot_shoe'));
+    let ikRes = null;
+    if (useFootIK) {
+      const rig = ensureHeroFootRig();
+      ikRes = rig.update(dtAnim || 0.016, {
+        x: hero.x,
+        z: hero.z,
+        yaw: heroRenderYaw,
+        vx: hero.vx || 0,
+        vz: hero.vz || 0,
+        yawVel: hero.yawVel || 0,
+        scale: hScaleXZ,
+      });
+      _lastHeroIK = ikRes;
+    }
+
+    const walkBob = ikRes ? ikRes.bobY : (Math.abs(Math.sin(_heroWalkPhase)) * 0.085 * spdNorm);
+    const pelvisDrop = ikRes ? ikRes.pelvisDrop : 0;
+    const hx = hero.x + tremorX, hy = heroY - pelvisDrop + walkBob, hz = hero.z + tremorZ;
     const baseMat = makeModelMatrix(hx, hy, hz, animYaw, hScaleXZ * (1 + breath), hScaleY * (1 + breath), hScaleXZ * (1 + breath), runLean, 0);
     const windZero = [0, 0, simTime, 0];
 
-    // 1. Articulated Starter Linen-Shirt Hero Body (Animated Legs & Arms when sub-meshes available!)
-    if (A.has('hero:torso_head') && A.has('hero:leg_limb') && A.has('hero:arm_limb')) {
+    // Check whether equipped boots have single-leg IK shin meshes
+    const bootVis = getSlotVisual('boots');
+    const ikBootMesh = (useFootIK && bootVis?.meshId && A.has(bootVis.meshId + '_shin')) ? A.get(bootVis.meshId + '_shin') : null;
+    let ikBootTint = null, ikBootAccent = null;
+    if (ikBootMesh && bootVis) {
+      const bc = bootVis.colors?.base || [0.8, 0.82, 0.86];
+      const ac = bootVis.colors?.accent || [heroAccent[0], heroAccent[1], heroAccent[2]];
+      const gl = bootVis.colors?.glow !== undefined ? bootVis.colors.glow : 0.5;
+      ikBootTint = [bc[0] * heroTint[0], bc[1] * heroTint[1], bc[2] * heroTint[2], 1.0];
+      ikBootAccent = isChg
+        ? [ac[0] * 0.5 + enchObj.rgb[0] * 0.8, ac[1] * 0.5 + enchObj.rgb[1] * 0.8, ac[2] * 0.5 + enchObj.rgb[2] * 0.8, Math.min(1.2, gl + chargeRatio * 0.6)]
+        : [ac[0], ac[1], ac[2], gl];
+    }
+
+    // 1. Articulated Starter Hero Body (2-Bone Foot IK Legs + Ground Slope Alignment + Dynamic Arm Swing!)
+    if (A.has('hero:torso_head') && A.has('hero:arm_limb') && (useFootIK || A.has('hero:leg_limb'))) {
       addPropDraw(A.get('hero:torso_head'), baseMat, heroTint, heroAccent, windZero, true, false);
       const cy = Math.cos(animYaw), sy = Math.sin(animYaw);
-      const legPitch = walkSin * 0.72;
-      const legX = 0.18 * hScaleXZ, hipY = hy + 0.70 * hScaleY;
-      addPropDraw(A.get('hero:leg_limb'), makeModelMatrix(hx - cy * legX, hipY, hz + sy * legX, animYaw, hScaleXZ, hScaleY, hScaleXZ,  legPitch, 0), heroTint, heroAccent, windZero, true, false);
-      addPropDraw(A.get('hero:leg_limb'), makeModelMatrix(hx + cy * legX, hipY, hz - sy * legX, animYaw, hScaleXZ, hScaleY, hScaleXZ, -legPitch, 0), heroTint, heroAccent, windZero, true, false);
+
+      if (useFootIK && ikRes) {
+        // Clamp hip twist cleanly within ±45° of upper torso so waist never over-twists
+        const rawHipErr = FIK.wrapAngle(ikRes.hipYaw - heroRenderYaw);
+        const clampedHipYaw = heroRenderYaw + Math.max(-0.78, Math.min(0.78, rawHipErr));
+        const hCy = Math.cos(clampedHipYaw), hSy = Math.sin(clampedHipYaw);
+        const L1 = 0.39 * hScaleY;
+        const L2 = 0.39 * hScaleY;
+        const thighM = A.get('hero:thigh_limb');
+        const shinM  = A.get('hero:shin_limb');
+        const shoeM  = A.get('hero:foot_shoe');
+
+        for (let fi = 0; fi < ikRes.feet.length; fi++) {
+          const f = ikRes.feet[fi];
+          const hipX = hx + hCy * (f.restX * hScaleXZ);
+          const hipY = hy + 0.72 * hScaleY;
+          const hipZ = hz - hSy * (f.restX * hScaleXZ);
+          // Knee pole points forward along foot heading + slight outward splay so knees never collide
+          const fCy = Math.cos(f.worldYaw), fSy = Math.sin(f.worldYaw);
+          const outSign = f.restX >= 0 ? 1 : -1;
+          const poleX = fSy + fCy * (0.24 * outSign);
+          const poleZ = fCy - fSy * (0.24 * outSign);
+
+          const sol = FIK.solveTwoBoneIK([hipX, hipY, hipZ], f.worldPos, L1, L2, [poleX, 0.12, poleZ]);
+          const thighMat = FIK.makeBoneMatrix(hipX, hipY, hipZ, sol.knee[0], sol.knee[1], sol.knee[2], poleX, 0, poleZ, hScaleXZ, hScaleXZ, 0.39);
+          const shinMat  = FIK.makeBoneMatrix(sol.knee[0], sol.knee[1], sol.knee[2], sol.foot[0], sol.foot[1], sol.foot[2], fSy, 0, fCy, hScaleXZ, hScaleXZ, 0.39);
+
+          addPropDraw(thighM, thighMat, heroTint, heroAccent, windZero, true, false);
+          if (ikBootMesh) {
+            addPropDraw(ikBootMesh, shinMat, ikBootTint, ikBootAccent, windZero, true, false);
+          } else {
+            addPropDraw(shinM, shinMat, heroTint, heroAccent, windZero, true, false);
+            const gn = f.groundNormal;
+            const toePitch = f.stepping ? (Math.sin(f.stepT * Math.PI) * 0.28) : 0;
+            const footMat = FIK.makeFootMatrix(sol.foot[0], sol.foot[1], sol.foot[2], f.worldYaw, toePitch, hScaleXZ, hScaleY, hScaleXZ, gn[0], gn[1], gn[2]);
+            addPropDraw(shoeM, footMat, heroTint, heroAccent, windZero, true, false);
+          }
+        }
+      } else {
+        const legPitch = walkSin * 0.72;
+        const legX = 0.18 * hScaleXZ, hipY = hy + 0.70 * hScaleY;
+        addPropDraw(A.get('hero:leg_limb'), makeModelMatrix(hx - cy * legX, hipY, hz + sy * legX, animYaw, hScaleXZ, hScaleY, hScaleXZ,  legPitch, 0), heroTint, heroAccent, windZero, true, false);
+        addPropDraw(A.get('hero:leg_limb'), makeModelMatrix(hx + cy * legX, hipY, hz - sy * legX, animYaw, hScaleXZ, hScaleY, hScaleXZ, -legPitch, 0), heroTint, heroAccent, windZero, true, false);
+      }
 
       const punchR = swingT > 0 ? -Math.sin(swingT * Math.PI) * (wpnKey === 'unarmed' ? 1.55 : 1.15) * (swingSign > 0 ? 1 : 0.35) : (isChg ? -0.65 * chargeRatio : 0);
       const punchL = swingT > 0 ? -Math.sin(swingT * Math.PI) * (wpnKey === 'unarmed' ? 1.55 : 0.45) * (swingSign < 0 ? 1 : 0.35) : (isChg ? -0.35 * chargeRatio : 0);
@@ -71,9 +167,10 @@
       addPropDraw(A.get('hero:body_base'), baseMat, heroTint, heroAccent, windZero, true, false);
     }
 
-    // 2. Equipped Armor Sockets (Boots, Chest, Gloves, Shoulders, Head, Wind-Fluttering Cape)
+    // 2. Equipped Armor Sockets (Boots handled via IK shin above when supported; Chest, Gloves, Shoulders, Head, Wind-Fluttering Cape)
     for (let i = 0; i < BODY_SLOTS.length; i++) {
       const slot = BODY_SLOTS[i];
+      if (slot === 'boots' && ikBootMesh) continue;
       const vis = getSlotVisual(slot);
       if (!vis || !vis.meshId) continue;
       const mesh = A.get(vis.meshId);
@@ -393,6 +490,8 @@
     defaultLook: DEFAULT_LOOK,
     renderHero,
     renderPreview,
+    getFootIKState: () => _lastHeroIK,
+    resetFootIK: () => _heroFootRig?.reset?.(),
   };
 
   console.info('[HotPlug] plugins/paperdoll.js loaded — Basic-shirt starter Paper-Doll + live 3D Character Preview active!');

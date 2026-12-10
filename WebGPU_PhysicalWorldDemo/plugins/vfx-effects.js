@@ -67,6 +67,14 @@
     archetypes.set(kind, def);
   }
 
+  function unregister(kind) {
+    if (!kind) return false;
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (list[i].kind === kind) list.splice(i, 1);
+    }
+    return archetypes.delete(kind);
+  }
+
   function spawn(ev) {
     if (ev) list.push(ev);
     return ev;
@@ -191,11 +199,18 @@
         ds.y += ds.vy * dt;
         const gnd = WF.terrainHeight(ds.x, ds.z) + 0.45;
         if (ds.y < gnd) { ds.y = gnd; ds.vy = Math.abs(ds.vy) * 0.48; ds.vx *= 0.82; ds.vz *= 0.82; }
+      } else if (ds.freeY) {
+        // True 3D ballistic ray from elevated Mecha muzzle socket down toward target!
+        ds.y += (ds.vy || 0) * dt;
+        const gndMin = WF.terrainHeight(ds.x, ds.z) + 0.40;
+        if (ds.y < gndMin) { ds.y = gndMin; ds.vy = 0; }
       } else {
-        ds.y = WF.terrainHeight(ds.x, ds.z) + 1.35;
+        ds.y = WF.terrainHeight(ds.x, ds.z) + (ds.yOffset || 1.35);
       }
       ds.spin += dt * 16.0;
+      const hSpdW = Math.hypot(ds.vx, ds.vz) || 0.001;
       ds.yaw = Math.atan2(ds.vx, ds.vz);
+      ds.pitch = ds.freeY ? -Math.atan2(ds.vy || 0, hSpdW) : 0;
 
       const pStyle = ds.enchantId === 1 ? 'fire' : ds.enchantId === 2 ? 'ice' : ds.enchantId === 3 ? 'vortex' : (ds.grenade ? 'blast' : 'slash');
       let hitObstacle = false;
@@ -288,10 +303,10 @@
         addPropDraw(meshes.meteor, makeModelMatrix(ds.x, ds.y, ds.z, ds.spin, sc, sc, sc, ds.spin * 0.7, 0), [ds.rgb[0], ds.rgb[1], ds.rgb[2], 1], [ds.rgb[0], ds.rgb[1], ds.rgb[2], 1], [0, 0, simTime, 0], true, false);
       } else if (ds.projMesh === 'tracer') {
         const tMesh = WF.Services?.assets?.get('vfx:tracer') || meshes.bolt;
-        addPropDraw(tMesh, makeModelMatrix(ds.x, ds.y, ds.z, ds.yaw, 1.05, 1.05, 1.65), [ds.rgb[0], ds.rgb[1], ds.rgb[2], 1.0], [1.0, 0.96, 0.72, 1.0], [0, 0, simTime, 0], false, true);
+        addPropDraw(tMesh, makeModelMatrix(ds.x, ds.y, ds.z, ds.yaw, 1.05, 1.05, 1.65, ds.pitch || 0, 0), [ds.rgb[0], ds.rgb[1], ds.rgb[2], 1.0], [1.0, 0.96, 0.72, 1.0], [0, 0, simTime, 0], false, true);
       } else {
         const lenS = ds.piercing ? 2.4 : 1.15;
-        addPropDraw(meshes.bolt, makeModelMatrix(ds.x, ds.y, ds.z, ds.yaw, 1.0, 1.0, lenS), [ds.rgb[0], ds.rgb[1], ds.rgb[2], 1], [ds.rgb[0], ds.rgb[1], ds.rgb[2], 1], [0, 0, simTime, 0], false, false);
+        addPropDraw(meshes.bolt, makeModelMatrix(ds.x, ds.y, ds.z, ds.yaw, 1.0, 1.0, lenS, ds.pitch || 0, 0), [ds.rgb[0], ds.rgb[1], ds.rgb[2], 1], [ds.rgb[0], ds.rgb[1], ds.rgb[2], 1], [0, 0, simTime, 0], false, false);
       }
     },
   });
@@ -462,10 +477,11 @@
       const drag = Math.exp(-dt * (ds.drag || 2.35));
       ds.vx *= drag;
       ds.vz *= drag;
+      if (ds.vy !== undefined) ds.vy = ds.vy * drag + (1.2 - t * 0.4) * dt;
       ds.x += ds.vx * dt;
       ds.z += ds.vz * dt;
       const gndF = WF.terrainHeight(ds.x, ds.z);
-      ds.y = Math.max(gndF + 0.55, (ds.y || gndF + 1.8) + (0.85 - t * 0.4) * dt);
+      ds.y = Math.max(gndF + 0.55, (ds.y || gndF + 1.8) + (ds.vy !== undefined ? ds.vy : (0.85 - t * 0.4)) * dt);
       ds.radius = (ds.startRad || 0.72) + ((ds.maxRadius || 3.4) - (ds.startRad || 0.72)) * Math.pow(t, 0.65);
       ds.spin = (ds.spin || 0) + dt * 5.2;
       ds.hitTimer = (ds.hitTimer || 0) - dt;
@@ -778,24 +794,27 @@
       // Outer cyan plasma sheath + blazing white surgical core
       addPropDraw(rod, makeModelMatrix(ds.x, by, ds.z, ds.yaw, radOut, radOut, ds.length, ds.pitch || 0, 0), [rgb[0], rgb[1], rgb[2], 0.62 * life], [rgb[0] * 1.4, rgb[1] * 1.4, rgb[2] * 1.4, 1], [0, 0, simTime, 0], false, true);
       addPropDraw(rod, makeModelMatrix(ds.x, by, ds.z, ds.yaw, radCore, radCore, ds.length, ds.pitch || 0, 0), [1.0, 1.0, 1.0, 0.95 * life], [1.0, 1.0, 1.0, 1], [0, 0, simTime, 0], false, true);
-      // 3 Traveling spiral ion rings zipping down the laser beam!
-      const sx = Math.sin(ds.yaw), cz = Math.cos(ds.yaw);
+      // 3 Traveling spiral ion rings zipping down the true 3D pitched laser beam!
+      const pitchB = ds.pitch || 0;
+      const cp = Math.cos(pitchB), sp = Math.sin(pitchB);
+      const sx = Math.sin(ds.yaw) * cp, syDir = -sp, cz = Math.cos(ds.yaw) * cp;
       for (let k = 0; k < 3; k++) {
         const frac = ((simTime * 3.8 + k / 3) % 1.0);
         const rx = ds.x + sx * ds.length * frac;
+        const ry = by + syDir * ds.length * frac;
         const rz = ds.z + cz * ds.length * frac;
         const rSz = 0.65 + Math.sin(frac * Math.PI) * 0.45;
-        addPropDraw(meshes.shockRing, makeModelMatrix(rx, by, rz, ds.yaw, rSz, 1.0, rSz, Math.PI * 0.5, simTime * 12), [rgb[0], rgb[1], rgb[2], 0.75 * life], [1, 1, 1, 1], [0, 0, simTime, 0], false, true);
+        addPropDraw(meshes.shockRing, makeModelMatrix(rx, ry, rz, ds.yaw, rSz, 1.0, rSz, Math.PI * 0.5 + pitchB, simTime * 12), [rgb[0], rgb[1], rgb[2], 0.75 * life], [1, 1, 1, 1], [0, 0, simTime, 0], false, true);
       }
       // Blazing endpoint scorch flare
       const ex = ds.x + sx * ds.length, ez = ds.z + cz * ds.length;
-      const ey = WF.terrainHeight(ex, ez) + 0.35;
+      const ey = Math.max(WF.terrainHeight(ex, ez) + 0.30, by + syDir * ds.length);
       addPropDraw(meshes.shockRing, makeModelMatrix(ex, ey, ez, simTime * 9.0, 1.65 * pulse, 1.4, 1.65 * pulse), [rgb[0], rgb[1], rgb[2], 0.85 * life], [1, 1, 1, 1], [0, 0, simTime, 0], false, true);
     },
   });
 
   // 10B. Hyper-Velocity Electromagnetic Railgun Shock-Lance (Shoulder Railcannon & 2H Super-Heavy Railgun):
-  // Violet-cyan lightning lance + 7 sequential expanding Mach-cone shock rings along the entire firing corridor!
+  // Violet-cyan lightning lance + 7 sequential expanding Mach-cone shock rings along the entire 3D firing corridor!
   register('railBeam', {
     render(ds, y, fade, ctx) {
       const { addPropDraw, makeModelMatrix, simTime, meshes } = ctx;
@@ -804,19 +823,22 @@
       const life = Math.pow(1.0 - t, 0.65);
       const rgb = ds.rgb || [0.64, 0.44, 1.0];
       const by = ds.y !== undefined ? ds.y : y + 2.2;
+      const pitchB = ds.pitch || 0;
+      const cp = Math.cos(pitchB), sp = Math.sin(pitchB);
       const wOut = (ds.width || 2.2) * (0.42 + 0.30 * (1 - t));
       const wCore = wOut * 0.36;
-      addPropDraw(rod, makeModelMatrix(ds.x, by, ds.z, ds.yaw, wOut, wOut, ds.length), [rgb[0], rgb[1], rgb[2], 0.68 * life], [rgb[0] * 1.3, rgb[1] * 1.3, 1.0, 1], [0, 0, simTime, 0], false, true);
-      addPropDraw(rod, makeModelMatrix(ds.x, by, ds.z, ds.yaw, wCore, wCore, ds.length), [0.95, 0.98, 1.0, 0.96 * life], [1, 1, 1, 1], [0, 0, simTime, 0], false, true);
-      // 7 Expanding Mach-Cone Sonic Shock Rings spaced along the hyper-velocity rail trajectory!
-      const sx = Math.sin(ds.yaw), cz = Math.cos(ds.yaw);
+      addPropDraw(rod, makeModelMatrix(ds.x, by, ds.z, ds.yaw, wOut, wOut, ds.length, pitchB, 0), [rgb[0], rgb[1], rgb[2], 0.68 * life], [rgb[0] * 1.3, rgb[1] * 1.3, 1.0, 1], [0, 0, simTime, 0], false, true);
+      addPropDraw(rod, makeModelMatrix(ds.x, by, ds.z, ds.yaw, wCore, wCore, ds.length, pitchB, 0), [0.95, 0.98, 1.0, 0.96 * life], [1, 1, 1, 1], [0, 0, simTime, 0], false, true);
+      // 7 Expanding Mach-Cone Sonic Shock Rings spaced along the true 3D pitched rail trajectory!
+      const sx = Math.sin(ds.yaw) * cp, syDir = -sp, cz = Math.cos(ds.yaw) * cp;
       const rings = ds.ringCount || 7;
       for (let k = 1; k <= rings; k++) {
         const frac = k / (rings + 0.5);
         const rx = ds.x + sx * ds.length * frac;
+        const ry = by + syDir * ds.length * frac;
         const rz = ds.z + cz * ds.length * frac;
         const expand = (0.75 + t * 2.6) * (0.75 + 0.35 * (1 - frac));
-        addPropDraw(meshes.shockRing, makeModelMatrix(rx, by, rz, ds.yaw, expand, 1.2, expand, Math.PI * 0.5, k * 0.6), [0.48, 0.92, 1.0, 0.72 * life], [0.85, 0.72, 1.0, 1], [0, 0, simTime, 0], false, true);
+        addPropDraw(meshes.shockRing, makeModelMatrix(rx, ry, rz, ds.yaw, expand, 1.2, expand, Math.PI * 0.5 + pitchB, k * 0.6), [0.48, 0.92, 1.0, 0.72 * life], [0.85, 0.72, 1.0, 1], [0, 0, simTime, 0], false, true);
       }
     },
   });
@@ -973,6 +995,7 @@
     list,
     archetypes,
     register,
+    unregister,
     spawn,
     clear,
     triggerChainLightning,

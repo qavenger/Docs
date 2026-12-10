@@ -63,6 +63,30 @@
     return mb.build();
   }, 'builtin');
 
+  // 2-Bone Analytical Foot-IK Hero Leg Sub-Meshes (Thigh + Shin + Ground-Aligned Foot!)
+  A.registerFactory('hero:thigh_limb', () => {
+    const mb = new MB();
+    // Origin at hip (0,0,0), extends down to knee (0, -0.39, 0)
+    mb.addBox(0, -0.19, 0.00, 0.20, 0.40, 0.22, [0.24, 0.26, 0.32]);
+    mb.addBox(0, -0.36, 0.08, 0.16, 0.10, 0.08, [0.30, 0.32, 0.38]); // Knee cap facing +Z
+    return mb.build();
+  }, 'builtin');
+
+  A.registerFactory('hero:shin_limb', () => {
+    const mb = new MB();
+    // Origin at knee (0,0,0), extends down to ankle (0, -0.39, 0)
+    mb.addBox(0, -0.18, 0.00, 0.17, 0.36, 0.19, [0.22, 0.23, 0.28]);
+    return mb.build();
+  }, 'builtin');
+
+  A.registerFactory('hero:foot_shoe', () => {
+    const mb = new MB();
+    // Origin at ground sole center (0,0,0), toe pointing +Z
+    mb.addBox(0, 0.09, 0.05, 0.21, 0.17, 0.30, [0.24, 0.19, 0.16]);
+    mb.addBox(0, 0.05, 0.17, 0.18, 0.09, 0.10, [0.18, 0.14, 0.12]); // Toe cap
+    return mb.build();
+  }, 'builtin');
+
   A.registerFactory('hero:arm_limb', () => {
     const mb = new MB();
     // Origin at shoulder pivot (y=1.40 in hero space), hanging downward!
@@ -267,6 +291,31 @@
     mb.addBox( 0.19, 0.06, 0.05, 0.28, 0.10, 0.38, [1, 1, 1], 0, 0, 2.0);
     mb.addLimb([-0.30, 0.36, -0.05], [-0.52, 0.54, -0.32], 0.08, 0.01, 4, 0, 0, [1, 1, 1], [1, 1, 1], 2.0);
     mb.addLimb([ 0.30, 0.36, -0.05], [ 0.52, 0.54, -0.32], 0.08, 0.01, 4, 0, 0, [1, 1, 1], [1, 1, 1], 2.0);
+    return mb.build();
+  }, 'builtin');
+
+  // Single-Leg IK-Attached Boot Meshes (Origin at knee (0,0,0) -> sole (0,-0.39,0), toe +Z)
+  A.registerFactory('armor:boots_leather_shin', () => {
+    const mb = new MB();
+    mb.addBox(0, -0.20, 0.02, 0.23, 0.40, 0.28, [0.82, 0.80, 0.78]);
+    mb.addBox(0, -0.34, 0.10, 0.22, 0.13, 0.24, [0.76, 0.74, 0.72]);
+    return mb.build();
+  }, 'builtin');
+
+  A.registerFactory('armor:boots_greaves_shin', () => {
+    const mb = new MB();
+    mb.addBox(0, -0.19, 0.03, 0.26, 0.42, 0.30, [0.88, 0.90, 0.95]);
+    mb.addBox(0, -0.02, 0.16, 0.18, 0.14, 0.08, [1, 1, 1], 0, 0, 2.0); // Glowing knee guard!
+    mb.addBox(0, -0.34, 0.11, 0.25, 0.14, 0.26, [0.84, 0.86, 0.92]);
+    return mb.build();
+  }, 'builtin');
+
+  A.registerFactory('armor:boots_winged_shin', () => {
+    const mb = new MB();
+    mb.addBox(0, -0.19, 0.03, 0.25, 0.41, 0.30, [0.86, 0.88, 0.92]);
+    mb.addBox(0, -0.35, 0.08, 0.27, 0.10, 0.34, [1, 1, 1], 0, 0, 2.0); // Glowing sole!
+    mb.addLimb([-0.12, -0.14, -0.04], [-0.26, 0.04, -0.28], 0.06, 0.01, 4, 0, 0, [1, 1, 1], [1, 1, 1], 2.0);
+    mb.addLimb([ 0.12, -0.14, -0.04], [ 0.26, 0.04, -0.28], 0.06, 0.01, 4, 0, 0, [1, 1, 1], [1, 1, 1], 2.0);
     return mb.build();
   }, 'builtin');
 

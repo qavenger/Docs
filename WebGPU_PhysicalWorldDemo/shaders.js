@@ -2449,10 +2449,10 @@ fn cs_log_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
   if (age > 0.35 && distHero < pickupRad && abs(pos.y - sim.u4.y) < 5.5) {
     let isCharLog = (sp == 6) || (burnAmt >= 0.40);
     let isFrostLog = (!isCharLog) && (frostAmt >= 0.45);
-    let pullSpd = 14.5 + max(0.0, pickupRad - distHero) * 3.0;
+    let pullSpd = 15.5 + sim.u4.w * 1.35 + max(0.0, pickupRad - distHero) * 3.0;
     let stepDist = pullSpd * dt;
 
-    if (distHero <= max(1.45, stepDist * 1.25)) {
+    if (distHero <= max(max(1.55, pickupRad * 0.26), stepDist * 1.35)) {
       if (isCharLog) {
         atomicAdd(&statsBuf[7], 1u);
       } else if (isFrostLog) {

@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>07 · 遗留功能剥离排查 & 可视化 Mod 开发工具（AI 辅助接口） | 机甲×魔导 策划案</title>
+<link rel="stylesheet" href="../shared/plan-theme.css" />
+<style>
+  .audit-table {
+    width: 100%; border-collapse: collapse; font-size: 12px;
+  }
+  .audit-table th, .audit-table td {
+    padding: 9px 10px; border-bottom: 1px solid rgba(148, 178, 218, 0.16);
+    text-align: left; vertical-align: top;
+  }
+  .audit-table th {
+    color: #ffe4a8; font-weight: 700; background: rgba(10, 15, 26, 0.85);
+    font-size: 11.5px; white-space: nowrap;
+  }
+  .audit-table tr:hover td { background: rgba(86, 194, 255, 0.06); }
+  .badge-strip {
+    display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 10.5px; font-weight: 700; white-space: nowrap;
+  }
+  .b-strip  { background: rgba(255, 59, 92, 0.18); border: 1px solid rgba(255, 59, 92, 0.55); color: #ff8fa3; }
+  .b-split  { background: rgba(255, 168, 52, 0.18); border: 1px solid rgba(255, 168, 52, 0.55); color: #ffd085; }
+  .b-keep   { background: rgba(78, 245, 176, 0.16); border: 1px solid rgba(78, 245, 176, 0.50); color: #7df2b0; }
+
+  .ide-mock {
+    display: grid; grid-template-columns: 185px 1fr 270px; gap: 10px;
+    background: #070b13; border: 1px solid rgba(86, 194, 255, 0.32); border-radius: 11px; padding: 10px;
+  }
+  @media (max-width: 920px) { .ide-mock { grid-template-columns: 1fr; } }
+  .ide-col {
+    background: rgba(15, 22, 36, 0.92); border: 1px solid rgba(148, 178, 218, 0.2);
+    border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .ide-col-title { font-size: 11.5px; font-weight: 700; color: #ffe4a8; border-bottom: 1px solid rgba(148,178,218,0.14); padding-bottom: 5px; }
+  .ide-nav-item {
+    text-align: left; padding: 6px 8px; border-radius: 6px; font-size: 11.5px; cursor: pointer;
+    background: rgba(10, 15, 26, 0.85); border: 1px solid transparent; color: #bfd4ee; transition: all 0.14s;
+  }
+  .ide-nav-item:hover { border-color: rgba(86, 194, 255, 0.45); color: #fff; }
+  .ide-nav-item.active { background: rgba(86, 194, 255, 0.18); border-color: var(--accent); color: #fff; font-weight: 700; }
+
+  .ai-pipe {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+  }
+  @media (max-width: 860px) { .ai-pipe { grid-template-columns: 1fr 1fr; } }
+  .ai-step {
+    background: rgba(12, 18, 30, 0.94); border: 1px solid rgba(192, 132, 252, 0.34);
+    border-radius: 10px; padding: 11px 12px; display: flex; flex-direction: column; gap: 5px;
+  }
+  .ai-step b { font-size: 12.5px; color: #e3c2ff; }
+  .ai-step p { font-size: 11.5px; color: #b7cae4; line-height: 1.48; }
+</style>
+</head>
+<body>
+<div class="standalone-bar">
+  <div class="sb-left">
+    <a class="sb-back" href="../index.html#tab=modide">← 返回策划案主门户</a>
+    <span>🛠️ 07 · 遗留功能剥离排查 & 可视化 Mod 开发工具</span>
+  </div>
+  <a class="btn-play" href="../../index.html">🚀 打开 3D WebGPU 实机沙盒</a>
+</div>
+
+<main class="mod-wrap">
+  <!-- SECTION 1: LEGACY & REDUNDANCY AUDIT -->
+  <section class="sec" id="sec-legacy-audit">
+    <div class="sec-head">
+      <h2>🧹 1. 全工程遗留/冗余功能逐项排查与剥离方案</h2>
+      <small>基于现有 index.html / app.js / plugins/* 实机代码审计 · 将早期风场 Demo 调试工具从主游玩界面彻底独立剥离</small>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+      <div class="pill-row" id="audit-filter-pills"></div>
+      <span id="audit-summary-chip" class="tag-chip">共审计 11 项功能模块</span>
+    </div>
+
+    <div style="overflow-x:auto;border-radius:10px;border:1px solid var(--border);">
+      <table class="audit-table">
+        <thead>
+          <tr>
+            <th>当前入口 / UI 面板</th>
+            <th>对应源码位置</th>
+            <th>处置分类</th>
+            <th>遗留问题 / 冲突说明</th>
+            <th>重构去向（独立化归属）</th>
+          </tr>
+        </thead>
+        <tbody id="audit-tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="grid-2-eq" style="margin-top:12px;">
+      <div class="sub-panel" style="border-color:rgba(78,245,176,0.35);">
+        <b style="color:#7df2b0;">✨ 剥离后的「纯净游戏主界面」顶部栏（14+ 钮 → 8 核心入口）</b>
+        <p style="font-size:12px;color:#c5d8f2;">
+          移除 <code>🎨工坊 / ⚡法术微调 / 🏃角色能力 / 🗿物件 / 🌲植被</code> 以及战斗模式栏中的 <code>🌲种树(E) / 🪓清除(R) / 🧲拖拽(T)</code>，释放 <b>E / R / T</b> 黄金热键给正式 ARPG 交互（如互动拾取、快捷药剂、战术技能）；顶部仅保留：
+        </p>
+        <div class="pill-row">
+          <span class="tag-chip">🎒 角色 (C)</span>
+          <span class="tag-chip">🔮 法术 (K)</span>
+          <span class="tag-chip">🏛️ 领地</span>
+          <span class="tag-chip">🤖 机甲 (M)</span>
+          <span class="tag-chip">👹 图鉴/刷怪</span>
+          <span class="tag-chip">🌍 传送/事件</span>
+          <span class="tag-chip">📦 Mod管理器</span>
+          <span class="tag-chip">🛠️ 打开 Mod Studio</span>
+        </div>
+      </div>
+      <div class="sub-panel" style="border-color:rgba(255,168,52,0.38);">
+        <b style="color:#ffd085;">🧪 独立剥离的「沙盒调试套件 (plugins/dev-sandbox.js)」</b>
+        <p style="font-size:12px;color:#c5d8f2;">
+          原有 <code>🗿物件刷出与拖拽</code>、<code>🌲植被密度与种树笔刷</code>、<code>⚡技能裸参数滑块</code> 与 <code>🌐风场天气强控</code> 不直接丢弃删除，而是打包收束进独立可选插件 <b><code>plugins/dev-sandbox.js</code></b>（默认隐藏，仅在 URL 带 <code>?dev=1</code>、按 <code>F1</code> 或由 Mod Studio 预览启动时挂载），兼顾玩家沉浸感与开发者实景测试需求。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: STANDALONE VISUAL MOD STUDIO IDE ARCHITECTURE -->
+  <section class="sec" id="sec-mod-studio">
+    <div class="sec-head">
+      <h2>🛠️ 2. 独立可视化模组开发工具蓝图（Mod Forge Studio · 独立模块）</h2>
+      <small>独立目录 <code>mod-studio/</code> 运行 · 左侧可视化表单/节点编排 + 右侧实时 WebGPU 3D 预览热重载（零刷新验证）</small>
+    </div>
+
+    <div class="ide-mock">
+      <!-- Left: Workbench Modules -->
+      <div class="ide-col">
+        <div class="ide-col-title">📁 Mod Studio 7 大工作台</div>
+        <div id="ide-nav" style="display:flex;flex-direction:column;gap:5px;"></div>
+      </div>
+
+      <!-- Center: Selected Workbench Inspector -->
+      <div class="ide-col" id="ide-center"></div>
+
+      <!-- Right: Live Bridge & Preview -->
+      <div class="ide-col">
+        <div class="ide-col-title">⚡ 实时 3D 热重载桥接</div>
+        <div style="padding:8px;border-radius:7px;background:#090f1c;border:1px solid rgba(86,194,255,0.28);font-size:11px;color:#b8d4f4;line-height:1.5;">
+          <b style="color:#7df2b0;">🟢 Live Bridge 通信通道</b><br/>
+          • <code>BroadcastChannel('wf-mod-bridge')</code>：主游戏标签页与独立 Mod IDE 双向毫秒级热推送。<br/>
+          • <b>内置 3D 预览画布</b>：直接嵌入微型 WebGPU 视口，支持一键试穿装备、试开新机甲躯干、试射新 VFX 特效链！<br/>
+          • <b>沙盒回滚栈</b>：每次修改自动生成快照，支持 <code>Ctrl+Z / Ctrl+Y</code> 撤销与一键恢复原版。
+        </div>
+        <div style="padding:8px;border-radius:7px;background:#0c1220;border:1px solid rgba(245,185,82,0.3);font-size:11px;color:#d6e4f7;line-height:1.5;">
+          <b style="color:#ffe4a8;">📦 标准化模组包格式 (.wfmod.json)</b><br/>
+          单文件即可同时携带：元数据、装备/词条/宝石、机甲部件、VFX 节点链、怪物表、角色物理参数与生物群系覆写，支持拖拽导入与多 Mod 依赖排序。
+        </div>
+        <div style="font-size:10.5px;color:var(--muted);margin-top:auto;">
+          目录规划：<code>mod-studio/index.html</code> + <code>mod-studio/editors/*.js</code> + <code>mod-studio/ai-bridge.js</code>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: CINDY-NATIVE INTEGRATION & AI-ASSISTED CO-CREATION ARCHITECTURE -->
+  <section class="sec" id="sec-ai-interface">
+    <div class="sec-head">
+      <h2>🤖 3. Cindy 原生集成与 AI 双向协同模组架构（Cindy-Native Mod Forge）</h2>
+      <small>不另造割裂的聊天框——让 Mod 开发直接原生融入 Cindy 对话流、Cindy 插件体系与本地实时 3D 预览桥</small>
+    </div>
+
+    <!-- 3-Tier Cindy Integration Architecture Diagram -->
+    <div style="margin-bottom:14px;padding:12px 14px;border-radius:11px;background:rgba(10,15,26,0.92);border:1px solid rgba(192,132,252,0.38);">
+      <div style="font-size:13px;font-weight:700;color:#e3c2ff;margin-bottom:10px;">🌟 三层递进式 Cindy 集成方案（既可在 Cindy 里零门槛对话造 Mod，也可随时切到可视化编辑器精调）</div>
+      <div class="grid-3">
+        <div class="sub-panel" style="border-color:rgba(86,194,255,0.42);">
+          <b style="color:#7ce8ff;">Layer A · 专属 Cindy Skill + 单一真相工作区</b>
+          <p style="font-size:11.5px;color:#c5d8f2;line-height:1.55;">
+            • 工程内置 <b>Cindy Skill</b>（<code>wf-mod-authoring</code>）：向 Cindy 注入完整 <code>WF.ModAPI</code> Schema、60 FPS 预算红线与战锤世界观词条规范。<br/>
+            • <b>单一真相文件</b>：所有 Mod 统一落盘为 <code>assets/custom/mods/&lt;modId&gt;.wfmod.json</code>。用户在 Cindy 说“帮我加一台极寒隐身躯干”，Cindy 直接生成→校验→落盘；用户随后在可视化编辑器拖滑块微调，也会写回同一份文件，<b>下一轮 Cindy 自动感知最新改动</b>！
+          </p>
+        </div>
+        <div class="sub-panel" style="border-color:rgba(245,185,82,0.45);">
+          <b style="color:#ffe4a8;">Layer B · 专属 Cindy 插件（.cindy / ghost.json）</b>
+          <p style="font-size:11.5px;color:#c5d8f2;line-height:1.55;">
+            • 打包为独立 <b>Cindy 插件 <code>wf-mod-forge</code></b>，向 Cindy 原生注册 6 个结构化工具：<br/>
+            <code>mod_capabilities</code> · <code>mod_apply_ops</code> · <code>mod_validate</code> · <code>mod_balance_sim</code> · <code>mod_open_studio</code> · <code>mod_preview_3d</code>。<br/>
+            • <b>对话内嵌 <code>cindy-ui</code> 交互卡片</b>：Cindy 在聊天里直接渲染装备/机甲属性对比、1,000 次掉落直方图、过热曲线与「✅ 写入当前 Mod」「🚀 在 3D 沙盒试射」一键交互按钮！
+          </p>
+        </div>
+        <div class="sub-panel" style="border-color:rgba(78,245,176,0.42);">
+          <b style="color:#7df2b0;">Layer C · 本地实时双向桥（Live Bridge）</b>
+          <p style="font-size:11.5px;color:#c5d8f2;line-height:1.55;">
+            • 轻量本地桥接服务 <code>mod-studio/bridge-server.mjs</code>（Node 零依赖）监听 <code>assets/custom/mods/</code> 变化并通过 <b>SSE / WebSocket + BroadcastChannel</b> 毫秒级热推送给：<br/>
+            ① 独立可视化编辑器 <code>mod-studio/</code>；<br/>
+            ② 运行中的 WebGPU 3D 主游戏。<br/>
+            • 形成 <b>Cindy 对话生成 → 自动静态体检 → 3D 实景热重载截屏验收 → 可视化微调</b> 完整闭环！
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="ai-pipe" style="margin-bottom:14px;">
+      <div class="ai-step">
+        <b>① 能力自发现 Schema</b>
+        <p><code>WF.ModAPI.getCapabilities()</code> 自动导出完整 JSON Schema（合法 <code>vfxKinds</code>、骨骼拓扑、词条键、躯干技与安全数值上下界），彻底消除 AI 幻觉字段。</p>
+      </div>
+      <div class="ai-step">
+        <b>② 事务型 Patch 协议</b>
+        <p>Cindy 通过 <code>applyOps([...])</code> 输出原子操作指令（增删改装备/机甲/特效节点），自带 <code>dryRun: true</code> 静默校验与自动自愈重试，并保留 <code>Ctrl+Z</code> 撤销栈。</p>
+      </div>
+      <div class="ai-step">
+        <b>③ 数值 & 性能自动评测</b>
+        <p><code>evaluateMod(pack)</code> 自动执行 1,000 次掉落抽样、DPS/过热曲线计算与 60 FPS 粒子/实体并发上限审计，并将结果回传 Cindy 以 <code>cindy-ui</code> 图表展示。</p>
+      </div>
+      <div class="ai-step">
+        <b>④ 多形态灵活运行</b>
+        <p>首选 <b>Cindy 插件 + 双向文件桥</b> 原生驱动；同时保留无服务器纯静态模式（剪贴板导入/导出 <code>.wfmod.json</code>），方便离线分享给其他玩家。</p>
+      </div>
+    </div>
+
+    <!-- Interactive AI Ops Simulator -->
+    <div class="grid-2">
+      <div class="sub-panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <b style="font-size:13px;color:#e3c2ff;">🧪 Cindy ↔ ModAPI 指令协议交互演示（点击自然语言需求 → 查看原子 Ops）</b>
+        </div>
+        <div class="pill-row" id="ai-prompt-pills"></div>
+        <div class="code-box" id="ai-ops-code" style="max-height:240px;overflow-y:auto;"></div>
+      </div>
+
+      <div class="sub-panel">
+        <b style="font-size:13px;color:#ffe4a8;">📐 静态校验器 & 自动化沙盒体检回执（Dry-Run Validator）</b>
+        <div id="ai-validate-out" style="display:flex;flex-direction:column;gap:8px;font-size:12px;"></div>
+        <div style="margin-top:auto;padding:9px 11px;border-radius:8px;background:rgba(10,15,26,0.9);border:1px solid rgba(192,132,252,0.32);font-size:11.5px;color:#c9d8f2;line-height:1.5;">
+          <b style="color:#e3c2ff;">🔐 安全沙盒边界（零任意代码执行）：</b><br/>
+          • Mod 仅限纯数据 JSON 与受控声明式行为图（<code>WF.Behaviors</code> / <code>WF.VfxEffects</code> 组合模板），<b>严禁</b>执行 <code>eval / new Function</code>。<br/>
+          • 所有数值强制经过边界钳制（如单发子母弹上限、粒子发射上限、最大伤害倍率），确保第三方或 AI 创作的模组不会破坏 60 FPS 体验。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 4: IMPLEMENTATION ROADMAP -->
+  <section class="sec">
+    <div class="sec-head">
+      <h2>🗺️ 4. 遗留剥离、Mod Forge Studio 与 Cindy 集成四阶段落地计划</h2>
+      <small>每阶段均独立可验收，优先打通「主游戏提纯 + ModAPI 契约 + Cindy 原生读写热重载」</small>
+    </div>
+    <div class="grid-4">
+      <div class="phase-card active">
+        <h4>Phase A · 遗留剥离与主界面提纯</h4>
+        <ul>
+          <li>将 <code>win-objects / win-veg / win-skill / win-hero / skill-studio</code> 迁入独立 <code>plugins/dev-sandbox.js</code></li>
+          <li>游戏顶部栏精简为 8 大核心入口，释放 <code>E / R / T</code> 黄金热键</li>
+          <li>游戏内 <code>mod-studio.js</code> 轻量化为「Mod 加载/启停/排序管理器」</li>
+        </ul>
+      </div>
+      <div class="phase-card">
+        <h4>Phase B · 统一契约与 ModAPI 内核</h4>
+        <ul>
+          <li>新增 <code>core/mod-api.js</code> 暴露 <code>getCapabilities()</code> JSON Schema</li>
+          <li>实现 <code>applyOps(ops, { dryRun })</code> 静态校验、撤销栈与 <code>BroadcastChannel</code> 热重载</li>
+          <li>开放 <code>WF.Mecha.registerPart()</code> 与 <code>registerTorsoSkill()</code> 动态注册</li>
+        </ul>
+      </div>
+      <div class="phase-card">
+        <h4>Phase C · 独立可视化 Mod Studio IDE</h4>
+        <ul>
+          <li>新建独立可视化工具 <code>mod-studio/index.html</code>（暗蓝金统一主题）</li>
+          <li>交付装备/词条/机甲/VFX 时间轴/怪物/生态可视化编辑器 + 3D 预览</li>
+          <li>落地 <code>mod-studio/bridge-server.mjs</code> 文件监听 + 热推送桥</li>
+        </ul>
+      </div>
+      <div class="phase-card">
+        <h4>Phase D · Cindy 插件与 Skill 原生集成</h4>
+        <ul>
+          <li>编写专属 Cindy Skill <code>wf-mod-authoring</code> 教 Cindy 直接读写校验 <code>.wfmod.json</code></li>
+          <li>封装 <code>.cindy</code> 插件 <code>wf-mod-forge</code>（注册 6 个原生工具 + 对话内 <code>cindy-ui</code> 交互预览卡）</li>
+          <li>实现「Cindy 对话生成 ↔ 可视化编辑器微调 ↔ 3D WebGPU 实时热重载」双向闭环</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="../shared/plan-embed.js"></script>
+<script>
+// ===================== 1. Interactive Legacy & Redundancy Audit Table =====================
+const AUDIT_ITEMS = [
+  {
+    ui: '🎨 工坊 (#win-studio)',
+    file: 'plugins/skill-studio.js',
+    cat: 'strip',
+    catLabel: '🔴 剥离迁入 Mod IDE',
+    issue: '早期风场 Demo 产物；直接覆写全局元素颜色并向技能栏硬插旧版虚空/圣光，与现行「5槽法术书 + 属性石」和「📦Mod」严重重叠冲突。',
+    target: '彻底移出游戏主界面，升级为 Mod Studio「法术与元素编辑器」模块。',
+  },
+  {
+    ui: '⚡ 法术微调 (#win-skill)',
+    file: 'index.html + app.js',
+    cat: 'strip',
+    catLabel: '🔴 剥离至调试/Mod',
+    issue: '裸滑块手调单技能风压/范围/热力/持续时间，在 ARPG 中属开发者调参/作弊器，且易与属性石增幅逻辑混淆。',
+    target: '移入 plugins/dev-sandbox.js（F1 开发者模式）与 Mod Studio 技能数值面板。',
+  },
+  {
+    ui: '🏃 角色能力 (#win-hero)',
+    file: 'index.html + app.js',
+    cat: 'split',
+    catLabel: '🟡 拆分（只读保留/调参剥离）',
+    issue: '混杂了已过时的「改装蓄力技横幅」与「移动尾流风/伐木威力/移速」裸调滑块；角色属性现已由装备、领地学院与机甲底盘自动驱动。',
+    target: '裸调滑块移入 dev-sandbox.js 与 Mod Studio；游戏内仅在「🎒角色纸娃娃」显示只读属性汇总。',
+  },
+  {
+    ui: '🗿 物件 (#win-objects) + 🧲拖拽(T)',
+    file: 'plugins/props.js + index.html',
+    cat: 'strip',
+    catLabel: '🔴 剥离至沙盒试验场',
+    issue: '早期纯风场测试道具（手动刷风机/风球/木箱并鼠标拖拽），与战锤 ARPG 世界探索氛围割裂，且占用热键 T。',
+    target: '整体独立为可选「物理风场试验场」模式（dev-sandbox.js），主游戏隐藏并释放 T 键。',
+  },
+  {
+    ui: '🌲 植被 (#win-veg) + 🌲种树(E)/🪓清除(R)',
+    file: 'index.html + app.js',
+    cat: 'strip',
+    catLabel: '🔴 剥离至生态编辑器',
+    issue: '属于地图/PCG 植被压测笔刷而非战斗操作，白白占用了最顺手的 E、R 黄金快捷键。',
+    target: '迁入 Mod Studio「生态与植被画板」及 dev-sandbox.js，释放 E / R 键给正式战斗交互。',
+  },
+  {
+    ui: '🌐 风场/天气 (#win-wind)',
+    file: 'index.html + app.js',
+    cat: 'split',
+    catLabel: '🟡 精简（保留天气切换/剥离底层参数）',
+    issue: '内含大量网格分辨率/风向罗盘/强度裸调；保留玩家可体验的天气切换与昼夜时间，其余底层风场参数归入调试模式。',
+    target: '将「天气/时间」整合进 🌍世界面板，底层风场参数迁入 dev-sandbox.js。',
+  },
+  {
+    ui: '📦 Mod 简易弹窗 (#win-mod-studio)',
+    file: 'plugins/mod-studio.js',
+    cat: 'split',
+    catLabel: '🟡 拆分（游戏内加载器 + 独立 IDE）',
+    issue: '当前只是 Phase 4 简易 JSON 粘贴/预设弹窗，缺乏可视化表单、VFX 预览与 AI 辅助接口。',
+    target: '游戏内轻量化为「Mod 启用/排序管理器」；全功能创作升级为独立 mod-studio/ 应用。',
+  },
+  {
+    ui: '🎒 角色 & 🔮 法术 (#win-equip / #win-spells)',
+    file: 'plugins/loot.js + equipment.js',
+    cat: 'keep',
+    catLabel: '🟢 核心保留',
+    issue: '暗黑纸娃娃、全部位宝石槽、N合1合成、独立材料背包与 5 槽法术书，属于游戏核心循环。',
+    target: '保留在主界面，并开放 WF.Equipment / WF.Affixes 注册接口供 Mod IDE 热注入。',
+  },
+  {
+    ui: '🤖 机甲 (#win-mecha)',
+    file: 'plugins/mecha.js',
+    cat: 'keep',
+    catLabel: '🟢 核心保留',
+    issue: '6 底盘物理模型、9 躯干专属技、双键并发开火与 100% 过热锁死系统，核心差异化卖点。',
+    target: '保留在主界面，新增 registerPart / registerTorsoSkill 供 Mod IDE 自定义新机甲部件。',
+  },
+  {
+    ui: '🏛️ 领地 (#win-stronghold)',
+    file: 'plugins/stronghold.js + resources.js',
+    cat: 'keep',
+    catLabel: '🟢 核心保留',
+    issue: '4 大阵营建筑解锁树与 9 大物理资源磁吸拾取，构成中长期养成闭环。',
+    target: '保留在主界面，支持 Mod 自定义新建筑等级与精炼配方。',
+  },
+  {
+    ui: '👹 怪物 & 🌍 传送/事件',
+    file: 'monsters.js + world-events.js',
+    cat: 'keep',
+    catLabel: '🟢 核心保留',
+    issue: '25 种 6 拓扑怪物、图鉴、轨道空投/腐化裂隙事件与多生物群系传送。',
+    target: '保留在主界面，怪物数值表与刷怪权重开放给 Mod Studio 编辑。',
+  },
+];
+
+let auditFilter = 'all';
+const AUDIT_FILTERS = [
+  { id: 'all',   label: '全部模块 (11)' },
+  { id: 'strip', label: '🔴 建议剥离/独立 (4)' },
+  { id: 'split', label: '🟡 建议拆分精简 (3)' },
+  { id: 'keep',  label: '🟢 核心主界面保留 (4)' },
+];
+
+function renderAudit() {
+  const pills = document.getElementById('audit-filter-pills');
+  pills.innerHTML = '';
+  AUDIT_FILTERS.forEach(f => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pill' + (auditFilter === f.id ? ' active' : '');
+    b.textContent = f.label;
+    b.onclick = () => { auditFilter = f.id; renderAudit(); };
+    pills.appendChild(b);
+  });
+
+  const rows = AUDIT_ITEMS.filter(x => auditFilter === 'all' || x.cat === auditFilter);
+  document.getElementById('audit-summary-chip').textContent = `当前显示 ${rows.length} / ${AUDIT_ITEMS.length} 项`;
+  const badgeCls = { strip: 'b-strip', split: 'b-split', keep: 'b-keep' };
+  document.getElementById('audit-tbody').innerHTML = rows.map(r => `
+    <tr>
+      <td><b>${r.ui}</b></td>
+      <td><code>${r.file}</code></td>
+      <td><span class="badge-strip ${badgeCls[r.cat]}">${r.catLabel}</span></td>
+      <td style="color:#c4d6ef;">${r.issue}</td>
+      <td style="color:#9ee8c4;">${r.target}</td>
+    </tr>
+  `).join('');
+}
+renderAudit();
+
+// ===================== 2. Interactive Visual Mod Studio IDE Mockup =====================
+const IDE_WORKBENCHES = [
+  {
+    id: 'gear', icon: '⚔️', name: '装备 / 词条 / 宝石',
+    targetApi: 'WF.Equipment + WF.Affixes',
+    desc: '可视化表单配置 8 部位装备模板、右偏态浮动区间、3D 护甲配色与光环、自定义词条/黑名单以及 6 阶以上新宝石品级。',
+    widgets: ['部位/品质/固有攻模下拉器', '右偏态浮动区间双滑块 + 1000次期望预览', '行为触发器积木（onAttack / onDash / onKill / onTick）', '3D 护甲调色盘 & 环绕光环选择器'],
+    sample: `{ "op": "upsertItem", "item": { "id": "mod_cryo_blade", "slot": "mainhand", "rarity": "mythic", "vfxAura": "frost_orbit", "stats": { "dmgMul": 0.45, "castMovePenaltyRed": 0.35 } } }`,
+  },
+  {
+    id: 'mecha', icon: '🤖', name: '机甲部件 & 躯干技',
+    targetApi: 'WF.Mecha.registerPart()',
+    desc: '独立定制新底盘物理参数（阿克曼转向/履带差速/反重力摩擦）、新躯干体量倍率与 [5] 专属战术技（隐身/力场/轨道打击）、新臂载武器。',
+    widgets: ['底盘运动学模型选择（wheeled / tracked / hover / hexapod / dread）', '躯干尺寸倍率 (1.0×–3.2×) & 威力/射程/热容联动曲线', '[5] 躯干战术技组合器（隐身/力场/引力域/轨道信标）', '过热阈值与冷却速率试算器'],
+    sample: `{ "op": "registerMechaTorso", "torso": { "id": "mod_phantom", "tier": "中型", "scaleMul": 1.45, "slots": 4, "skillId": "stealth", "skillDur": 6.0 } }`,
+  },
+  {
+    id: 'vfx', icon: '✨', name: 'VFX 效果模板编排器',
+    targetApi: 'WF.VfxEffects.register()',
+    desc: '基于已解耦的 WF.VfxEffects 注册表，以「发射阶段 → 飞行弹道 → 命中次生效果」三段式节点可视化拼装全新 3D 战斗特效。',
+    widgets: ['内置原型库（vlsMissile / homingMissile / flameJet / laserBeam / railBeam / orbitalBeacon）', '次生分裂触发器（如落地分裂 4 枚子母弹或召唤闪电链）', 'WebGPU 风场热源/霜寒/风压注入开关', '一键 3D 视口循环试射预览'],
+    sample: `{ "op": "registerVfxChain", "id": "frost_vls_cluster", "launch": "vlsMissile", "color": [0.42, 0.94, 1.0], "onImpact": { "spawn": "cluster_submunition", "count": 4, "elem": "ice" } }`,
+  },
+  {
+    id: 'skills', icon: '🔮', name: '法术与元素工坊',
+    targetApi: 'WF.Skills（吸收原 skill-studio）',
+    desc: '承接并升级原「🎨工坊」与「⚡法术微调」，允许创建全新元素（虚空/剧毒/圣光）、调整风压/热力/霜寒、蓄力范围曲线与元素反应规则。',
+    widgets: ['元素 RGB 发光色 & GPU 粒子预设选择器', '蓄力 50%→150% 半径与冲击力(kN)曲线图', '元素化学反应编辑器（导电/融冰蒸汽/剧毒蔓延）'],
+    sample: `{ "op": "registerElement", "elem": { "id": "plasma_void", "name": "虚空等离子", "color": "#c084fc", "extraEffects": ["gravityPull", "chainLightning"] } }`,
+  },
+  {
+    id: 'monsters', icon: '👹', name: '怪物与骨骼拓扑',
+    targetApi: 'WF.Monsters.registerSpec()',
+    desc: '复用 6 大程序化骨骼拓扑（人形/多旋翼/六足/无畏/哨戒/战争泰坦），可视化配置质量(kg)、缩放、AI 弹幕前摇与专属掉落池。',
+    widgets: ['6 大骨骼拓扑 3D 实时旋转预览', '物理质量(kg)与牛顿击飞抗性计算器', 'Boss 技能前摇与韧性条(Poise)配置'],
+    sample: `{ "op": "registerMonster", "spec": { "id": "mod_cryo_dread", "topology": "dreadnought", "massKg": 3200, "scale": 2.9, "hp": 1200, "attackMode": "ranged" } }`,
+  },
+  {
+    id: 'world', icon: '🌲', name: '生态地貌 & 沙盒画板',
+    targetApi: 'dev-sandbox + WorldContainers',
+    desc: '承接原「🌲植被」「🗿物件」功能，用于配置生物群系树种密度、可破坏奇观（泰坦残骸/巨兽遗骸）刷新权重与物理试验场道具布局。',
+    widgets: ['生物群系植被密度与混合树种配比滑块', '世界事件（轨道空投/魔导裂隙）触发频率配置', '沙盒物理试验场物件摆放器（仅编辑器/Dev模式）'],
+    sample: `{ "op": "patchBiome", "biome": "frost", "vegDensity": 1.15, "landmarkWeight": { "titan_wreck": 2.0, "leviathan_bones": 1.8 } }`,
+  },
+  {
+    id: 'pack', icon: '📦', name: '打包校验 & 依赖管理',
+    targetApi: 'WF.Manifest + ModAPI',
+    desc: '对当前 Mod 工程执行全量 JSON Schema 校验、性能预算检查、多 Mod 冲突检测，并一键导出单文件 .wfmod.json 或推送到运行中的游戏。',
+    widgets: ['实时错误诊断列表（精确到字段路径）', '性能红线检查（粒子预算/实体并发上限）', '一键导出 .wfmod.json / 一键热同步至游戏'],
+    sample: `{ "modId": "warhammer_cryo_expansion", "version": "1.0.0", "engineMin": "2.0", "checksum": "sha256:...", "opsCount": 14 }`,
+  },
+];
+
+let activeIde = 0;
+function renderIde() {
+  const nav = document.getElementById('ide-nav');
+  nav.innerHTML = '';
+  IDE_WORKBENCHES.forEach((w, idx) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ide-nav-item' + (idx === activeIde ? ' active' : '');
+    b.textContent = `${w.icon} ${w.name}`;
+    b.onclick = () => { activeIde = idx; renderIde(); };
+    nav.appendChild(b);
+  });
+  const cur = IDE_WORKBENCHES[activeIde];
+  document.getElementById('ide-center').innerHTML = `
+    <div class="ide-col-title" style="display:flex;justify-content:space-between;align-items:center;">
+      <span>${cur.icon} ${cur.name}</span>
+      <code>${cur.targetApi}</code>
+    </div>
+    <p style="font-size:12px;color:#cfe0f7;line-height:1.5;">${cur.desc}</p>
+    <div style="font-size:11.5px;color:#ffe4a8;font-weight:700;">可视化编辑控件：</div>
+    <ul style="padding-left:18px;font-size:11.5px;color:#b8d4f4;line-height:1.6;">
+      ${cur.widgets.map(x => `<li>${x}</li>`).join('')}
+    </ul>
+    <div style="font-size:11px;color:#93a7c4;margin-top:2px;">对应生成的声明式 Mod 操作指令（同时可供 AI 直接产出）：</div>
+    <div class="code-box" style="font-size:10.8px;">${cur.sample}</div>
+  `;
+}
+renderIde();
+
+// ===================== 3. Interactive AI Co-Creation Protocol & Dry-Run Validator Demo =====================
+const AI_SCENARIOS = [
+  {
+    id: 'cryo_titan',
+    label: '🤖 “做一台极寒隐身猎手躯干 + 冰霜VLS集束导弹”',
+    ops: `{
+  "protocol": "wf-mod-ops/v1",
+  "dryRun": true,
+  "ops": [
+    {
+      "op": "registerMechaTorso",
+      "data": {
+        "id": "ai_frost_wraith",
+        "name": "❄️ 霜影幽灵躯 (中·4槽)",
+        "tier": "中型", "scaleMul": 1.46, "slots": 4,
+        "dmgMul": 1.15, "rangeMul": 1.18, "coolMul": 1.35,
+        "skillId": "stealth", "skillDur": 5.0, "skillCd": 10.5
+      }
+    },
+    {
+      "op": "registerVfxChain",
+      "data": {
+        "id": "ai_cryo_vls",
+        "base": "vlsMissile",
+        "elemId": "ice",
+        "onImpact": { "template": "cluster_submunition", "count": 4, "frost": 7.5 }
+      }
+    }
+  ]
+}`,
+    checks: [
+      { ok: true,  msg: 'Schema 校验通过：registerMechaTorso / registerVfxChain 全部字段合法' },
+      { ok: true,  msg: '枚举校验通过：base="vlsMissile"、skillId="stealth" 均存在于 WF.ModAPI.getCapabilities()' },
+      { ok: true,  msg: '安全红线通过：scaleMul(1.46) ∈ [0.9, 3.2]，子母弹 count(4) ≤ 上限 6，预计 P95 帧时增量 < 0.3ms' },
+      { ok: true,  msg: '热重载就绪：已通过 BroadcastChannel 推送预览快照，支持一键应用或 Ctrl+Z 撤销' },
+    ],
+  },
+  {
+    id: 'bad_overpowered',
+    label: '⚠️ “测试 AI 幻觉字段与超标粒子（自动纠错演示）”',
+    ops: `{
+  "protocol": "wf-mod-ops/v1",
+  "dryRun": true,
+  "ops": [
+    {
+      "op": "registerVfxChain",
+      "data": {
+        "id": "ai_broken_nuke",
+        "base": "superLaser999",
+        "onImpact": { "template": "cluster_submunition", "count": 80 }
+      }
+    }
+  ]
+}`,
+    checks: [
+      { ok: false, msg: 'ERR_UNKNOWN_VFX at ops[0].data.base: "superLaser999" 不存在 → 建议替换为 ["laserBeam","railBeam","pulseBeam"]' },
+      { ok: false, msg: 'ERR_BUDGET_LIMIT at ops[0].data.onImpact.count: 80 超出 60 FPS 安全上限 (max=6) → 自动钳制建议: 6' },
+      { ok: true,  msg: 'AI 自愈闭环：错误 JSON 已结构化返回给 LLM，下一轮自动修正后即可无损通过校验！' },
+    ],
+  },
+];
+
+let activeAi = 0;
+function renderAiDemo() {
+  const pills = document.getElementById('ai-prompt-pills');
+  pills.innerHTML = '';
+  AI_SCENARIOS.forEach((s, idx) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pill' + (idx === activeAi ? ' active' : '');
+    b.style.fontSize = '11px';
+    b.textContent = s.label;
+    b.onclick = () => { activeAi = idx; renderAiDemo(); };
+    pills.appendChild(b);
+  });
+  const cur = AI_SCENARIOS[activeAi];
+  document.getElementById('ai-ops-code').textContent = cur.ops;
+  document.getElementById('ai-validate-out').innerHTML = cur.checks.map(c => `
+    <div style="padding:7px 10px;border-radius:7px;background:${c.ok ? 'rgba(78,245,176,0.10)' : 'rgba(255,59,92,0.14)'};border:1px solid ${c.ok ? 'rgba(78,245,176,0.45)' : 'rgba(255,59,92,0.55)'};color:${c.ok ? '#a7f3d0' : '#ffb4c2'};font-size:11.5px;line-height:1.45;">
+      ${c.ok ? '✅ ' : '❌ '}${c.msg}
+    </div>
+  `).join('');
+}
+renderAiDemo();
+</script>
+</body>
+</html>

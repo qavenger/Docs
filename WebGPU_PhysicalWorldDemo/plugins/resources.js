@@ -160,10 +160,26 @@
     }
   }
 
+  function vacuumNearby(x, z, rad = 24.0) {
+    let n = 0;
+    for (let i = 0; i < entities.length; i++) {
+      const e = entities[i];
+      if (Math.hypot(e.x - x, e.z - z) <= rad) {
+        e.vacuuming = true;
+        n++;
+      }
+    }
+    return n;
+  }
+
   function update(dt, ctx) {
     const hero = ctx?.hero;
     if (!hero) return;
     const pickupRad = getPickupRadius();
+    const heroSpd = Math.hypot(hero.vx || 0, hero.vz || 0);
+    const mechaCapture = WF.Mecha?.isPiloting?.()
+      ? Math.max(1.75, (WF.Mecha.getScaleMul?.() || 1.44) * 1.15)
+      : 1.35;
     const gwDirX = ctx.gwDirX || 0, gwDirZ = ctx.gwDirZ || 0, windSpeed = ctx.windSpeed || 0;
 
     for (let i = entities.length - 1; i >= 0; i--) {
@@ -174,24 +190,24 @@
       const dx = hero.x - e.x, dz = hero.z - e.z;
       const dist = Math.hypot(dx, dz);
 
-      if (e.age > 0.35 && dist <= pickupRad) {
+      if (e.age > 0.30 && dist <= pickupRad) {
         e.vacuuming = true;
       }
 
       if (e.vacuuming) {
-        // Crisp quadratic magnetic homing pull straight into the hero!
+        // Crisp quadratic magnetic homing pull straight into the hero/mecha (always outpaces high-speed Mecha!)
         const inv = dist > 0.05 ? 1 / dist : 0;
-        const pullSpd = 14.0 + Math.max(0, pickupRad - dist) * 3.2;
-        e.vx += (dx * inv * pullSpd - e.vx) * Math.min(1, dt * 16.0);
-        e.vz += (dz * inv * pullSpd - e.vz) * Math.min(1, dt * 16.0);
-        const targetY = WF.terrainHeight(hero.x, hero.z) + 1.0;
+        const pullSpd = 16.0 + heroSpd * 1.35 + Math.max(0, pickupRad - dist) * 3.2;
+        e.vx += (dx * inv * pullSpd - e.vx) * Math.min(1, dt * 18.0);
+        e.vz += (dz * inv * pullSpd - e.vz) * Math.min(1, dt * 18.0);
+        const targetY = WF.terrainHeight(hero.x, hero.z) + (WF.Mecha?.isPiloting?.() ? 1.35 * (WF.Mecha.getScaleMul?.() || 1.44) : 1.0);
         e.y += (targetY - e.y) * Math.min(1, dt * 12.0);
         e.x += e.vx * dt;
         e.z += e.vz * dt;
         e.spin += dt * 9.0;
 
         const stepDist = Math.hypot(e.vx * dt, e.vz * dt);
-        if (dist <= Math.max(1.35, stepDist * 1.25)) {
+        if (dist <= Math.max(mechaCapture, stepDist * 1.35)) {
           const meta = RES_META[e.key];
           WF.Equipment?.addResources?.({ [e.key]: e.amount });
           _toastAccum[e.key] = (_toastAccum[e.key] || 0) + e.amount;
@@ -275,15 +291,21 @@
       _host = host;
       // Gravity Wells & Wind Skills physically pull & gather scattered 3D resources!
       WF.Services.physics.registerImpulseHandler((ox, oz, rad, force, lift, mode) => {
+        // Never kick resources away from walking Mecha tree-plowing!
+        if (mode === 'plow') return;
+        const hp = _host?.getHeroPos?.();
+        const pullNearHero = mode === 'pull' && hp && Math.hypot(ox - hp.x, oz - hp.z) < 4.5;
         const effR = mode === 'pull' ? Math.max(rad * 1.35, 16.0) : rad;
         for (let i = 0; i < entities.length; i++) {
           const e = entities[i];
+          if (e.vacuuming && mode !== 'pull') continue;
           const dx = e.x - ox, dz = e.z - oz;
           const dist = Math.hypot(dx, dz);
           if (dist > effR + 0.8) continue;
           const fall = Math.max(0.15, 1 - dist / Math.max(effR, 1));
           const inv = dist > 0.1 ? 1 / dist : 0;
           if (mode === 'pull') {
+            if (pullNearHero) e.vacuuming = true;
             const dv = Math.min(18.0, 9.0 + force * fall * 0.00055);
             e.vx -= dx * inv * dv;
             e.vz -= dz * inv * dv;
@@ -305,6 +327,7 @@
     },
     update,
     collectDraws,
+    vacuumNearby,
   };
 
   WF.Resources = plugin;

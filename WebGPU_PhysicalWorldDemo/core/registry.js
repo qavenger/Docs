@@ -118,6 +118,26 @@
         }
       },
 
+      // Cleanly unregister a custom runtime-loaded Mod mesh (restoring builtin mesh if one existed!)
+      unregister(id, layer = 'custom') {
+        if (!id) return false;
+        if (layer === 'custom') _factoryCustom.delete(id);
+        else _factoryBuiltin.delete(id);
+        if (layer === 'custom' && _factoryBuiltin.has(id) && _uploadFn) {
+          const built = _factoryBuiltin.get(id)();
+          if (built && built.data) {
+            _assetRaw.set(id, built);
+            _assetMap.set(id, _uploadFn(built, `asset_builtin_${id}`));
+            _assetLayer.set(id, 'builtin');
+          }
+          return true;
+        }
+        _assetMap.delete(id);
+        _assetRaw.delete(id);
+        _assetLayer.delete(id);
+        return true;
+      },
+
       // Upload all queued builtin + custom mesh factories (custom overrides same-ID builtin!)
       uploadAllPending(uploadFn) {
         _uploadFn = uploadFn;

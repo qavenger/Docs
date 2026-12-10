@@ -2228,6 +2228,7 @@
     uploadMesh,
     showToast,
     triggerHeroHit,
+    makePluginActionCtx,
     registerConsoleWin,
     openConsole,
     resolveObstacleCircle,
@@ -2655,6 +2656,15 @@
     const k = e.key.toLowerCase();
     keys[k] = true;
 
+    if (WF.Mecha?.isPiloting?.()) {
+      const aimX = pointer.valid ? pointer.worldX : (hero.x + Math.sin(hero.yaw) * 14);
+      const aimZ = pointer.valid ? pointer.worldZ : (hero.z + Math.cos(hero.yaw) * 14);
+      if (WF.Mecha.handleKeydown?.(k, aimX, aimZ, makePluginActionCtx())) {
+        renderSkillBar();
+        return;
+      }
+    }
+
     if (e.key >= '1' && e.key <= '5') { selectSkill(parseInt(e.key, 10) - 1); }
     else if (e.key === '6' && WF.Mecha?.isPiloting?.()) { selectSkill(5); }
     else if (k === 'i' || k === 'c') { togglePopover('win-equip'); }
@@ -2662,11 +2672,11 @@
     else if (k === 'm') { WF.Mecha?.togglePiloting?.(); }
     else if (k === 'q') setMode('skill');
     else if (k === 'f') setMode('attack');
-    else if (k === 'e') setMode('add');
-    else if (k === 'r') setMode('remove');
-    else if (k === 't') setMode('drag');
-    else if (k === 'v') toggleWindOverlay();
-    else if (k === 'b') toggleChunkOverlay();
+    else if (k === 'e' && WF.DevSandbox?.isEnabled?.()) setMode('add');
+    else if (k === 'r' && WF.DevSandbox?.isEnabled?.()) setMode('remove');
+    else if (k === 't' && WF.DevSandbox?.isEnabled?.()) setMode('drag');
+    else if (k === 'v' && WF.DevSandbox?.isEnabled?.()) toggleWindOverlay();
+    else if (k === 'b' && WF.DevSandbox?.isEnabled?.()) toggleChunkOverlay();
     else if (k === 'h') toggleShadow();
     else if (e.key === 'Tab') { e.preventDefault(); togglePanel(); }
     else if (e.key === 'Escape') { closeAllPopovers(); }
