@@ -29,15 +29,15 @@
           { id: 'L2', group: 0, restX:  2.05, restZ:  1.16 },
           { id: 'R2', group: 1, restX: -2.05, restZ:  1.16 },
         ],
-        stepDist: 0.78,
-        stepYaw: 0.26,
-        settleDist: 0.20,
-        settleYaw: 0.14,
-        stepDuration: 0.21,
-        stepHeight: 0.54,
-        velLead: 0.15,
-        maxLead: 0.80,
-        angLead: 0.18,
+        stepDist: 1.02,
+        stepYaw: 0.28,
+        settleDist: 0.22,
+        settleYaw: 0.15,
+        stepDuration: 0.26,
+        stepHeight: 0.56,
+        velLead: 0.22,
+        maxLead: 1.12,
+        angLead: 0.20,
         maxPelvisDrop: 0.58,
         syncGroup: true,
       });
@@ -94,8 +94,9 @@
             x: r.px, z: r.pz, yaw: r.chYaw,
             vx: r.vx || 0, vz: r.vz || 0, yawVel: r.yawVel || 0,
             scale: r.sc,
+            massKg: (r.tons || 11.0) * 1000,
             onPlant: (foot, worldPos) => {
-              r.host?.emitBurst?.(worldPos[0], worldPos[1] + 0.18, worldPos[2], 0.50, 0.94, 1.0, 3, 2.8);
+              r.host?.emitBurst?.(worldPos[0], worldPos[1] + 0.18, worldPos[2], 0.50, 0.94, 1.0, 4, 3.4);
             },
           });
           const hipSockets = [

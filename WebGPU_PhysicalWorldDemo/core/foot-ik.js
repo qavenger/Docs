@@ -178,6 +178,10 @@
 
     let initialized = false;
     let pelvisDrop = 0;
+    let impactDip = 0;
+    let strideDip = 0;
+    let supportRoll = 0;
+    let stompPauseTimer = 0;
     let hipYaw = 0;
     let bobY = 0;
     let stepCount = 0;
@@ -211,6 +215,10 @@
     function reset() {
       initialized = false;
       pelvisDrop = 0;
+      impactDip = 0;
+      strideDip = 0;
+      supportRoll = 0;
+      stompPauseTimer = 0;
       bobY = 0;
       lastGroupStepped = -1;
       for (const f of feet) {
@@ -266,6 +274,7 @@
         vx = 0, vz = 0,
         yawVel = 0,
         scale = 1.0,
+        massKg = 75,
         groundYFn,
         onPlant,
       } = state;
@@ -274,6 +283,15 @@
       const speed = Math.hypot(vx, vz);
       const absYawVel = Math.abs(yawVel);
       const safeDt = clamp(dt, 0.0001, 0.05);
+
+      // Weight & Froude-number similarity scaling:
+      // Humans (~75kg, sc=1.0) have heaviness=0 (snappy); Boss Titans (13.6t, sc=2.88) have heaviness~1.45 (massive, slow, thunderous strides!)
+      const heaviness = clamp((massKg - 1200) / 8500, 0, 1.55);
+      const scalePow = Math.pow(Math.max(1.0, sc), 0.65);
+      const weightDurMul = scalePow * (1.0 + heaviness * 0.52);
+
+      if (stompPauseTimer > 0) stompPauseTimer = Math.max(0, stompPauseTimer - safeDt);
+      impactDip *= Math.exp(-safeDt * (9.0 - Math.min(4.0, heaviness * 2.5)));
 
       if (!initialized) {
         snapAll(x, z, yaw, sc, groundYFn);
@@ -284,24 +302,25 @@
           const d = Math.hypot(x - f.worldPos[0], z - f.worldPos[2]);
           if (d > maxTeleportDist) maxTeleportDist = d;
         }
-        if (maxTeleportDist > Math.max(4.8, 4.2 * sc)) {
+        if (maxTeleportDist > Math.max(5.5, 4.8 * sc)) {
           snapAll(x, z, yaw, sc, groundYFn);
         }
       }
 
-      // Predictive lookahead: velocity lead (any walk/strafe/backpedal direction!) + angular turn lead!
-      const maxLead = maxLeadBase * sc;
-      let leadX = vx * velLead;
-      let leadZ = vz * velLead;
+      // Predictive lookahead: heavy colossi reach MUCH further ahead per stride so cadence stays slow & weighty!
+      const effVelLead = velLead * (1.0 + (scalePow - 1.0) * 0.65 + heaviness * 0.68);
+      const maxLead = maxLeadBase * sc * (1.0 + heaviness * 0.48);
+      let leadX = vx * effVelLead;
+      let leadZ = vz * effVelLead;
       const leadLen = Math.hypot(leadX, leadZ);
       if (leadLen > maxLead && leadLen > 1e-4) {
         leadX = (leadX / leadLen) * maxLead;
         leadZ = (leadZ / leadLen) * maxLead;
       }
-      const predYaw = yaw + clamp(yawVel * angLead, -0.52, 0.52);
+      const predYaw = yaw + clamp(yawVel * angLead * (1.0 + heaviness * 0.45), -0.58, 0.58);
       const pCy = Math.cos(predYaw), pSy = Math.sin(predYaw);
-      const stepDist = stepDistBase * sc;
-      const settleDist = settleDistBase * sc;
+      const stepDist = stepDistBase * sc * (1.0 + heaviness * 0.42);
+      const settleDist = settleDistBase * sc * (1.0 + heaviness * 0.25);
 
       // 1. Compute ideal ground-projected target for every foot
       for (const f of feet) {
@@ -319,6 +338,7 @@
       // 2. Advance active stepping feet
       const steppingGroups = new Set();
       let maxLift = 0;
+      let rollBias = 0;
       for (const f of feet) {
         if (!f.stepping) {
           // Keep planted foot solidly glued to ground height & slope normal!
@@ -330,10 +350,10 @@
           f.liftFrac = 0;
           continue;
         }
-        f.stepT += safeDt / Math.max(0.06, f.stepDur);
-        // Track moving target cleanly during first 65% of swing so fast sprints & rapid spins stay crisp!
-        if (f.stepT < 0.65) {
-          const track = Math.min(1, safeDt * 18.0);
+        f.stepT += safeDt / Math.max(0.08, f.stepDur);
+        // Track moving target cleanly during first 60% of swing so giant strides land well ahead of the moving chassis!
+        if (f.stepT < 0.60) {
+          const track = Math.min(1, safeDt * 16.0);
           f.endPos[0] += (f.idealPos[0] - f.endPos[0]) * track;
           f.endPos[1] += (f.idealPos[1] - f.endPos[1]) * track;
           f.endPos[2] += (f.idealPos[2] - f.endPos[2]) * track;
@@ -351,26 +371,39 @@
           f.groundNormal[0] = g.nx;
           f.groundNormal[1] = g.ny;
           f.groundNormal[2] = g.nz;
+          // Heavy hydraulic stomp-down shock absorption + deliberate double-support weight transfer pause!
+          if (heaviness > 0.10) {
+            impactDip = Math.min(0.28 * sc, impactDip + (0.055 + heaviness * 0.095) * sc);
+            stompPauseTimer = Math.max(stompPauseTimer, heaviness * (syncGroup ? 0.11 : 0.16));
+          }
           if (typeof onPlant === 'function') {
             onPlant(f, f.worldPos, sc);
           }
         } else {
           steppingGroups.add(f.group);
           const t = f.stepT;
-          const s = t * t * (3.0 - 2.0 * t); // smoothstep horizontal & yaw interpolation
-          const arc = Math.sin(t * Math.PI);
+          // Heavy units use deliberate slow-lift -> decisive gravity slam-down curve!
+          const horizT = heaviness > 0.15
+            ? (t * t * (3.0 - 2.0 * t) * (1.0 - heaviness * 0.15) + Math.pow(t, 1.35) * (heaviness * 0.15))
+            : (t * t * (3.0 - 2.0 * t));
+          const arcPhase = Math.pow(t, 1.0 - Math.min(0.26, heaviness * 0.22));
+          const arc = Math.sin(arcPhase * Math.PI);
           f.liftFrac = arc;
           if (arc > maxLift) maxLift = arc;
-          const wx = f.startPos[0] + (f.endPos[0] - f.startPos[0]) * s;
-          const wz = f.startPos[2] + (f.endPos[2] - f.startPos[2]) * s;
-          const baseY = f.startPos[1] + (f.endPos[1] - f.startPos[1]) * s;
+          // Subtle lateral weight shift over the planted support leg while opposite leg is airborne
+          if (!syncGroup && Math.abs(f.restX) > 0.05) {
+            rollBias += (f.restX > 0 ? -1 : 1) * arc;
+          }
+          const wx = f.startPos[0] + (f.endPos[0] - f.startPos[0]) * horizT;
+          const wz = f.startPos[2] + (f.endPos[2] - f.startPos[2]) * horizT;
+          const baseY = f.startPos[1] + (f.endPos[1] - f.startPos[1]) * horizT;
           // Ensure mid-swing foot never clips through a bump between start and end!
           const midG = sampleGround(wx, wz, groundYFn);
           const clearY = Math.max(baseY, midG.y);
           f.worldPos[0] = wx;
           f.worldPos[1] = clearY + arc * f.stepArcH;
           f.worldPos[2] = wz;
-          f.worldYaw = f.startYaw + wrapAngle(f.endYaw - f.startYaw) * s;
+          f.worldYaw = f.startYaw + wrapAngle(f.endYaw - f.startYaw) * horizT;
           // Blend normal gently toward upright while lifted
           f.groundNormal[0] = midG.nx * (1 - arc * 0.65);
           f.groundNormal[1] = midG.ny * (1 - arc * 0.65) + arc * 0.65;
@@ -378,24 +411,25 @@
         }
       }
 
-      // 3. Trigger new steps when any foot exceeds distance OR turn-in-place yaw error (or needs post-turn settle!)
+      // 3. Trigger new steps with Froude-scaled cadence & double-support weight-transfer beat!
       const isIdle = speed < 0.25 && absYawVel < 0.35;
-      const paceFactor = clamp(1.0 + speed * 0.11 + absYawVel * 0.22, 1.0, 2.35);
-      const dynDur = clamp(stepDurBase / paceFactor, 0.095, stepDurBase * 1.15);
+      const normSpeed = speed / Math.pow(Math.max(1.0, sc), 0.78);
+      const paceFactor = clamp(1.0 + normSpeed * 0.09 + absYawVel * 0.16, 1.0, heaviness > 0.35 ? 1.55 : 2.15);
+      const dynDur = clamp((stepDurBase * weightDurMul) / paceFactor, 0.105, stepDurBase * weightDurMul * 1.18);
 
       let bestCandidate = null;
       let bestScore = 0;
       for (const f of feet) {
         if (f.stepping) continue;
-        // Alternate gait groups: don't lift group B while group A is mid-air (unless emergency stretch > 1.85×)
+        // Alternate gait groups & respect heavy double-support stomp pause (unless extreme dash over-stretch!)
         const otherInAir = steppingGroups.size > 0 && !steppingGroups.has(f.group);
-        const emergency = f.distErr > stepDist * 1.85;
-        if (otherInAir && !emergency) continue;
+        const emergency = f.distErr > stepDist * 2.15;
+        if ((otherInAir || stompPauseTimer > 0) && !emergency) continue;
 
         const dRatio = f.distErr / Math.max(0.05, stepDist);
         const yRatio = f.yawErr / Math.max(0.05, stepYawThresh);
         const needsStep = dRatio >= 1.0 || yRatio >= 1.0;
-        const needsSettle = isIdle && steppingGroups.size === 0 && (f.distErr > settleDist || f.yawErr > settleYawThresh);
+        const needsSettle = isIdle && steppingGroups.size === 0 && stompPauseTimer <= 0 && (f.distErr > settleDist || f.yawErr > settleYawThresh);
         if (!needsStep && !needsSettle) continue;
 
         // Slight alternation bonus so turning in place cleanly alternates L -> R -> L -> R
@@ -410,7 +444,7 @@
       if (bestCandidate) {
         const calcArc = (f) => {
           const intensity = clamp(Math.max(f.distErr / Math.max(0.05, stepDist), f.yawErr / Math.max(0.05, stepYawThresh)), 0.42, 1.35);
-          return stepHeightBase * sc * intensity;
+          return stepHeightBase * sc * intensity * (1.0 + heaviness * 0.15);
         };
         if (syncGroup) {
           // Hexapod tripod gait: lift the entire tripod group together!
@@ -426,7 +460,7 @@
         }
       }
 
-      // 4. Compute natural pelvis height adaptation (for slopes) & subtle hip yaw (follows planted feet!)
+      // 4. Compute natural pelvis height adaptation (slopes + stride crouch + heavy stomp shock-absorber dip!) & weight-shift roll
       const centerY = sampleGround(x, z, groundYFn).y;
       let lowestFootDelta = 0;
       let sumSin = 0, sumCos = 0;
@@ -441,17 +475,29 @@
       const targetDrop = clamp(-lowestFootDelta * 0.78, 0, maxPelvisDropBase * sc);
       pelvisDrop += (targetDrop - pelvisDrop) * Math.min(1, safeDt * 14.0);
 
+      // Slight walking crouch for heavy bipeds so longer strides stay comfortably within 2-bone knee reach!
+      const wantStrideDip = (!syncGroup && heaviness > 0.15 && speed > 0.4)
+        ? Math.min(0.16 * sc, (speed / Math.max(4.0, 7.0 * sc)) * 0.18 * sc * heaviness)
+        : 0;
+      strideDip += (wantStrideDip - strideDip) * Math.min(1, safeDt * 7.0);
+
       const avgFootYaw = Math.atan2(sumSin, sumCos);
       const targetHipYaw = avgFootYaw + wrapAngle(yaw - avgFootYaw) * 0.25;
       hipYaw += wrapAngle(targetHipYaw - hipYaw) * Math.min(1, safeDt * 12.0);
 
-      // Subtle step weight bounce proportional to active foot lift
-      const targetBob = maxLift * 0.055 * sc;
-      bobY += (targetBob - bobY) * Math.min(1, safeDt * 16.0);
+      // Subtle step weight bounce minus hydraulic stomp compression
+      const targetBob = maxLift * (0.048 + heaviness * 0.025) * sc;
+      bobY += (targetBob - bobY) * Math.min(1, safeDt * (15.0 - Math.min(6.0, heaviness * 4.5)));
+
+      // Weight-shift torso roll (heavy Titans rock subtly onto their planted support foot!)
+      const targetRoll = rollBias * (0.035 + heaviness * 0.055);
+      supportRoll += (targetRoll - supportRoll) * Math.min(1, safeDt * 9.0);
 
       return {
         feet,
-        pelvisDrop,
+        pelvisDrop: pelvisDrop + strideDip + impactDip,
+        impactDip,
+        supportRoll,
         hipYaw,
         bobY,
         anyStepping: steppingGroups.size > 0 || !!bestCandidate,

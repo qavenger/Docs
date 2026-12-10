@@ -205,16 +205,16 @@
           { id: 'L', group: 0, restX:  0.58, restZ:  0.04, yawOffset:  0.06 },
           { id: 'R', group: 1, restX: -0.58, restZ: -0.04, yawOffset: -0.06 },
         ],
-        stepDist: 0.74,
-        stepYaw: 0.34,      // ~19.5° twist triggers heavy alternating dreadnought turn-in-place stomp!
-        settleDist: 0.16,
-        settleYaw: 0.15,
-        stepDuration: 0.28,
-        stepHeight: 0.34,
-        velLead: 0.17,
-        maxLead: 0.78,
-        angLead: 0.20,
-        maxPelvisDrop: 0.42,
+        stepDist: 1.08,     // Deep, wide heavy armored stride!
+        stepYaw: 0.34,
+        settleDist: 0.18,
+        settleYaw: 0.16,
+        stepDuration: 0.38, // Scales via Froude/mass to ~0.75s-0.95s per colossal stride on Boss Titans!
+        stepHeight: 0.38,
+        velLead: 0.30,
+        maxLead: 1.24,
+        angLead: 0.22,
+        maxPelvisDrop: 0.48,
         syncGroup: false,
       });
     } else if (kind === 'sentinel') {
@@ -223,16 +223,16 @@
           { id: 'L', group: 0, restX:  0.50, restZ:  0.06, yawOffset:  0.08 },
           { id: 'R', group: 1, restX: -0.50, restZ: -0.06, yawOffset: -0.08 },
         ],
-        stepDist: 0.82,
+        stepDist: 1.15,
         stepYaw: 0.32,
-        settleDist: 0.15,
-        settleYaw: 0.14,
-        stepDuration: 0.22,
-        stepHeight: 0.42,
-        velLead: 0.18,
-        maxLead: 0.88,
-        angLead: 0.18,
-        maxPelvisDrop: 0.48,
+        settleDist: 0.16,
+        settleYaw: 0.15,
+        stepDuration: 0.32,
+        stepHeight: 0.46,
+        velLead: 0.30,
+        maxLead: 1.32,
+        angLead: 0.20,
+        maxPelvisDrop: 0.52,
         syncGroup: false,
       });
     } else if (kind === 'hexapod') {
@@ -246,16 +246,16 @@
           { id: 'L2', group: 0, restX:  1.72, restZ:  0.96, yawOffset:  0 },
           { id: 'R2', group: 1, restX: -1.72, restZ:  0.96, yawOffset:  0 },
         ],
-        stepDist: 0.72,
-        stepYaw: 0.28,
-        settleDist: 0.18,
-        settleYaw: 0.14,
-        stepDuration: 0.20,
-        stepHeight: 0.46,
-        velLead: 0.14,
-        maxLead: 0.72,
-        angLead: 0.18,
-        maxPelvisDrop: 0.55,
+        stepDist: 1.12,
+        stepYaw: 0.30,
+        settleDist: 0.20,
+        settleYaw: 0.15,
+        stepDuration: 0.34,
+        stepHeight: 0.50,
+        velLead: 0.28,
+        maxLead: 1.24,
+        angLead: 0.20,
+        maxPelvisDrop: 0.58,
         syncGroup: true,
       });
     } else {
@@ -2261,12 +2261,13 @@
           vz: hero.vz || 0,
           yawVel: _lastChYawVel,
           scale: sc,
+          massKg: tons * 1000,
           onPlant: (foot, worldPos) => {
             if (tons >= 2.8) {
-              const stepForce = Math.min(1.0, Math.max(0.35, hSpd / 5.5 + Math.abs(_lastChYawVel) * 0.25));
-              const stompShake = Math.min(0.18, (tons - 2.0) * 0.012 * stepForce);
+              const stepForce = Math.min(1.0, Math.max(0.45, hSpd / 5.0 + Math.abs(_lastChYawVel) * 0.25));
+              const stompShake = Math.min(0.24, (tons - 2.0) * 0.016 * stepForce);
               _host?.addCamShake?.(stompShake);
-              _host?.emitBurst?.(worldPos[0], worldPos[1] + 0.24, worldPos[2], 0.76, 0.68, 0.54, tons >= 9 ? 11 : 5, 3.6);
+              _host?.emitBurst?.(worldPos[0], worldPos[1] + 0.24, worldPos[2], 0.76, 0.68, 0.54, tons >= 9 ? 16 : tons >= 5 ? 9 : 5, tons >= 9 ? 4.8 : 3.6);
             }
           },
         });
@@ -2578,9 +2579,10 @@
       : [C.rgb[0], C.rgb[1], C.rgb[2], 1.0];
     const useAlphaPass = isStealthNow;
     const castShad = !isStealthNow;
-    // Combine true physical momentum leaning (pitchLean/rollLean from acceleration & turning!) with stride sway!
+    // Combine true physical momentum leaning (pitchLean/rollLean) with weight-shifted IK support roll!
     const torsoPitch = pitchLean + (isMeltdown ? Math.sin(simTime * 35) * 0.08 : 0);
-    const torsoRoll  = rollLean + (L.id === 'wheeled' || L.id === 'tracked' ? 0 : Math.sin(walkPhase) * 0.055 * moveNorm);
+    const ikSwayRoll = useIKRender ? (_lastMechaIK.supportRoll || 0) : (L.id === 'wheeled' || L.id === 'tracked' ? 0 : Math.sin(walkPhase) * 0.055 * moveNorm);
+    const torsoRoll  = rollLean + ikSwayRoll;
     const baseMat = makeModelMatrix(px, py, pz, yaw, sc * (1 + breath * 0.4), sc * (1 + breath), sc * (1 + breath * 0.4), torsoPitch, torsoRoll);
 
     // 0. Active Overheat Cooling Ring & Torso Tactical Skill 3D Barrier / Forcefield Visuals!
@@ -2634,7 +2636,8 @@
       const hipY   = py + (isSent ? 1.30 : 1.24) * sc;
       const ankleH = (isSent ? 0.12 : 0.16) * sc;
       const uLen   = isSent ? 0.74 : 0.68;
-      const L1 = uLen * sc, L2 = uLen * sc;
+      const reachLen = isSent ? 0.78 : 0.74; // Generous 2-bone reach lets colossal Titans take long, slow, heavy strides!
+      const L1 = reachLen * sc, L2 = reachLen * sc;
       const kneeSign = isSent ? -1 : 1; // Sentinel bends knee BACKWARD (reverse-joint AT-ST), Dreadnought bends FORWARD!
 
       for (let fi = 0; fi < ik.feet.length; fi++) {
