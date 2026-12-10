@@ -269,6 +269,12 @@
     right: { acc: 0, dur: 0, active: false },
     both:  { acc: 0, dur: 0, active: false },
   };
+  // Variable-RPM Chainsaw Drive Simulation (idle chug -> high-RPM sawing roar with spin-down inertia!)
+  const chainSpin = {
+    left:  { rpm: 1.4, phase: 0 },
+    right: { rpm: 1.4, phase: 0 },
+    both:  { rpm: 1.4, phase: 0 },
+  };
   let _host = null;
 
   // Reusable Combat Effect Template #1: Vertical Launch System (VLS) Curved Lofted Missile Barrage!
@@ -642,14 +648,92 @@
     });
 
     // Detailed Arm Weapon Meshes (Origin at shoulder mount, extending along +Z!)
+    // Sculpted Warhammer 40K Eviscerator Chainsword (Motor Block + Twin Exhausts + Shroud + Exposed Steel Guide Bar!)
     A.registerFactory('mecha:arm_chainsword', () => {
       const b = new MB();
-      b.addBox(0, 0, 0.28, 0.42, 0.46, 0.72, armorL);
-      b.addBox(0, 0, 0.66, 0.46, 0.50, 0.12, gold);
-      b.addBox(0, -0.02, 1.56, 0.18, 0.38, 1.92, red);
-      b.addBox(0, -0.24, 1.56, 0.12, 0.12, 1.86, gold, 0, 0, 2.0); // Glowing saw-chain teeth!
+      const chrome = [0.76, 0.80, 0.88];
+      const hotTip = [1.00, 0.52, 0.14];
+      // 1) Armored gauntlet forearm & wrist collar
+      b.addBox(0, 0.00, 0.24, 0.44, 0.46, 0.62, armorL);
+      b.addBox(0, 0.00, 0.58, 0.48, 0.50, 0.12, gold);
+      // 2) Chunky promethium chainsaw engine housing + rotary starter drum + top grab bar
+      b.addBox(0, 0.08, 0.84, 0.40, 0.50, 0.56, dark);
+      b.addBox(0, 0.34, 0.82, 0.30, 0.08, 0.44, red);
+      b.addLimb([-0.24, 0.04, 0.84], [0.24, 0.04, 0.84], 0.20, 0.20, 8, 0, 0, steel, gold); // Side drive drum
+      b.addLimb([-0.14, 0.28, 0.72], [-0.28, 0.60, 0.54], 0.07, 0.055, 6, 0, 0, dark, hotTip, 2.0); // Left exhaust stack
+      b.addLimb([ 0.14, 0.28, 0.72], [ 0.28, 0.60, 0.54], 0.07, 0.055, 6, 0, 0, dark, hotTip, 2.0); // Right exhaust stack
+      b.addLimb([-0.18, 0.26, 0.98], [-0.18, 0.46, 1.18], 0.045, 0.045, 5, 0, 0, gold, gold); // Top guard rail L
+      b.addLimb([ 0.18, 0.26, 0.98], [ 0.18, 0.46, 1.18], 0.045, 0.045, 5, 0, 0, gold, gold); // Top guard rail R
+      b.addLimb([-0.18, 0.46, 1.18], [ 0.18, 0.46, 1.18], 0.045, 0.045, 5, 0, 0, gold, gold); // Top handle crossbar
+      // 3) Rear armored crimson/gold shroud with cooling louver ribs (leaves front/top/bottom chain visibly exposed!)
+      b.addBox(0, 0.10, 1.38, 0.24, 0.28, 0.78, red);
+      b.addBox(0, 0.25, 1.38, 0.26, 0.07, 0.74, gold);
+      for (const rz of [1.14, 1.38, 1.62]) {
+        b.addBox(0, 0.10, rz, 0.27, 0.20, 0.06, dark);
+      }
+      // 4) Recessed central steel guide-bar + rounded nose axle hub
+      b.addBox(0, 0.00, 1.78, 0.11, 0.32, 1.56, chrome);
+      b.addBox(0, 0.00, 1.98, 0.14, 0.10, 1.05, dark); // Guide-bar recessed tension slot
+      b.addLimb([-0.08, 0.00, 2.52], [0.08, 0.00, 2.52], 0.17, 0.17, 8, 0, 0, steel, gold); // Rounded nose tip core
       return b.build();
     });
+
+    // 8-Frame Phase-Baked Rotating Saw-Chain Belt + Spinning Nose/Rear Sprockets (1 single draw call, zero drift!)
+    const CHAIN_FRAMES = 8;
+    const sampleStadiumLoop = (u, zRear, zNose, r) => {
+      const straight = zNose - zRear;
+      const arcLen = Math.PI * r;
+      const perim = 2 * straight + 2 * arcLen;
+      let s = ((u % 1) + 1) % 1 * perim;
+      // Direction of chain travel: TOP runs forward (+Z), NOSE curves down, BOTTOM cuts backward (-Z), REAR curves up!
+      if (s < straight) {
+        return { z: zRear + s, y: r, tz: 1, ty: 0, nz: 0, ny: 1 };
+      }
+      s -= straight;
+      if (s < arcLen) {
+        const a = (s / arcLen) * Math.PI; // 0 (top) -> PI (bottom)
+        return { z: zNose + Math.sin(a) * r, y: Math.cos(a) * r, tz: Math.cos(a), ty: -Math.sin(a), nz: Math.sin(a), ny: Math.cos(a) };
+      }
+      s -= arcLen;
+      if (s < straight) {
+        return { z: zNose - s, y: -r, tz: -1, ty: 0, nz: 0, ny: -1 };
+      }
+      s -= straight;
+      const a = (s / arcLen) * Math.PI; // 0 (bottom) -> PI (top)
+      return { z: zRear - Math.sin(a) * r, y: -Math.cos(a) * r, tz: -Math.cos(a), ty: Math.sin(a), nz: -Math.sin(a), ny: -Math.cos(a) };
+    };
+
+    for (let fr = 0; fr < CHAIN_FRAMES; fr++) {
+      const phaseFrac = fr / CHAIN_FRAMES;
+      A.registerFactory(`mecha:chainsword_belt_${fr}`, () => {
+        const b = new MB();
+        const toothBase = [0.84, 0.88, 0.96];
+        const toothEdge = [1.00, 0.96, 0.85];
+        const N = 22;
+        const zRear = 1.00, zNose = 2.52, r = 0.19;
+        for (let i = 0; i < N; i++) {
+          const pt = sampleStadiumLoop((i + phaseFrac) / N, zRear, zNose, r);
+          // Skip rear teeth tucked deep inside engine casing
+          if (pt.z < 1.04 && pt.ny > -0.1) continue;
+          // Chain link plate + razor raked shark-tooth leaning in direction of chain travel!
+          const bx = 0;
+          const by = pt.y;
+          const bz = pt.z;
+          const tipY = by + pt.ny * 0.17 + pt.ty * 0.11;
+          const tipZ = bz + pt.nz * 0.17 + pt.tz * 0.11;
+          b.addBox(bx, by, bz, 0.16, 0.06, 0.08, dark);
+          b.addLimb([bx, by, bz], [bx, tipY, tipZ], 0.072, 0.012, 4, 0, 0, toothBase, toothEdge, 2.0);
+        }
+        // Spinning 6-cog front nose sprocket & rear drive gear rotating in exact sync with chain teeth!
+        const gearAng = phaseFrac * ((Math.PI * 2) / 6);
+        for (let c = 0; c < 6; c++) {
+          const a = gearAng + (c * Math.PI * 2) / 6;
+          const ca = Math.cos(a), sa = Math.sin(a);
+          b.addLimb([0, ca * 0.07, zNose + sa * 0.07], [0, ca * 0.21, zNose + sa * 0.21], 0.065, 0.035, 4, 0, 0, gold, toothEdge, 2.0);
+        }
+        return b.build();
+      });
+    }
     A.registerFactory('mecha:arm_laser', () => {
       const b = new MB();
       b.addBox(0, 0, 0.36, 0.44, 0.44, 0.92, armorL);
@@ -696,13 +780,76 @@
       b.addIcoBlob(0, 0, 2.22, 0.18, 0.18, 0.18, glow, 1.0, 2.0, 0.03, rng);
       return b.build();
     });
+    // Sculpted Warhammer Two-Handed Chain-Greataxe (Horizontal Crescent Saw-Head visible clearly from top-down!)
     A.registerFactory('mecha:2h_chainaxe', () => {
       const b = new MB();
-      b.addLimb([-1.35, 1.72, 0.95], [1.55, 1.92, 1.68], 0.13, 0.13, 6, 0, 0, gold, dark);
-      b.addBox(1.32, 1.96, 1.68, 0.34, 1.28, 1.05, red);
-      b.addBox(1.54, 1.96, 1.68, 0.14, 1.32, 1.08, gold, 0, 0, 2.0);
+      const chrome = [0.76, 0.80, 0.88];
+      const hotTip = [1.00, 0.50, 0.14];
+      // Twin-grip reinforced heavy axe haft extending forward to giant bearded saw-head
+      b.addLimb([-1.20, 1.72, 0.92], [1.20, 1.76, 1.04], 0.12, 0.12, 6, 0, 0, dark, gold);   // Cross-grip brace
+      b.addLimb([0.00, 1.74, 0.72],  [0.00, 1.78, 2.55], 0.15, 0.13, 6, 0, 0, dark, steel);  // Central forward haft
+      // Heavy Promethium Motor Housing + Twin Glowing Exhaust Pipes on the axe collar!
+      b.addBox(0.00, 1.86, 1.68, 0.58, 0.46, 0.64, dark);
+      b.addBox(0.00, 2.12, 1.68, 0.44, 0.10, 0.52, gold);
+      b.addLimb([-0.26, 2.04, 1.58], [-0.46, 2.42, 1.36], 0.08, 0.06, 6, 0, 0, dark, hotTip, 2.0);
+      b.addLimb([ 0.26, 2.04, 1.58], [ 0.46, 2.42, 1.36], 0.08, 0.06, 6, 0, 0, dark, hotTip, 2.0);
+      // Giant Crimson & Gold Armored Axe Cheek + Wide Horizontal Steel Guide Bar (XZ plane!)
+      b.addBox(0.00, 1.82, 2.26, 1.62, 0.26, 0.62, red);
+      b.addBox(0.00, 1.98, 2.24, 1.36, 0.09, 0.42, gold);
+      b.addBox(0.00, 1.80, 2.52, 2.02, 0.14, 0.52, chrome); // Wide exposed crescent steel guide bar!
+      // Exposed Left & Right Sprocket Axle Hubs
+      b.addLimb([-1.00, 1.70, 2.54], [-1.00, 1.92, 2.54], 0.22, 0.22, 8, 0, 0, steel, gold);
+      b.addLimb([ 1.00, 1.70, 2.54], [ 1.00, 1.92, 2.54], 0.22, 0.22, 8, 0, 0, steel, gold);
       return b.build();
     });
+    for (let fr = 0; fr < CHAIN_FRAMES; fr++) {
+      const phaseFrac = fr / CHAIN_FRAMES;
+      A.registerFactory(`mecha:2h_chainaxe_belt_${fr}`, () => {
+        const b = new MB();
+        const toothBase = [0.86, 0.90, 0.98];
+        const toothEdge = [1.00, 0.88, 0.62];
+        // Horizontal closed stadium loop in XZ plane around (-1.00..+1.00, z = 2.54, r = 0.28)
+        const N = 26;
+        const xL = -1.00, xR = 1.00, zC = 2.54, r = 0.28, yH = 1.80;
+        const straight = xR - xL;
+        const arcLen = Math.PI * r;
+        const perim = 2 * straight + 2 * arcLen;
+        for (let i = 0; i < N; i++) {
+          let s = (((i + phaseFrac) / N) % 1) * perim;
+          let px, pz, tx, tz, nx, nz;
+          if (s < straight) {
+            px = xL + s; pz = zC + r; tx = 1; tz = 0; nx = 0; nz = 1; // Front cutting edge racing left -> right!
+          } else if ((s -= straight) < arcLen) {
+            const a = (s / arcLen) * Math.PI;
+            px = xR + Math.sin(a) * r; pz = zC + Math.cos(a) * r;
+            tx = Math.cos(a); tz = -Math.sin(a); nx = Math.sin(a); nz = Math.cos(a);
+          } else if ((s -= arcLen) < straight) {
+            px = xR - s; pz = zC - r; tx = -1; tz = 0; nx = 0; nz = -1;
+          } else {
+            s -= straight;
+            const a = (s / arcLen) * Math.PI;
+            px = xL - Math.sin(a) * r; pz = zC - Math.cos(a) * r;
+            tx = -Math.cos(a); tz = Math.sin(a); nx = -Math.sin(a); nz = -Math.cos(a);
+          }
+          // Skip rear teeth inside armor cheek
+          if (nz < -0.3 && Math.abs(px) < 0.72) continue;
+          const tipX = px + nx * 0.22 + tx * 0.13;
+          const tipZ = pz + nz * 0.22 + tz * 0.13;
+          b.addBox(px, yH, pz, 0.10, 0.18, 0.10, dark);
+          b.addLimb([px, yH, pz], [tipX, yH, tipZ], 0.088, 0.014, 4, 0, 0, toothBase, toothEdge, 2.0);
+        }
+        // Spinning 6-cog left & right axe-head drive gears
+        const gearAng = phaseFrac * ((Math.PI * 2) / 6);
+        for (const gx of [xL, xR]) {
+          for (let c = 0; c < 6; c++) {
+            const a = gearAng + (c * Math.PI * 2) / 6;
+            const ca = Math.cos(a), sa = Math.sin(a);
+            b.addLimb([gx + ca * 0.08, yH + 0.06, zC + sa * 0.08], [gx + ca * 0.27, yH + 0.06, zC + sa * 0.27], 0.07, 0.035, 4, 0, 0, gold, toothEdge, 2.0);
+          }
+        }
+        return b.build();
+      });
+    }
     A.registerFactory('mecha:2h_railgun', () => {
       const b = new MB();
       b.addBox(0, 1.72, 1.22, 0.68, 0.52, 2.28, dark);
@@ -1205,14 +1352,14 @@
     arm_laser:      [0.00, 0.00, 2.16],
     arm_missile:    [0.00, 0.06, 1.02],
     arm_cannon:     [0.00, 0.00, 2.26],
-    arm_chainsword: [0.00, -0.05, 1.85],
+    arm_chainsword: [0.00, 0.00, 2.42],
     arm_claw:       [0.00, 0.00, 1.62],
     arm_shield:     [0.16, 0.00, 0.80],
   };
   const TWO_HAND_MUZZLE_SOCKETS = {
     '2h_flamer':   [0.00, 1.70, 2.92],
     '2h_railgun':  [0.00, 1.72, 3.92],
-    '2h_chainaxe': [0.80, 1.92, 1.68],
+    '2h_chainaxe': [0.00, 1.80, 2.72],
   };
   const BACK_MUZZLE_SOCKETS = {
     railcannon: [ 0.78, 2.66,  2.34],
@@ -1687,15 +1834,23 @@
       _host?.emitBurst?.(sx, sy, sz, 1.0, 0.58, 0.14, 6, 5.0);
       addCamShake?.(0.06);
     } else if (wpn.id === 'chainsword' || wpn.id === '2h_chainaxe') {
+      // Authentic Continuous SAWING (focused forward biting cone + intense grinding sparks along blade, NOT fake wide sword slashing!)
       const is2H = wpn.id === '2h_chainaxe';
-      const rad = (is2H ? 11.2 : 8.4) * Math.min(1.65, 0.72 + sc * 0.28) * Math.min(1.3, rangeMul);
-      const cosHalf = is2H ? -1.1 : 0.15;
-      WF.DataChannel.pushAttack(hero.x, hero.z, rad, dirX, dirZ, cosHalf, tickDmg * 3.0, is2H ? 1 : 0);
-      WF.Services.combat.onPlayerAttack({ x: hero.x, z: hero.z, dirX, dirZ, radius: rad, cosHalf, dmg: tickDmg * 1.35, attackType: is2H ? 'fire' : 'wind', enchantId: is2H ? 1 : 0, isCharged: false, impactForce: is2H ? 18000 : 10000 });
-      WF.Services.physics.applyImpulse(hero.x + dirX * 3.0, hero.z + dirZ * 3.0, rad * 0.85, is2H ? 18000 : 9500, 0.35, 'radial');
-      dynamicSkills.push({ kind: 'slash', x: hero.x, z: hero.z, baseYaw: aimYaw, arcRad: is2H ? Math.PI * 2 : 2.7, radius: rad * 0.92, swingSign: Math.random() < 0.5 ? 1 : -1, age: 0, maxAge: 0.16, rgb: is2H ? [1.0, 0.36, 0.10] : [1.0, 0.68, 0.22] });
-      _host?.emitBurst?.(sx, sy, sz, 1.0, 0.72, 0.22, 10, 5.0);
-      addCamShake?.(0.09);
+      const rad = (is2H ? 9.8 : 7.8) * Math.min(1.65, 0.72 + sc * 0.28) * Math.min(1.3, rangeMul);
+      const cosHalf = is2H ? 0.28 : 0.48;
+      const sawX = sx + mDirX * (0.9 * sc), sawZ = sz + mDirZ * (0.9 * sc);
+      WF.DataChannel.pushAttack(hero.x, hero.z, rad, mDirX, mDirZ, cosHalf, tickDmg * 3.4, is2H ? 1 : 0);
+      WF.Services.combat.onPlayerAttack({ x: hero.x, z: hero.z, dirX: mDirX, dirZ: mDirZ, radius: rad, cosHalf, dmg: tickDmg * 1.45, attackType: is2H ? 'fire' : 'wind', enchantId: is2H ? 1 : 0, isCharged: false, impactForce: is2H ? 14000 : 8200 });
+      WF.Services.physics.applyImpulse(sawX, sawZ, rad * 0.55, is2H ? 12000 : 7000, 0.28, 'radial');
+      // Continuous directional grinding spark showers flying off the spinning chain blade!
+      _host?.emitBurst?.(sx, sy, sz, 1.0, 0.78, 0.24, is2H ? 14 : 10, 7.5);
+      _host?.emitBurst?.(sawX, sy - 0.15 * sc, sawZ, 1.0, 0.48, 0.12, is2H ? 12 : 8, 9.0);
+      dynamicSkills.push({
+        kind: 'shockwave', elemId: 'fire', x: sawX, z: sawZ, vx: 0, vz: 0,
+        radius: 0.35 * sc, maxRadius: (is2H ? 2.4 : 1.7) * sc, strength: 10, heat: is2H ? 3.5 : 1.5, frost: 0, snow: 0,
+        falloff: 0.85, cKind: 1, age: 0, maxAge: 0.14, rgb: is2H ? [1.0, 0.46, 0.14] : [1.0, 0.78, 0.28],
+      });
+      addCamShake?.(0.065);
     } else if (wpn.id === 'gatling') {
       const spread = (Math.random() - 0.5) * 0.14 * spreadMul;
       const ca = Math.cos(spread), sa = Math.sin(spread);
@@ -2191,6 +2346,17 @@
     if (vegPlowCd > 0) vegPlowCd = Math.max(0, vegPlowCd - dt);
     if (lArmAnim > 0) lArmAnim = Math.max(0, lArmAnim - dt);
     if (rArmAnim > 0) rArmAnim = Math.max(0, rArmAnim - dt);
+
+    // Advance smooth variable-RPM chainsaw tooth-chain phases (idle chug -> blistering sawing RPM with spin-down inertia!)
+    const tickChainSpin = (cs, isRevving, isKick) => {
+      const targetRpm = isRevving ? 8.8 : isKick ? 5.6 : 1.45;
+      const rate = targetRpm > cs.rpm ? 14.0 : 4.5; // Fast throttle rev-up, mechanical flywheel spin-down!
+      cs.rpm += (targetRpm - cs.rpm) * Math.min(1, dt * rate);
+      cs.phase = (cs.phase + dt * cs.rpm) % 1024;
+    };
+    tickChainSpin(chainSpin.left,  handChan.left.active,  lArmAnim > 0);
+    tickChainSpin(chainSpin.right, handChan.right.active, rArmAnim > 0);
+    tickChainSpin(chainSpin.both,  handChan.both.active,  lArmAnim > 0 || rArmAnim > 0);
 
     if (status === 'dropping') {
       mechPos.y -= 42.0 * dt;
@@ -2793,12 +2959,25 @@
       const sw = Math.max(lArmAnim, rArmAnim);
       const is2HChain = twoH.id === '2h_chainaxe';
       const is2HChan = handChan.both.active;
+      // Channeling 2H Chain-Greataxe = braced forward SAWING thrust & grind (NOT wild spinning slash!)
       const swYaw = is2HChain
-        ? (is2HChan ? Math.sin(simTime * 11.5) * 0.68 : (sw > 0 ? Math.sin((sw / 0.34) * Math.PI) * 1.15 : 0))
+        ? (is2HChan ? Math.sin(simTime * 15.0) * 0.14 : (sw > 0 ? Math.sin((sw / 0.34) * Math.PI) * 1.15 : 0))
         : 0;
-      const swPitch = is2HChain ? -0.05 : (sw > 0 ? -Math.sin((sw / 0.34) * Math.PI) * 0.18 : 0);
-      const swRoll = (is2HChain && is2HChan) ? Math.sin(simTime * 54.0) * 0.06 : 0;
-      addPropDraw(A.get(`mecha:${twoH.id}`), makeModelMatrix(px, py, pz, yaw + swYaw, sc, sc, sc, swPitch, swRoll), flashCol, acc, wZero, castShad, useAlphaPass);
+      const swPitch = is2HChain
+        ? (is2HChan ? (0.06 + Math.sin(simTime * 21.0) * 0.05) : -0.04)
+        : (sw > 0 ? -Math.sin((sw / 0.34) * Math.PI) * 0.18 : 0);
+      const swRoll = (is2HChain && is2HChan) ? Math.sin(simTime * 68.0) * 0.048 : 0;
+      const fwd2H = (is2HChain && is2HChan) ? (0.36 + Math.sin(simTime * 24.0) * 0.14) * sc : 0;
+      const mat2H = makeModelMatrix(px + sy * fwd2H, py, pz + cy * fwd2H, yaw + swYaw, sc, sc, sc, swPitch, swRoll);
+      addPropDraw(A.get(`mecha:${twoH.id}`), mat2H, flashCol, acc, wZero, castShad, useAlphaPass);
+      if (is2HChain) {
+        const bFr = Math.floor(chainSpin.both.phase * 8) & 7;
+        const beltM = A.get(`mecha:2h_chainaxe_belt_${bFr}`);
+        if (beltM) {
+          const revAcc = is2HChan ? [1.0, 0.48, 0.12, 1.0] : [0.85, 0.88, 0.96, 0.45];
+          addPropDraw(beltM, mat2H, is2HChan ? [1.18, 0.96, 0.82, 1.0] : flashCol, revAcc, wZero, castShad, useAlphaPass);
+        }
+      }
     } else {
       const sideOff = (T.armOff || 1.16) * sc;
       const armY = py + 1.88 * sc;
@@ -2811,17 +2990,18 @@
         const walkSw = Math.sin(walkPhase) * 0.14 * moveNorm * sideSign;
         if (wpnId === 'chainsword') {
           if (isChan) {
+            // Authentic SAWING pose: thrust firmly forward & inward toward target, rapid reciprocating push-pull + diesel motor rumble!
             return {
-              aYaw: Math.sin(simTime * 12.5) * 0.52 * sideSign,
-              aPitch: -0.06,
-              aRoll: Math.sin(simTime * 58.0) * 0.055 + 0.18 * sideSign,
-              fwdOff: (0.14 + Math.sin(simTime * 22.0) * 0.12) * sc,
+              aYaw: -0.22 * sideSign + Math.sin(simTime * 19.0) * 0.045,
+              aPitch: 0.06 + Math.sin(simTime * 21.0) * 0.065,
+              aRoll: 0.48 * sideSign + Math.sin(simTime * 74.0) * 0.05,
+              fwdOff: (0.46 + Math.sin(simTime * 26.0) * 0.14) * sc,
             };
           }
           return {
             aYaw: (kick > 0 ? (-0.75 + kick * 1.50) * sideSign : 0),
-            aPitch: -0.06 + walkSw * 0.5,
-            aRoll: kick * 0.38 * sideSign,
+            aPitch: -0.04 + walkSw * 0.5,
+            aRoll: (0.28 + kick * 0.32) * sideSign, // Slight tactical roll so top-down view always sees the spinning teeth!
             fwdOff: kick * 0.25 * sc,
           };
         }
@@ -2832,13 +3012,25 @@
         return { aYaw: 0, aPitch: -kick * 0.22 + walkSw * 0.55, aRoll: revRoll, fwdOff: -kick * 0.16 * sc };
       };
 
+      const drawChainswordBelt = (mat, cs, isRev) => {
+        const bFr = Math.floor(cs.phase * 8) & 7;
+        const beltM = A.get(`mecha:chainsword_belt_${bFr}`);
+        if (!beltM) return;
+        const revAcc = isRev ? [1.0, 0.52, 0.14, 1.0] : [0.85, 0.90, 0.98, 0.45];
+        addPropDraw(beltM, mat, isRev ? [1.18, 0.98, 0.84, 1.0] : flashCol, revAcc, wZero, castShad, useAlphaPass);
+      };
+
       if (LA) {
         const lp = calcArmPose(LA.id, -1, lKick, handChan.left.active);
-        addPropDraw(A.get(armMeshId(LA)), makeModelMatrix(lx + sy * lp.fwdOff, armY, lz + cy * lp.fwdOff, yaw + lp.aYaw, sc, sc, sc, lp.aPitch, lp.aRoll), flashCol, acc, wZero, castShad, useAlphaPass);
+        const lMat = makeModelMatrix(lx + sy * lp.fwdOff, armY, lz + cy * lp.fwdOff, yaw + lp.aYaw, sc, sc, sc, lp.aPitch, lp.aRoll);
+        addPropDraw(A.get(armMeshId(LA)), lMat, flashCol, acc, wZero, castShad, useAlphaPass);
+        if (LA.id === 'chainsword') drawChainswordBelt(lMat, chainSpin.left, handChan.left.active);
       }
       if (RA) {
         const rp = calcArmPose(RA.id,  1, rKick, handChan.right.active);
-        addPropDraw(A.get(armMeshId(RA)), makeModelMatrix(rx + sy * rp.fwdOff, armY, rz + cy * rp.fwdOff, yaw + rp.aYaw, sc, sc, sc, rp.aPitch, rp.aRoll), flashCol, acc, wZero, castShad, useAlphaPass);
+        const rMat = makeModelMatrix(rx + sy * rp.fwdOff, armY, rz + cy * rp.fwdOff, yaw + rp.aYaw, sc, sc, sc, rp.aPitch, rp.aRoll);
+        addPropDraw(A.get(armMeshId(RA)), rMat, flashCol, acc, wZero, castShad, useAlphaPass);
+        if (RA.id === 'chainsword') drawChainswordBelt(rMat, chainSpin.right, handChan.right.active);
       }
     }
   }
