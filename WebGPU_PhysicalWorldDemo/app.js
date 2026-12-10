@@ -2658,12 +2658,19 @@
 
     if (WF.Mecha?.isPiloting?.()) {
       const mechaKey = e.code === 'Space' ? 'space' : k;
-      if (e.code === 'Space') e.preventDefault();
-      const aimX = pointer.valid ? pointer.worldX : (hero.x + Math.sin(hero.yaw) * 14);
-      const aimZ = pointer.valid ? pointer.worldZ : (hero.z + Math.cos(hero.yaw) * 14);
-      if (WF.Mecha.handleKeydown?.(mechaKey, aimX, aimZ, makePluginActionCtx())) {
-        renderSkillBar();
-        return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        keys['space'] = true;
+      }
+      if (!e.repeat) {
+        const aimX = pointer.valid ? pointer.worldX : (hero.x + Math.sin(hero.yaw) * 14);
+        const aimZ = pointer.valid ? pointer.worldZ : (hero.z + Math.cos(hero.yaw) * 14);
+        if (WF.Mecha.handleKeydown?.(mechaKey, aimX, aimZ, makePluginActionCtx())) {
+          renderSkillBar();
+          return;
+        }
+      } else if (e.code === 'Space') {
+        return; // Hold-to-fly / Hold-to-boost / Hold-to-cool handled smoothly every frame in WF.Mecha.update!
       }
     }
 
@@ -2684,10 +2691,10 @@
     else if (e.key === 'Escape') { closeAllPopovers(); }
     else if (e.code === 'Space') {
       e.preventDefault();
-      // Normal Mecha have NO free Spacebar thruster-glide dash unless equipped with a propulsion module (Wings/Hover/Mod Dash);
-      // otherwise Space stays free as a customizable Mecha hotkey slot! Human on foot keeps normal dodge-dash.
-      if (WF.Mecha?.isPiloting?.() && !WF.Mecha.hasThrusterDash?.()) {
-        return;
+      keys['space'] = true;
+      // While piloting Mecha, Space drives the bound Back Hardpoint (handled above) or Hover/Mod onDash chassis!
+      if (WF.Mecha?.isPiloting?.()) {
+        if (!WF.Mecha.hasChassisDash?.()) return;
       }
       // Pure Input Intent ONLY — CharacterController decides dash physics & whether dash interrupts casting!
       const dx = pointer.worldX - hero.x, dz = pointer.worldZ - hero.z;
@@ -2697,7 +2704,10 @@
       pendingDashIntent.dirZ = dz / len;
     }
   });
-  window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+  window.addEventListener('keyup', (e) => {
+    keys[e.key.toLowerCase()] = false;
+    if (e.code === 'Space') keys['space'] = false;
+  });
 
   function updatePointerNDC(e) {
     const rect = canvas.getBoundingClientRect();
@@ -3592,7 +3602,7 @@
     // Update Equipment Custom Behavior Hooks (onTick / onMove e.g. Flame-Walker Boots fire trail!) & 3D Loot Drops!
     WF.Equipment?.update?.(dt, heroSpeed, hostAPI);
     WF.Loot?.update?.(dt, { hero, gwDirX, gwDirZ, windSpeed: state.windSpeed });
-    WF.Registry.updateAll(dt, { hero, state, gwDirX, gwDirZ, windSpeed: state.windSpeed, simTime });
+    WF.Registry.updateAll(dt, { hero, state, keys, gwDirX, gwDirZ, windSpeed: state.windSpeed, simTime });
 
     // Update Optional Hot-Pluggable Monsters Module (AI, Boss Mechanics, Ragdolls & Monster Skill Emitters!)
     WF.Monsters?.update?.({

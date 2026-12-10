@@ -344,6 +344,8 @@
     const layout = getActiveLayout() || layouts.get('tier_medium');
     const L = M.getLeg(), T = M.getTorso(), C = M.getCore();
     const twoH = M.getTwoHand(), LA = M.getLArm(), RA = M.getRArm();
+    const LS = M.getLShoulder ? M.getLShoulder() : null;
+    const RS = M.getRShoulder ? M.getRShoulder() : null;
     const status = M.getStatus();
     const tons = M.getTotalMassTons();
     const usedSlots = M.getUsedSlots();
@@ -394,11 +396,11 @@
     body.querySelector('#mc-act-board').onclick = () => M.handleInteractOrSummon();
     body.querySelector('#mc-act-eject').onclick = () => M.ejectAndDetonate();
 
-    renderPaperdollPane(body.querySelector('#mc-doll-pane'), layout, M, { L, T, C, twoH, LA, RA, cds });
+    renderPaperdollPane(body.querySelector('#mc-doll-pane'), layout, M, { L, T, C, twoH, LA, RA, LS, RS, cds });
     if (uiMode === 'assembly') {
-      renderWarehousePane(body.querySelector('#mc-right-pane'), M, { L, T, C, twoH, LA, RA, usedSlots });
+      renderWarehousePane(body.querySelector('#mc-right-pane'), M, { L, T, C, twoH, LA, RA, LS, RS, usedSlots });
     } else {
-      renderOperateSidePane(body.querySelector('#mc-right-pane'), M, { L, T, C, cds, heatPct, ov });
+      renderOperateSidePane(body.querySelector('#mc-right-pane'), M, { L, T, C, LS, RS, cds, heatPct, ov });
     }
 
     // Restore scroll positions cleanly after DOM update!
@@ -422,7 +424,8 @@
         if (!raw.partId) return;
         const okMatch =
           acceptSlot === raw.slot ||
-          ((acceptSlot === 'larm' || acceptSlot === 'rarm') && raw.slot === 'arms');
+          ((acceptSlot === 'larm' || acceptSlot === 'rarm') && raw.slot === 'arms') ||
+          ((acceptSlot === 'lshoulder' || acceptSlot === 'rshoulder') && raw.slot === 'shoulder');
         if (!okMatch) {
           _host?.showToast?.(`⚠️ 部件类型不匹配，无法拖入此槽位！`);
           return;
@@ -433,7 +436,7 @@
   }
 
   function renderPaperdollPane(pane, layout, M, ctx) {
-    const { L, T, C, twoH, LA, RA, cds } = ctx;
+    const { L, T, C, twoH, LA, RA, LS, RS, cds } = ctx;
     const isOp = uiMode === 'operate';
     const isPilot = M.isPiloting();
 
@@ -473,7 +476,9 @@
       if (!isOp && opts.dropSlot) {
         bindDropZone(card, opts.dropSlot, opts.insertIdx ?? -1);
         card.addEventListener('click', () => {
-          warehouseTab = (opts.dropSlot === 'larm' || opts.dropSlot === 'rarm') ? 'arms' : opts.dropSlot;
+          warehouseTab = (opts.dropSlot === 'larm' || opts.dropSlot === 'rarm') ? 'arms'
+            : (opts.dropSlot === 'lshoulder' || opts.dropSlot === 'rshoulder') ? 'shoulder'
+            : opts.dropSlot;
           render();
         });
       }
@@ -511,9 +516,19 @@
     const rightCol = document.createElement('div');
     rightCol.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
 
-    // Left Column: Torso (Mandatory) + Left Arm (Optional)
+    // Left Column: Left Shoulder (Optional) + Torso (Mandatory) + Left Arm (Optional)
     leftCol.appendChild(mkSlot({
-      label: '躯干 [5技]', req: true, dropSlot: 'torso', opAction: 'torso',
+      label: '左肩挂载', empty: !LS, canUnequip: true, dropSlot: 'lshoulder', opAction: 'lshoulder',
+      iconHtml: LS ? iconMarkup(LS, LS.icon || '🎯', 15) : '',
+      value: LS ? LS.name.replace(/^[^一-龥A-Za-z0-9]+/, '').slice(0, 7) : '空肩槽 (拖入)',
+      title: LS ? `${LS.name} — ${LS.desc}` : '左肩未挂载肩部武器（可从肩部仓拖入）',
+      bindKey: true, bindAction: 'lshoulder', cd: cds.lshoulder || 0,
+      onUnequip: () => M.unequipPart('lshoulder'),
+      onFire: () => { const a = makeOperateAimCtx(); M.triggerAction('lshoulder', a.tx, a.tz, a.actCtx); },
+    }));
+
+    leftCol.appendChild(mkSlot({
+      label: '躯干 [E技]', req: true, dropSlot: 'torso', opAction: 'torso',
       iconHtml: iconMarkup(T, T.skillIcon || '⚙️', 16),
       value: isOp ? `${T.skillName}` : T.name.slice(0, 9),
       title: `${T.name} — ${T.skillDesc}`,
@@ -545,7 +560,17 @@
       title: `${L.name} — ${L.passive}`,
     }));
 
-    // Right Column: Core (Mandatory) + Right Arm (Optional)
+    // Right Column: Right Shoulder (Optional) + Core (Mandatory) + Right Arm (Optional)
+    rightCol.appendChild(mkSlot({
+      label: '右肩挂载', empty: !RS, canUnequip: true, dropSlot: 'rshoulder', opAction: 'rshoulder',
+      iconHtml: RS ? iconMarkup(RS, RS.icon || '⚡', 15) : '',
+      value: RS ? RS.name.replace(/^[^一-龥A-Za-z0-9]+/, '').slice(0, 7) : '空肩槽 (拖入)',
+      title: RS ? `${RS.name} — ${RS.desc}` : '右肩未挂载肩部武器（可从肩部仓拖入）',
+      bindKey: true, bindAction: 'rshoulder', cd: cds.rshoulder || 0,
+      onUnequip: () => M.unequipPart('rshoulder'),
+      onFire: () => { const a = makeOperateAimCtx(); M.triggerAction('rshoulder', a.tx, a.tz, a.actCtx); },
+    }));
+
     rightCol.appendChild(mkSlot({
       label: '动力核心', req: true, dropSlot: 'core', opAction: 'core',
       iconHtml: iconMarkup(C, '⚡', 16),
@@ -571,7 +596,7 @@
     // Individual Back Hardpoint Slots (#1 .. #N) — Each fires independently & supports drag-drop!
     const backHeader = document.createElement('div');
     backHeader.style.cssText = 'display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#ffe4a8;font-weight:700;margin-top:2px;';
-    backHeader.innerHTML = `<span>🎯 独立背部挂点槽位（已占 ${M.getUsedSlots()} / ${T.slots} 槽 · 每个附件独立冷却与发射）</span>`;
+    backHeader.innerHTML = `<span>🚀 背部挂点（已占 ${M.getUsedSlots()} / ${T.slots} 槽 · #1主背槽默认 [SPACE] 驱动：按住飞行/推进/散热）</span>`;
     pane.appendChild(backHeader);
 
     const backGrid = document.createElement('div');
@@ -583,7 +608,7 @@
       if (!bp) return;
       const droneBadge = (bpId === 'dronebay' && cds.droneHunt > 0) ? `📡 猎杀 ${cds.droneHunt.toFixed(1)}s` : '';
       backGrid.appendChild(mkSlot({
-        label: `背槽 #${idx + 1} (${bp.slots}槽)`,
+        label: idx === 0 ? `主背槽 #1 (${bp.slots}槽)` : `背槽 #${idx + 1} (${bp.slots}槽)`,
         dropSlot: 'back', insertIdx: idx, canUnequip: true, opAction: `back:${bpId}`,
         iconHtml: iconMarkup(bp, bp.icon || '🎯', 15),
         value: bp.name.replace(/^[^一-龥A-Za-z0-9]+/, '').slice(0, 7),
@@ -609,13 +634,14 @@
   }
 
   function renderWarehousePane(pane, M, ctx) {
-    const { L, T, C, twoH, LA, RA, usedSlots } = ctx;
+    const { L, T, C, twoH, LA, RA, LS, RS, usedSlots } = ctx;
     const TABS = [
-      { id: 'legs',  label: '🦶 底盘' },
-      { id: 'torso', label: '🛡️ 躯干' },
-      { id: 'core',  label: '⚡ 核心' },
-      { id: 'arms',  label: '⚔️ 臂载' },
-      { id: 'back',  label: '🎯 背部' },
+      { id: 'legs',     label: '🦶 底盘' },
+      { id: 'torso',    label: '🛡️ 躯干' },
+      { id: 'core',     label: '⚡ 核心' },
+      { id: 'shoulder', label: '🎯 肩部' },
+      { id: 'arms',     label: '⚔️ 臂载' },
+      { id: 'back',     label: '🪽 背部' },
     ];
     pane.innerHTML = `
       <div style="font-size:11.5px;font-weight:700;color:#ffe4a8;">📦 机甲部件仓库（拖拽至纸娃娃 / 双击自动装备）</div>
@@ -653,6 +679,11 @@
           <button type="button" class="btn active" id="mc-insp-eq-l" style="padding:4px 8px;font-size:11px;">⬅️ 装至左臂</button>
           <button type="button" class="btn active" id="mc-insp-eq-r" style="padding:4px 8px;font-size:11px;">➡️ 装至右臂</button>
         `;
+      } else if (slot === 'shoulder') {
+        btns = `
+          <button type="button" class="btn active" id="mc-insp-sh-l" style="padding:4px 8px;font-size:11px;">⬅️ 装至左肩</button>
+          <button type="button" class="btn active" id="mc-insp-sh-r" style="padding:4px 8px;font-size:11px;">➡️ 装至右肩</button>
+        `;
       }
       insp.innerHTML = `
         <div style="color:#ffe4a8;font-weight:700;margin-bottom:3px;">${selObj.name}</div>
@@ -662,6 +693,8 @@
       insp.querySelector('#mc-insp-eq')?.addEventListener('click', () => { M.equipPart(slot, selObj.id); selectedPart = null; });
       insp.querySelector('#mc-insp-eq-l')?.addEventListener('click', () => { M.equipPart('larm', selObj.id); selectedPart = null; });
       insp.querySelector('#mc-insp-eq-r')?.addEventListener('click', () => { M.equipPart('rarm', selObj.id); selectedPart = null; });
+      insp.querySelector('#mc-insp-sh-l')?.addEventListener('click', () => { M.equipPart('lshoulder', selObj.id); selectedPart = null; });
+      insp.querySelector('#mc-insp-sh-r')?.addEventListener('click', () => { M.equipPart('rshoulder', selObj.id); selectedPart = null; });
     };
 
     items.forEach((p) => {
@@ -669,6 +702,7 @@
         (warehouseTab === 'legs' && L.id === p.id) ||
         (warehouseTab === 'torso' && T.id === p.id) ||
         (warehouseTab === 'core' && C.id === p.id) ||
+        (warehouseTab === 'shoulder' && (LS?.id === p.id || RS?.id === p.id)) ||
         (warehouseTab === 'back' && M.loadout.back.includes(p.id)) ||
         (warehouseTab === 'arms' && (twoH?.id === p.id || LA?.id === p.id || RA?.id === p.id));
       const isSel = selectedPart && selectedPart.slot === warehouseTab && selectedPart.id === p.id;
@@ -679,7 +713,8 @@
       row.draggable = true;
       row.title = '单击查看属性 · 拖拽到左侧纸娃娃对应槽位 · 双击自动装备';
 
-      const subBadge = warehouseTab === 'back' ? `${p.slots}槽`
+      const subBadge = warehouseTab === 'back' ? `${p.slots}槽${p.holdMode ? '·按住' : ''}`
+        : warehouseTab === 'shoulder' ? `左/右肩·${p.cd || 3}s`
         : warehouseTab === 'torso' ? `${p.tier}·${p.slots}槽`
         : warehouseTab === 'arms' ? RULE[p.handRule] || '通用'
         : warehouseTab === 'legs' ? `${p.spd}m/s`
@@ -764,6 +799,8 @@
 
     const layout = getActiveLayout() || layouts.get('tier_medium');
     const twoH = M.getTwoHand(), LA = M.getLArm(), RA = M.getRArm();
+    const LS = M.getLShoulder ? M.getLShoulder() : null;
+    const RS = M.getRShoulder ? M.getRShoulder() : null;
     const C = M.getCore(), T = M.getTorso();
     const ov = M.isOverheated();
     const cds = M.getCooldowns();
@@ -785,18 +822,40 @@
       },
     ];
 
-    // Add EVERY equipped Back Attachment as its OWN independent button with its OWN bound key!
+    // Add Independent Left & Right Shoulder Hardpoint Buttons ([1] / [2] by default!)
+    if (LS) {
+      const lk = (M.keybinds.lshoulder || '1').toUpperCase();
+      slots.push({
+        action: 'lshoulder', key: lk,
+        icon: iconMarkup(LS, LS.icon || '🎯', 20),
+        name: `左肩:${LS.name.replace(/^[^一-龥A-Za-z0-9]+/, '').slice(0, 3)}`,
+        col: ov ? '#ff3b5c' : '#ffad42',
+        desc: `按 [${lk}] 发射左肩【${LS.name}】`,
+      });
+    }
+    if (RS) {
+      const rk = (M.keybinds.rshoulder || '2').toUpperCase();
+      slots.push({
+        action: 'rshoulder', key: rk,
+        icon: iconMarkup(RS, RS.icon || '⚡', 20),
+        name: `右肩:${RS.name.replace(/^[^一-龥A-Za-z0-9]+/, '').slice(0, 3)}`,
+        col: ov ? '#ff3b5c' : '#56f0ff',
+        desc: `按 [${rk}] 发射右肩【${RS.name}】`,
+      });
+    }
+
+    // Add EVERY equipped Back Attachment as its OWN independent button (back_0 defaults to [SPACE]!)
     M.loadout.back.forEach((bpId, idx) => {
       const bp = M.parts.back.find((b) => b.id === bpId);
       if (!bp) return;
-      const bk = (M.keybinds[`back_${idx}`] || `${idx + 1}`).toUpperCase();
+      const bk = (M.keybinds[`back_${idx}`] || (idx === 0 ? 'SPACE' : `${idx + 2}`)).toUpperCase();
       slots.push({
         action: `back:${bpId}`,
         key: bk,
-        icon: iconMarkup(bp, bp.icon || '🎯', 20),
+        icon: iconMarkup(bp, bp.icon || '🚀', 20),
         name: bp.name.replace(/^[^一-龥A-Za-z0-9]+/, '').slice(0, 4),
-        col: ov ? '#ff3b5c' : layout.accent,
-        desc: `按 [${bk}] 独立激活【${bp.name}】`,
+        col: (ov && bpId !== 'radiator') ? '#ff3b5c' : layout.accent,
+        desc: `按${bp.holdMode ? '住' : ''} [${bk}] 激活背部【${bp.name}】`,
       });
     });
 
@@ -872,10 +931,25 @@
     if (action === 'torso') {
       return { cd: cds.torso, maxCd: cds.torsoMax || 11.0, act: cds.torsoActive, maxAct: cds.torsoActiveMax || 5.0 };
     }
+    if (action === 'lshoulder') {
+      return { cd: cds.lshoulder || 0, maxCd: cds.lshoulderMax || 3.0, act: 0, maxAct: 1 };
+    }
+    if (action === 'rshoulder') {
+      return { cd: cds.rshoulder || 0, maxCd: cds.rshoulderMax || 3.0, act: 0, maxAct: 1 };
+    }
     if (action && action.startsWith('back:')) {
       const bpId = action.slice(5);
       const cd = cds.back?.[bpId] || 0;
       const maxCd = cds.backMax?.[bpId] || 3.0;
+      if (bpId === 'wings' && (cds.isFlightActive || (cds.flightAlt || 0) > 0.15)) {
+        return { cd: 0, maxCd: 1, act: cds.flightAlt || 0.5, maxAct: 5.0 };
+      }
+      if (bpId === 'thruster' && cds.isThrusterBoosting) {
+        return { cd: 0, maxCd: 1, act: 1, maxAct: 1 };
+      }
+      if (bpId === 'radiator' && cds.isFanSpinningMax) {
+        return { cd: 0, maxCd: 1, act: 1, maxAct: 1 };
+      }
       const act = bpId === 'dronebay' ? cds.droneHunt : 0;
       const maxAct = bpId === 'dronebay' ? (cds.droneHuntMax || 8.5) : 1;
       return { cd, maxCd, act, maxAct };
@@ -952,11 +1026,18 @@
         const coreK = (M.keybinds.core || 'r').toUpperCase();
         const torsoK = (M.keybinds.torso || 'e').toUpperCase();
         const ejectK = (M.keybinds.eject || 'x').toUpperCase();
+        const bk0 = (M.keybinds.back_0 || 'space').toUpperCase();
+        const lsK = (M.keybinds.lshoulder || '1').toUpperCase();
+        const rsK = (M.keybinds.rshoulder || '2').toUpperCase();
         const heatTxt = ov
           ? `🔥 过热锁死 ${M.getOverheatTimer().toFixed(1)}s (按 [${coreK}] 急冷)`
           : `🔥热量 ${heatPct}% (${Math.round(M.getHeat())}/${M.getMaxHeat()})`;
+        const mobTxt = (cds.flightAlt || 0) > 0.2 ? ` ｜ 🪽飞行高度 ${cds.flightAlt.toFixed(1)}m`
+          : cds.isThrusterBoosting ? ` ｜ 🔥矢量超速推进中`
+          : cds.isFanSpinningMax ? ` ｜ 🌀涡轮极速散热中`
+          : '';
         const droneTxt = cds.droneHunt > 0 ? ` ｜ 📡无人机猎杀 ${cds.droneHunt.toFixed(1)}s` : '';
-        skillDescEl.textContent = `🤖 [${layout.badge}] LMB/RMB双臂 · [1-${Math.max(1, M.loadout.back.length)}]各背部附件独立释放 · [${torsoK}]${T.skillName} · [${coreK}]${C.activeName} · [${ejectK}]弹射 ｜ ${heatTxt}${droneTxt}`;
+        skillDescEl.textContent = `🤖 [${layout.badge}] LMB/RMB双臂 · [${lsK}/${rsK}]左右肩 · [${bk0}]主背槽 · [${torsoK}]${T.skillName} · [${coreK}]${C.activeName} · [${ejectK}]弹射 ｜ ${heatTxt}${mobTxt}${droneTxt}`;
       }
     }
 

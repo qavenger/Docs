@@ -96,6 +96,7 @@
             scale: r.sc,
             massKg: (r.tons || 11.0) * 1000,
             walkSpeed: r.walkSpeed || 11.8,
+            flightAlt: r.flightAlt || 0,
             isThrusterGlide: !!r.isThrusterGlide,
             onPlant: (foot, worldPos) => {
               r.host?.emitBurst?.(worldPos[0], worldPos[1] + 0.18, worldPos[2], 0.50, 0.94, 1.0, 4, 3.4);

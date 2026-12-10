@@ -277,6 +277,7 @@
         scale = 1.0,
         massKg = 75,
         walkSpeed = 9.5,
+        flightAlt = 0,
         isThrusterGlide = false,
         isDashing = false,
         groundYFn,
@@ -311,10 +312,10 @@
         }
       }
 
-      // 0. Thruster-Glide / Special Mobility Boost Stance:
-      // ONLY triggered when a thruster/propulsion attachment (e.g. Seraphim Wings, Hover, Mod Dash) or Human Dodge is actively boosting!
+      // 0. Thruster-Glide / Aerial Flight Stance:
+      // ONLY triggered when a thruster/flight attachment (Seraphim Wings flight, Vector Thruster boost, Hover, Mod Dash) or Human Dodge is actively boosting!
       // Regular walking & Shift sprinting NEVER slide — legs always step cleanly on the ground!
-      const dashMode = !!(isThrusterGlide || isDashing);
+      const dashMode = !!(isThrusterGlide || isDashing || flightAlt > 0.18);
       if (dashMode) {
         stompPauseTimer = 0;
         const mvYaw = speed > 0.5 ? Math.atan2(vx, vz) : yaw;
@@ -339,11 +340,11 @@
             hoverH = (f.group === 0 ? 0.14 : 0.24) * sc;
           }
           const g = sampleGround(tx, tz, groundYFn);
-          // Velocity feed-forward eliminates steady-state lag completely even at 44 m/s boost!
+          // Velocity feed-forward eliminates steady-state lag completely even at 44 m/s boost or mid-air flight!
           f.worldPos[0] += vx * safeDt;
           f.worldPos[2] += vz * safeDt;
           f.worldPos[0] += (tx - f.worldPos[0]) * blend;
-          f.worldPos[1] += (g.y + hoverH - f.worldPos[1]) * blend;
+          f.worldPos[1] += (g.y + flightAlt + hoverH - f.worldPos[1]) * blend;
           f.worldPos[2] += (tz - f.worldPos[2]) * blend;
           f.worldYaw += wrapAngle(mvYaw + f.yawOffset - f.worldYaw) * blend;
           f.groundNormal[0] = 0;
@@ -370,9 +371,10 @@
         };
       }
 
-      // Predictive lookahead: heavy colossi reach MUCH further ahead per stride so cadence stays slow & weighty!
-      const effVelLead = velLead * (1.0 + (scalePow - 1.0) * 0.65 + heaviness * 0.68);
-      const maxLead = maxLeadBase * sc * (1.0 + heaviness * 0.48);
+      // Predictive lookahead: proportional to leg length (sc) so heavy Mecha NEVER do awkward wide splits!
+      // Heaviness slows cadence & deepens stomp pause without over-stretching stride width beyond leg geometry.
+      const effVelLead = velLead * (1.0 + (scalePow - 1.0) * 0.42 + heaviness * 0.18);
+      const maxLead = maxLeadBase * sc * (1.0 + heaviness * 0.14);
       let leadX = vx * effVelLead;
       let leadZ = vz * effVelLead;
       const leadLen = Math.hypot(leadX, leadZ);
@@ -380,13 +382,13 @@
         leadX = (leadX / leadLen) * maxLead;
         leadZ = (leadZ / leadLen) * maxLead;
       }
-      const predYaw = yaw + clamp(yawVel * angLead * (1.0 + heaviness * 0.45), -0.58, 0.58);
+      const predYaw = yaw + clamp(yawVel * angLead * (1.0 + heaviness * 0.35), -0.58, 0.58);
       const pCy = Math.cos(predYaw), pSy = Math.sin(predYaw);
       const yCy = Math.cos(yaw), ySy = Math.sin(yaw);
-      const stepDist = stepDistBase * sc * (1.0 + heaviness * 0.44);
-      const settleDist = settleDistBase * sc * (1.0 + heaviness * 0.25);
-      // Generous max-lag leash: ALWAYS larger than full heavy stride span so normal walking NEVER gets cut short!
-      const maxFootLag = Math.max(stepDist * 1.48, maxFootLagBase * sc * (1.0 + heaviness * 0.48));
+      const stepDist = stepDistBase * sc * (1.0 + heaviness * 0.12);
+      const settleDist = settleDistBase * sc * (1.0 + heaviness * 0.15);
+      // Generous max-lag leash: larger than full stride span so normal walking NEVER gets cut short!
+      const maxFootLag = Math.max(stepDist * 1.48, maxFootLagBase * sc * (1.0 + heaviness * 0.18));
       const isSprinting = speed > Math.max(3.0, walkSpeed * 1.12);
 
       // 1. Compute ideal ground-projected target for every foot

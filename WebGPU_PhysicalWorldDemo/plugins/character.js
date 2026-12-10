@@ -208,7 +208,8 @@
       }
 
       const allowSprint = intent.sprintHeld && !sc.active && !anyAttackHold;
-      const maxSpd = effective.moveSpeed * (allowSprint ? effective.sprintMult : 1.0) * activeMoveMult;
+      const mechaBoostMul = WF.Mecha?.getLiveSpeedMult ? WF.Mecha.getLiveSpeedMult() : 1.0;
+      const maxSpd = effective.moveSpeed * Math.max(allowSprint ? effective.sprintMult : 1.0, mechaBoostMul) * activeMoveMult;
 
       if (activeMoveMult <= 0.005) {
         const brake = Math.max(3.2, effective.decelRate * 1.4);
@@ -390,10 +391,13 @@
 
     hero.x += hero.vx * dt;
     hero.z += hero.vz * dt;
-    const collRad = effective.massKg >= 8000 ? 1.85 : effective.massKg >= 2000 ? 1.25 : 0.88;
-    const hObs = resolveObstacleCircle(hero.x, hero.z, collRad, hero.vx, hero.vz, 0.0);
-    if (hObs.hit) {
-      hero.x = hObs.x; hero.z = hObs.z; hero.vx = hObs.vx; hero.vz = hObs.vz;
+    const isAirborneFly = !!(WF.Mecha?.isFlying?.());
+    if (!isAirborneFly) {
+      const collRad = effective.massKg >= 8000 ? 1.85 : effective.massKg >= 2000 ? 1.25 : 0.88;
+      const hObs = resolveObstacleCircle(hero.x, hero.z, collRad, hero.vx, hero.vz, 0.0);
+      if (hObs.hit) {
+        hero.x = hObs.x; hero.z = hObs.z; hero.vx = hObs.vx; hero.vz = hObs.vz;
+      }
     }
 
     return {
