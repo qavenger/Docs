@@ -175,6 +175,7 @@
     const maxLeadBase = cfg.maxLead ?? 0.56;
     const angLead = cfg.angLead ?? 0.18;
     const maxPelvisDropBase = cfg.maxPelvisDrop ?? 0.34;
+    const maxFootLagBase = cfg.maxFootLag ?? (syncGroup ? 1.45 : 1.02);
 
     let initialized = false;
     let pelvisDrop = 0;
@@ -275,6 +276,7 @@
         yawVel = 0,
         scale = 1.0,
         massKg = 75,
+        isDashing = false,
         groundYFn,
         onPlant,
       } = state;
@@ -307,6 +309,65 @@
         }
       }
 
+      // 0. Thruster-Dash / Boost-Glide Stance (Spacebar Dash or ultra-high boost speed):
+      // Legs tuck cleanly into an athletic jet-boost stance beneath the chassis instead of dragging behind!
+      const boostThresh = 18.0 * Math.pow(Math.max(1.0, sc), 0.25);
+      const dashMode = !!isDashing || speed > boostThresh;
+      if (dashMode) {
+        stompPauseTimer = 0;
+        const mvYaw = speed > 0.5 ? Math.atan2(vx, vz) : yaw;
+        const mCy = Math.cos(mvYaw), mSy = Math.sin(mvYaw);
+        const yCy = Math.cos(yaw), ySy = Math.sin(yaw);
+        const blend = Math.min(1, safeDt * 24.0);
+        for (let i = 0; i < feet.length; i++) {
+          const f = feet[i];
+          f.stepping = false;
+          f.stepT = 0;
+          let tx, tz, hoverH;
+          if (syncGroup) {
+            // Hexapod: tuck 6 legs neatly inward & lifted slightly in an aggressive pounce/boost skim!
+            tx = x + yCy * (f.restX * sc * 0.84) + ySy * (f.restZ * sc * 0.84);
+            tz = z - ySy * (f.restX * sc * 0.84) + yCy * (f.restZ * sc * 0.84);
+            hoverH = (0.22 + (f.group === 0 ? 0.08 : 0.0)) * sc;
+          } else {
+            // Biped Armored-Core thruster glide: lead foot braced slightly forward, rear foot tucked athletically under knee!
+            const fwdOff = (f.group === 0 ? 0.34 : -0.26) * sc;
+            tx = x + yCy * (f.restX * sc) + mSy * fwdOff;
+            tz = z - ySy * (f.restX * sc) + mCy * fwdOff;
+            hoverH = (f.group === 0 ? 0.14 : 0.24) * sc;
+          }
+          const g = sampleGround(tx, tz, groundYFn);
+          // Velocity feed-forward eliminates steady-state lag completely even at 44 m/s boost!
+          f.worldPos[0] += vx * safeDt;
+          f.worldPos[2] += vz * safeDt;
+          f.worldPos[0] += (tx - f.worldPos[0]) * blend;
+          f.worldPos[1] += (g.y + hoverH - f.worldPos[1]) * blend;
+          f.worldPos[2] += (tz - f.worldPos[2]) * blend;
+          f.worldYaw += wrapAngle(mvYaw + f.yawOffset - f.worldYaw) * blend;
+          f.groundNormal[0] = 0;
+          f.groundNormal[1] = 1;
+          f.groundNormal[2] = 0;
+          f.liftFrac = 0.65;
+          f.idealPos[0] = tx; f.idealPos[1] = g.y; f.idealPos[2] = tz;
+          f.distErr = 0; f.yawErr = 0;
+        }
+        hipYaw += wrapAngle(mvYaw - hipYaw) * Math.min(1, safeDt * 16.0);
+        pelvisDrop *= Math.exp(-safeDt * 12.0);
+        strideDip += (0.10 * sc - strideDip) * Math.min(1, safeDt * 12.0);
+        supportRoll *= Math.exp(-safeDt * 12.0);
+        bobY += (0.08 * sc - bobY) * Math.min(1, safeDt * 12.0);
+        return {
+          feet,
+          pelvisDrop: pelvisDrop + strideDip,
+          impactDip: 0,
+          supportRoll,
+          hipYaw,
+          bobY,
+          anyStepping: true,
+          stepCount,
+        };
+      }
+
       // Predictive lookahead: heavy colossi reach MUCH further ahead per stride so cadence stays slow & weighty!
       const effVelLead = velLead * (1.0 + (scalePow - 1.0) * 0.65 + heaviness * 0.68);
       const maxLead = maxLeadBase * sc * (1.0 + heaviness * 0.48);
@@ -319,8 +380,10 @@
       }
       const predYaw = yaw + clamp(yawVel * angLead * (1.0 + heaviness * 0.45), -0.58, 0.58);
       const pCy = Math.cos(predYaw), pSy = Math.sin(predYaw);
+      const yCy = Math.cos(yaw), ySy = Math.sin(yaw);
       const stepDist = stepDistBase * sc * (1.0 + heaviness * 0.42);
       const settleDist = settleDistBase * sc * (1.0 + heaviness * 0.25);
+      const maxFootLag = maxFootLagBase * sc;
 
       // 1. Compute ideal ground-projected target for every foot
       for (const f of feet) {
@@ -351,9 +414,9 @@
           continue;
         }
         f.stepT += safeDt / Math.max(0.08, f.stepDur);
-        // Track moving target cleanly during first 60% of swing so giant strides land well ahead of the moving chassis!
-        if (f.stepT < 0.60) {
-          const track = Math.min(1, safeDt * 16.0);
+        // Track moving target cleanly through 85% of swing so fast sprint strides ALWAYS plant ahead of the hip!
+        if (f.stepT < 0.85) {
+          const track = Math.min(1, safeDt * 20.0);
           f.endPos[0] += (f.idealPos[0] - f.endPos[0]) * track;
           f.endPos[1] += (f.idealPos[1] - f.endPos[1]) * track;
           f.endPos[2] += (f.idealPos[2] - f.endPos[2]) * track;
@@ -371,10 +434,11 @@
           f.groundNormal[0] = g.nx;
           f.groundNormal[1] = g.ny;
           f.groundNormal[2] = g.nz;
-          // Heavy hydraulic stomp-down shock absorption + deliberate double-support weight transfer pause!
+          // Heavy hydraulic stomp-down shock absorption + deliberate double-support weight transfer pause (skipped during fast sprint!)
           if (heaviness > 0.10) {
             impactDip = Math.min(0.28 * sc, impactDip + (0.055 + heaviness * 0.095) * sc);
-            stompPauseTimer = Math.max(stompPauseTimer, heaviness * (syncGroup ? 0.11 : 0.16));
+            const sprintSuppress = clamp(1.0 - Math.max(0, speed - 9.0 * Math.sqrt(Math.max(1.0, sc))) / 5.0, 0, 1);
+            stompPauseTimer = Math.max(stompPauseTimer, heaviness * (syncGroup ? 0.11 : 0.16) * sprintSuppress);
           }
           if (typeof onPlant === 'function') {
             onPlant(f, f.worldPos, sc);
@@ -411,19 +475,21 @@
         }
       }
 
-      // 3. Trigger new steps with Froude-scaled cadence & double-support weight-transfer beat!
+      // 3. Trigger new steps with Froude-scaled cadence + speed-safe duration cap so legs NEVER lag behind on sprint!
       const isIdle = speed < 0.25 && absYawVel < 0.35;
       const normSpeed = speed / Math.pow(Math.max(1.0, sc), 0.78);
       const paceFactor = clamp(1.0 + normSpeed * 0.09 + absYawVel * 0.16, 1.0, heaviness > 0.35 ? 1.55 : 2.15);
-      const dynDur = clamp((stepDurBase * weightDurMul) / paceFactor, 0.105, stepDurBase * weightDurMul * 1.18);
+      const froudeDur = (stepDurBase * weightDurMul) / paceFactor;
+      const speedSafeDur = speed > 1.0 ? ((maxFootLag * 1.45) / speed) : froudeDur;
+      const dynDur = clamp(Math.min(froudeDur, speedSafeDur), 0.105, stepDurBase * weightDurMul * 1.18);
 
       let bestCandidate = null;
       let bestScore = 0;
       for (const f of feet) {
         if (f.stepping) continue;
-        // Alternate gait groups & respect heavy double-support stomp pause (unless extreme dash over-stretch!)
+        // Alternate gait groups & respect heavy double-support stomp pause (unless fast sprint / over-stretch!)
         const otherInAir = steppingGroups.size > 0 && !steppingGroups.has(f.group);
-        const emergency = f.distErr > stepDist * 2.15;
+        const emergency = f.distErr > Math.min(stepDist * 1.85, maxFootLag * 1.25);
         if ((otherInAir || stompPauseTimer > 0) && !emergency) continue;
 
         const dRatio = f.distErr / Math.max(0.05, stepDist);
@@ -457,6 +523,24 @@
         } else {
           // Biped gait: lift single highest-priority foot while the opposite foot remains planted!
           startStep(bestCandidate, dynDur, calcArc(bestCandidate));
+        }
+      }
+
+      // 3b. Hard Physical Max-Reach Leash: guarantees NO leg can EVER drag far behind the chassis at any speed!
+      for (const f of feet) {
+        const homeX = x + yCy * (f.restX * sc) + ySy * (f.restZ * sc);
+        const homeZ = z - ySy * (f.restX * sc) + yCy * (f.restZ * sc);
+        const ldx = f.worldPos[0] - homeX;
+        const ldz = f.worldPos[2] - homeZ;
+        const lag = Math.hypot(ldx, ldz);
+        if (lag > maxFootLag && lag > 1e-4) {
+          const pull = maxFootLag / lag;
+          f.worldPos[0] = homeX + ldx * pull;
+          f.worldPos[2] = homeZ + ldz * pull;
+          if (!f.stepping) {
+            const g = sampleGround(f.worldPos[0], f.worldPos[2], groundYFn);
+            f.worldPos[1] = g.y;
+          }
         }
       }
 

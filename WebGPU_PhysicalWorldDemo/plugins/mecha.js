@@ -2262,6 +2262,7 @@
           yawVel: _lastChYawVel,
           scale: sc,
           massKg: tons * 1000,
+          isDashing: (hero.dashTimer || 0) > 0,
           onPlant: (foot, worldPos) => {
             if (tons >= 2.8) {
               const stepForce = Math.min(1.0, Math.max(0.45, hSpd / 5.0 + Math.abs(_lastChYawVel) * 0.25));
@@ -2616,6 +2617,7 @@
       castShad, useAlphaPass, addPropDraw, makeModelMatrix,
       isPiloting: isPilotRender, yawVel: _lastChYawVel,
       vx: _host?.hero?.vx || 0, vz: _host?.hero?.vz || 0,
+      isDashing: (_host?.hero?.dashTimer || 0) > 0,
       host: _host, tons: getTotalMassTons(),
     });
 

@@ -85,6 +85,7 @@
         vz: hero.vz || 0,
         yawVel: hero.yawVel || 0,
         scale: hScaleXZ,
+        isDashing: (hero.dashTimer || 0) > 0,
       });
       _lastHeroIK = ikRes;
     }
