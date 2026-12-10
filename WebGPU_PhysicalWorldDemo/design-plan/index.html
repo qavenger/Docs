@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>《机甲与魔导：无尽物理风场沙盒 ARPG》模块化交互式策划案</title>
+<link rel="stylesheet" href="shared/plan-theme.css" />
+<style>
+  .portal-header {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(8, 12, 20, 0.92);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid rgba(245, 185, 82, 0.28);
+  }
+  .portal-top {
+    max-width: 1240px; margin: 0 auto;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 10px 20px 8px;
+  }
+  .portal-brand { display: flex; align-items: center; gap: 10px; }
+  .portal-brand b { font-size: 15.5px; color: #ffe4a8; letter-spacing: 0.3px; }
+  .portal-brand span {
+    font-size: 10.5px; padding: 2px 7px; border-radius: 999px;
+    background: rgba(86, 194, 255, 0.14); border: 1px solid rgba(86, 194, 255, 0.35); color: #9de2ff;
+  }
+  .portal-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .btn-ghost {
+    padding: 5px 11px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+    background: rgba(15, 22, 36, 0.92); border: 1px solid rgba(148, 178, 218, 0.32); color: #d1e2f8;
+    transition: all 0.14s; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .btn-ghost:hover { border-color: var(--accent); color: #fff; background: rgba(86, 194, 255, 0.16); }
+
+  /* Unified Module Tab Strip */
+  .tab-strip-wrap {
+    max-width: 1240px; margin: 0 auto;
+    padding: 4px 20px 10px;
+    display: flex; align-items: center; gap: 6px; overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .tab-btn {
+    flex-shrink: 0;
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 13px; border-radius: 9px; cursor: pointer;
+    font-size: 12.5px; font-weight: 600; color: #b7cae4;
+    background: rgba(14, 20, 34, 0.85);
+    border: 1px solid rgba(148, 178, 218, 0.22);
+    transition: all 0.15s;
+  }
+  .tab-btn:hover { border-color: rgba(86, 194, 255, 0.55); color: #fff; background: rgba(24, 34, 54, 0.95); }
+  .tab-btn.active {
+    background: linear-gradient(135deg, rgba(245, 185, 82, 0.22), rgba(86, 194, 255, 0.18));
+    border-color: var(--gold);
+    color: #fff6dc;
+    box-shadow: 0 4px 16px rgba(245, 185, 82, 0.20);
+  }
+  .tab-btn .tb-num {
+    font-size: 10px; font-family: monospace; padding: 1px 5px; border-radius: 4px;
+    background: rgba(8, 12, 20, 0.65); color: var(--muted);
+  }
+  .tab-btn.active .tb-num { background: rgba(245, 185, 82, 0.25); color: #ffe18f; }
+
+  /* Main Preview Stage */
+  .stage {
+    max-width: 1240px; margin: 0 auto; padding: 16px 20px 64px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .stage-meta {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    padding: 9px 14px; border-radius: 10px;
+    background: rgba(13, 19, 32, 0.86); border: 1px solid rgba(148, 178, 218, 0.18);
+    font-size: 12px; color: var(--muted);
+  }
+  .stage-meta-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .stage-meta-left b { color: #ffe4a8; font-size: 13px; }
+  .stage-meta-right { display: flex; align-items: center; gap: 6px; }
+
+  .frame-shell {
+    position: relative;
+    width: 100%;
+    min-height: 540px;
+  }
+  #doc-frame {
+    width: 100%;
+    height: 760px;
+    border: none;
+    display: block;
+    background: transparent;
+    transition: opacity 0.16s ease;
+  }
+  #doc-frame.loading { opacity: 0.38; }
+
+  .portal-footer {
+    max-width: 1240px; margin: 0 auto; padding: 0 20px 40px;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    font-size: 12px; color: var(--muted);
+  }
+</style>
+</head>
+<body>
+
+<header class="portal-header">
+  <div class="portal-top">
+    <div class="portal-brand">
+      <b>⚔️ 机甲 × 魔导 · 无尽物理沙盒 ARPG 策划案</b>
+      <span>模块化子文档 · Tab 实时预览</span>
+    </div>
+    <div class="portal-actions">
+      <a class="btn-ghost" id="btn-open-raw" href="modules/00-overview.html" target="_blank" rel="noopener">↗ 独立打开当前子文档</a>
+      <a class="btn-play" href="../index.html">🚀 打开 3D WebGPU 实机沙盒</a>
+    </div>
+  </div>
+  <nav class="tab-strip-wrap" id="tab-strip" role="tablist" aria-label="策划案模块导航"></nav>
+</header>
+
+<main class="stage">
+  <div class="stage-meta">
+    <div class="stage-meta-left">
+      <b id="cur-title">🌍 总览与路线图</b>
+      <span id="cur-desc">世界观全景、核心指标与 Phase 1–4 实机落地进度</span>
+      <code id="cur-file">modules/00-overview.html</code>
+    </div>
+    <div class="stage-meta-right">
+      <button class="btn-ghost" id="btn-prev">← 上一模块</button>
+      <button class="btn-ghost" id="btn-next">下一模块 →</button>
+    </div>
+  </div>
+
+  <div class="frame-shell">
+    <iframe id="doc-frame" title="策划案子文档预览区" src="modules/00-overview.html"></iframe>
+  </div>
+</main>
+
+<footer class="portal-footer">
+  <span>📁 目录结构：<code>design-plan/index.html</code>（主门户） + <code>design-plan/shared/plan-theme.css</code>（统一风格） + <code>design-plan/modules/*.html</code>（7 份独立子文档）</span>
+  <span>⌨️ 支持 <code>Alt + ← / →</code> 快速切换模块</span>
+</footer>
+
+<script>
+const MODULES = [
+  {
+    id: 'overview',
+    num: '00',
+    icon: '🌍',
+    label: '总览与路线图',
+    file: 'modules/00-overview.html',
+    desc: '战锤 40K × 中古战锤世界观全景、核心数据指标、子文档目录与 Phase 1–4 实机进度',
+  },
+  {
+    id: 'architecture',
+    num: '01',
+    icon: '🧩',
+    label: '架构与角色能力',
+    file: 'modules/01-architecture.html',
+    desc: 'Layer 1–4 热插拔解耦架构契约 & WF.Character 施法/武器蓄力移速惩罚实时计算器',
+  },
+  {
+    id: 'loot',
+    num: '02',
+    icon: '🎰',
+    label: '装备词条与宝石',
+    file: 'modules/02-loot-affixes.html',
+    desc: '右偏态 1,000 次概率沙盒、词条资产 Mod 过滤器、双轨进化与 N合1 宝石合成阶梯',
+  },
+  {
+    id: 'world',
+    num: '03',
+    icon: '👹',
+    label: '怪物与世界奇观',
+    file: 'modules/03-world-monsters.html',
+    desc: '6 大骨骼拓扑机甲怪物蓝图、牛顿质量击飞模拟器与 4 大可破坏视觉奇观地标',
+  },
+  {
+    id: 'economy',
+    num: '04',
+    icon: '🏛️',
+    label: '领地与实体资源',
+    file: 'modules/04-stronghold-economy.html',
+    desc: '4 大阵营建筑解锁树、9 大物理资源图鉴、磁吸拾取词条与引力井聚拢实时模拟器',
+  },
+  {
+    id: 'mecha',
+    num: '05',
+    icon: '🤖',
+    label: '机甲拼装蓝图',
+    file: 'modules/05-mecha-assembly.html',
+    desc: '6 底盘 × 4 躯干 × 多槽背部挂点 × 11 臂载武器拼装工坊、共鸣称号与 5 秒弹射自爆',
+  },
+  {
+    id: 'combat',
+    num: '06',
+    icon: '⚔️',
+    label: '战斗与效果模板',
+    file: 'modules/06-combat-templates.html',
+    desc: '韧性处决、过热风场循环与 5 大可复用战斗效果模板（VLS/流体火焰/链锯/轨道信标/子母弹）',
+  },
+];
+
+let activeIdx = 0;
+const frame = document.getElementById('doc-frame');
+const strip = document.getElementById('tab-strip');
+
+function renderTabs() {
+  strip.innerHTML = '';
+  MODULES.forEach((m, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.role = 'tab';
+    btn.setAttribute('aria-selected', idx === activeIdx ? 'true' : 'false');
+    btn.className = 'tab-btn' + (idx === activeIdx ? ' active' : '');
+    btn.innerHTML = `<span class="tb-num">${m.num}</span><span>${m.icon} ${m.label}</span>`;
+    btn.onclick = () => selectModule(idx, true);
+    strip.appendChild(btn);
+  });
+}
+
+function selectModule(idx, updateHash) {
+  activeIdx = (idx + MODULES.length) % MODULES.length;
+  const m = MODULES[activeIdx];
+  renderTabs();
+
+  document.getElementById('cur-title').textContent = `${m.icon} ${m.num} · ${m.label}`;
+  document.getElementById('cur-desc').textContent = m.desc;
+  document.getElementById('cur-file').textContent = m.file;
+  document.getElementById('btn-open-raw').href = m.file;
+
+  frame.classList.add('loading');
+  frame.style.height = '620px';
+  frame.src = m.file;
+
+  if (updateHash) {
+    try { history.replaceState(null, '', '#tab=' + m.id); } catch (_) { location.hash = 'tab=' + m.id; }
+  }
+  try { localStorage.setItem('wf_design_plan_tab', m.id); } catch (_) {}
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+frame.addEventListener('load', () => {
+  frame.classList.remove('loading');
+  // Same-origin fallback height calculation (in addition to postMessage)
+  try {
+    const h = frame.contentDocument?.documentElement?.scrollHeight;
+    if (h && h > 200) frame.style.height = (h + 18) + 'px';
+  } catch (_) {}
+});
+
+window.addEventListener('message', (e) => {
+  if (!e.data || typeof e.data !== 'object') return;
+  if (e.data.type === 'design-plan-height' && typeof e.data.height === 'number') {
+    frame.style.height = Math.max(480, Math.ceil(e.data.height) + 18) + 'px';
+  } else if (e.data.type === 'design-plan-switch-tab' && e.data.tabId) {
+    const found = MODULES.findIndex(m => m.id === e.data.tabId);
+    if (found >= 0) selectModule(found, true);
+  }
+});
+
+document.getElementById('btn-prev').onclick = () => selectModule(activeIdx - 1, true);
+document.getElementById('btn-next').onclick = () => selectModule(activeIdx + 1, true);
+
+window.addEventListener('keydown', (e) => {
+  if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); selectModule(activeIdx - 1, true); }
+  if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); selectModule(activeIdx + 1, true); }
+});
+
+function resolveInitialTab() {
+  const hash = (location.hash || '').replace(/^#/, '');
+  // Support both new #tab=xxx and legacy #sec-xxx deep links!
+  const legacyMap = {
+    'sec-arch': 'architecture',
+    'sec-char': 'architecture',
+    'sec-loot': 'loot',
+    'sec-topo': 'world',
+    'sec-landmarks': 'world',
+    'sec-roadmap': 'overview',
+    'sec-stronghold': 'economy',
+    'sec-economy': 'economy',
+    'sec-mecha-builder': 'mecha',
+    'sec-combat-depth': 'combat',
+  };
+  let targetId = null;
+  if (hash.startsWith('tab=')) targetId = hash.slice(4);
+  else if (legacyMap[hash]) targetId = legacyMap[hash];
+  else {
+    try { targetId = localStorage.getItem('wf_design_plan_tab'); } catch (_) {}
+  }
+  const idx = MODULES.findIndex(m => m.id === targetId);
+  selectModule(idx >= 0 ? idx : 0, false);
+}
+
+window.addEventListener('hashchange', resolveInitialTab);
+resolveInitialTab();
+</script>
+</body>
+</html>

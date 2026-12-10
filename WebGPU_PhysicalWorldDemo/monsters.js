@@ -196,6 +196,56 @@
       skillsText: '【移动踏碎棕榈林】【巨蜥飞扑跃击】高空扑杀砸断周围巨木｜【暴风尾扫冲锋】狂暴横扫战场',
       lore: '热带雨林食物链顶端的巨型霸主巨蜥，身形庞大却爆发力惊人，捕猎时能纵跃十余米直接压垮整片热带棕榈林。',
     },
+
+    // ---------- WARHAMMER 40K × FANTASY: MECHA & MULTI-TOPOLOGY UNITS (5 Distinct Skeletal Topologies!) ----------
+    {
+      id: 'servo_drone', tier: 'minion', tierName: '机械·小怪', biome: 0, biomes: [0, 1, 3], biomeName: '全境巡逻',
+      topology: 'drone', isMecha: true, massMul: 1.25,
+      name: '伺服浮游侦察蜂', en: 'Imperial Servo-Drone', icon: '🤖',
+      hp: 95, scale: 1.12, speed: 6.4, attackMode: 'ranged', attackRange: 13.0, attackCd: 1.55,
+      bodyCol: [0.58, 0.56, 0.52], accentCol: [1.0, 0.24, 0.18], armorCol: [0.32, 0.34, 0.38],
+      skillsText: '【悬浮多旋翼拓扑】高速离地巡航与远程激光脉冲射击；金属外壳易受雷电传导',
+      lore: '帝国机械神教遗留在魔法林海的浮游侦察单位，采用双共轴旋翼悬浮构型，赤红扫描透镜可锁定十三米外的目标并倾泻高能光束。',
+    },
+    {
+      id: 'crawler_automaton', tier: 'minion', tierName: '机械·小怪', biome: 0, biomes: [0, 2, 4], biomeName: '全境巡逻',
+      topology: 'hexapod', isMecha: true, massMul: 1.85,
+      name: '六足蒸汽毒蛛机甲', en: 'Hexapod Brass Automaton', icon: '🕷️',
+      hp: 135, scale: 1.24, speed: 5.6, attackMode: 'melee', attackRange: 3.1, attackCd: 1.35,
+      bodyCol: [0.54, 0.42, 0.26], accentCol: [0.36, 1.0, 0.62], armorCol: [0.24, 0.22, 0.20],
+      skillsText: '【六足蛛型步态拓扑】低重心六腿交替爬行扑击，背部搭载魔导炼金蒸汽炉',
+      lore: '结合矮人符文锅炉与星际发条齿轮的六足蜘蛛自动机，六条液压节肢能敏捷翻越林地碎石与障碍物围剿入侵者。',
+    },
+    {
+      id: 'iron_dreadnought', tier: 'elite', tierName: '机械·精英', biome: 0, biomes: [0, 3], biomeName: '林海/熔岩',
+      topology: 'dreadnought', isMecha: true, massMul: 2.6,
+      name: '星际无畏重装机甲', en: 'Venerable Iron Dreadnought', icon: '🛡️',
+      hp: 680, scale: 2.55, speed: 3.8, attackMode: 'ranged', attackRange: 14.5, attackCd: 1.75,
+      bodyCol: [0.24, 0.34, 0.52], accentCol: [1.0, 0.78, 0.24], armorCol: [0.18, 0.22, 0.30],
+      skillKind: 'fireslam', skillElem: 'fire', skillCd: 5.2,
+      skillsText: '【石棺方舱无畏拓扑】重型装甲躯干(2.4吨) + 左动力巨爪 + 右旋转机炮；重踏引爆高爆火浪砸断林木',
+      lore: '参考战锤 40K 无畏机甲锻造的钢铁步行石棺，内部铭刻魔导护符与重型反应炉。其厚重陶钢装甲难以击飞，旋转机炮与动力爪足以撕碎森林。',
+    },
+    {
+      id: 'arcane_sentinel', tier: 'elite', tierName: '机械·精英', biome: 1, biomes: [1, 2, 4], biomeName: '沙漠/雪原',
+      topology: 'chicken_walker', isMecha: true, massMul: 1.9,
+      name: '魔导哨戒步战车', en: 'Arcane Plasma Sentinel', icon: '🦿',
+      hp: 540, scale: 2.35, speed: 5.0, attackMode: 'ranged', attackRange: 16.0, attackCd: 1.65,
+      bodyCol: [0.44, 0.48, 0.42], accentCol: [0.42, 0.94, 1.0], armorCol: [0.24, 0.26, 0.28],
+      skillKind: 'gustcone', skillElem: 'wind', skillCd: 4.8,
+      skillsText: '【反关节双足炮塔拓扑】高机动反曲机械腿 + 独立瞄准魔导等离子炮舱，发射高能冲击束',
+      lore: '专为远征荒漠与永冻冰原设计的轻型反关节双足步战车，顶部封闭式符文炮塔可独立追踪目标，兼顾极高机动与远程压制力。',
+    },
+    {
+      id: 'titan_forge_colossus', tier: 'boss', tierName: '机械·首领 Boss', biome: 0, biomes: [0, 3], biomeName: '林海/熔岩',
+      topology: 'war_titan', isMecha: true, massMul: 2.2,
+      name: '帝国铸造泰坦·圣殿巨像', en: 'Imperator Forge War-Titan', icon: '🏰',
+      hp: 5800, scale: 5.8, speed: 3.9, attackMode: 'ranged', attackRange: 18.5, attackCd: 1.85,
+      bodyCol: [0.30, 0.22, 0.24], accentCol: [1.0, 0.72, 0.20], armorCol: [0.68, 0.56, 0.26],
+      bossElem: 'fire', bossArchetype: 'juggernaut',
+      skillsText: '【教堂双塔泰坦拓扑 · ~18吨】肩载哥特圣殿尖塔与双联火山攻城炮｜移动碾平森林｜三阶段过载虚空盾+召唤机甲群',
+      lore: '魔导与钢铁融合的终极战争神机，双肩耸立铭刻圣印的哥特尖塔，胸腔反应炉吞吐足以融化岩石的等离子洪流，每一步都令大地颤抖。',
+    },
   ];
 
   const CATALOG_BY_ID = {};
@@ -262,15 +312,119 @@
     };
   }
 
-  // ⚖️ Realistic Physical Mass (kg) by Monster Tier, Biome Density & Individual Volume (scale^3)!
-  // Minions ~55–120 kg | Elites ~380–1,250 kg | Colossal 5.2–6.2x Bosses ~6,800–14,500 kg (6.8–14.5 tons!)
+  // ===================== Multi-Topology Procedural Mecha Rig Builder (5 Distinct Non-Humanoid Topologies!) =====================
+  function buildTopologyPartMeshes(topology) {
+    const MB = WF.MeshBuilder;
+    const rng = WF.mulberry32(topology.length * 733 + 4219);
+    const w = [0.92, 0.92, 0.94];
+    const dark = [0.42, 0.44, 0.48];
+    const gold = [0.94, 0.78, 0.34];
+    const glow = [1.0, 1.0, 1.0];
+
+    const mTorso = new MB(), mHead = new MB(), mArm = new MB(), mLegs = new MB(), mBolt = new MB();
+    mBolt.addIcoBlob(0, 0, 0, 0.32, 0.32, 0.52, glow, 1, 2.0, 0.06, rng);
+
+    if (topology === 'drone') {
+      // 🤖 Hovering Multi-Rotor Servo-Drone: spherical armored chassis + glowing cyclops eye + top coaxial rotor blades!
+      mTorso.addIcoBlob(0, 0, 0, 0.44, 0.36, 0.44, w, 1, 0, 0.06, rng);
+      mTorso.addBox(0, 0, 0.40, 0.24, 0.20, 0.14, dark);
+      mTorso.addIcoBlob(0, 0.02, 0.48, 0.14, 0.14, 0.08, glow, 1, 2.0, 0.02, rng); // Cyclops scanner lens
+      // Head slot = Top spinning coaxial rotor assembly!
+      mHead.addFrustum(0, -0.05, 0, 0.10, 0.08, 0.26, 6, dark, gold, 0, 0, 0);
+      mHead.addBox(0, 0.14, 0, 1.35, 0.04, 0.14, dark);
+      mHead.addBox(0, 0.14, 0, 0.14, 0.04, 1.35, dark);
+      // Arm slot = Side plasma blaster pods
+      mArm.addBox(0, 0, 0.18, 0.14, 0.14, 0.56, dark);
+      mArm.addBox(0, 0, 0.48, 0.09, 0.09, 0.16, glow, 0, 0, 2.0);
+      // Legs slot = Bottom stabilizer thruster ring
+      mLegs.addFrustum(0, -0.10, 0, 0.22, 0.14, 0.18, 6, dark, glow, 0, 0, 2.0);
+    } else if (topology === 'hexapod') {
+      // 🕷️ Hexapod Brass Spider Automaton: low flat armored carapace + rear glowing alchemy boiler + articulated spider leg!
+      mTorso.addFrustum(0, -0.18, 0.05, 0.62, 0.50, 0.42, 6, dark, w, 0, 0, 0, 0.04, rng);
+      mTorso.addIcoBlob(0, 0.16, -0.42, 0.34, 0.30, 0.38, glow, 1, 2.0, 0.06, rng); // Rear alchemy plasma tank
+      mTorso.addBox(-0.22, 0.06, 0.52, 0.12, 0.10, 0.32, dark);
+      mTorso.addBox( 0.22, 0.06, 0.52, 0.12, 0.10, 0.32, dark);
+      // Head slot = Multi-lens spider sensor dome
+      mHead.addBox(0, 0, 0, 0.42, 0.22, 0.30, dark);
+      mHead.addBox(-0.14, 0.03, 0.16, 0.08, 0.07, 0.06, glow, 0, 0, 2.0);
+      mHead.addBox( 0.00, 0.05, 0.18, 0.09, 0.08, 0.06, glow, 0, 0, 2.0);
+      mHead.addBox( 0.14, 0.03, 0.16, 0.08, 0.07, 0.06, glow, 0, 0, 2.0);
+      // Arm slot = Articulated spider leg (drawn 6 times in alternating tripod gait!)
+      mArm.addBox(0.28, 0.18, 0, 0.52, 0.10, 0.10, w);
+      mArm.addBox(0.56, -0.22, 0, 0.10, 0.72, 0.10, dark);
+      // Legs slot = Underside central piston hub
+      mLegs.addFrustum(0, -0.18, 0, 0.28, 0.22, 0.24, 6, dark, dark, 0, 0, 0);
+    } else if (topology === 'dreadnought') {
+      // 🛡️ Warhammer 40K Box-Walker Dreadnought: hulking rectangular sarcophagus torso + twin smokestacks + cannon/claw arms!
+      mTorso.addBox(0, 0.08, 0, 1.18, 0.96, 0.86, w);
+      mTorso.addBox(0, 0.12, 0.46, 0.52, 0.54, 0.18, dark); // Recessed armored sarcophagus front
+      mTorso.addBox(0, 0.20, 0.56, 0.32, 0.08, 0.08, glow, 0, 0, 2.0); // Glowing horizontal visor slit
+      mTorso.addBox(-0.46, 0.48, -0.40, 0.16, 0.76, 0.16, dark); // Left exhaust stack
+      mTorso.addBox( 0.46, 0.48, -0.40, 0.16, 0.76, 0.16, dark); // Right exhaust stack
+      // Head slot = Top armored Aquila cowl / sensor beacon
+      mHead.addBox(0, 0.02, 0, 0.62, 0.22, 0.48, gold);
+      mHead.addBox(0, 0.18, 0.10, 0.20, 0.14, 0.20, glow, 0, 0, 2.0);
+      // Arm slot = Heavy rotary autocannon / power-fist weapon pod
+      mArm.addBox(0, -0.12, 0.08, 0.36, 0.54, 0.44, dark);
+      mArm.addBox(0, -0.14, 0.56, 0.18, 0.18, 0.72, w);
+      mArm.addBox(0, -0.14, 0.94, 0.14, 0.14, 0.12, glow, 0, 0, 2.0);
+      // Legs slot = Heavy twin hydraulic Dreadnought box-legs
+      mLegs.addBox(-0.36, -0.32, 0.02, 0.34, 0.68, 0.44, dark);
+      mLegs.addBox( 0.36, -0.32, 0.02, 0.34, 0.68, 0.44, dark);
+      mLegs.addBox(-0.36, -0.62, 0.12, 0.42, 0.16, 0.58, w);
+      mLegs.addBox( 0.36, -0.62, 0.12, 0.42, 0.16, 0.58, w);
+    } else if (topology === 'chicken_walker') {
+      // 🦿 AT-ST / Warhammer Sentinel Reverse-Jointed Chicken-Walker: tall hip axle + swiveling armored plasma turret!
+      mTorso.addBox(0, -0.05, 0, 0.62, 0.30, 0.48, dark); // Pelvis gyro mount
+      // Head slot = Swiveling armored cockpit turret + twin plasma lances!
+      mHead.addBox(0, 0.12, 0.06, 0.76, 0.62, 0.84, w);
+      mHead.addBox(0, 0.16, 0.50, 0.44, 0.16, 0.10, glow, 0, 0, 2.0); // Armored viewport
+      mHead.addBox(-0.46, 0.06, 0.44, 0.14, 0.14, 0.96, dark);
+      mHead.addBox( 0.46, 0.06, 0.44, 0.14, 0.14, 0.96, dark);
+      mHead.addBox(-0.46, 0.06, 0.94, 0.11, 0.11, 0.16, glow, 0, 0, 2.0);
+      mHead.addBox( 0.46, 0.06, 0.94, 0.11, 0.11, 0.16, glow, 0, 0, 2.0);
+      // Arm slot = Reverse-jointed articulated strider leg (drawn left & right!)
+      mArm.addBox(0, -0.22, -0.12, 0.16, 0.52, 0.18, w);
+      mArm.addBox(0, -0.62,  0.04, 0.14, 0.56, 0.16, dark);
+      mArm.addBox(0, -0.92,  0.14, 0.28, 0.12, 0.44, w);
+      // Legs slot = Rear thruster counter-weight
+      mLegs.addBox(0, 0.02, -0.34, 0.34, 0.26, 0.28, dark);
+    } else {
+      // 🏰 war_titan: Colossal Warhammer 40K Imperator-Style Cathedral-Shouldered War Titan!
+      mTorso.addBox(0, 0.12, 0, 1.48, 1.24, 1.02, w);
+      mTorso.addIcoBlob(0, 0.15, 0.56, 0.38, 0.38, 0.24, glow, 1, 2.0, 0.05, rng); // Blazing chest plasma furnace
+      // Twin Gothic Cathedral Fortress Towers mounted on shoulders!
+      mTorso.addBox(-0.68, 0.96, -0.08, 0.48, 0.68, 0.52, gold);
+      mTorso.addBox( 0.68, 0.96, -0.08, 0.48, 0.68, 0.52, gold);
+      mTorso.addFrustum(-0.68, 1.30, -0.08, 0.26, 0.0, 0.72, 4, gold, glow, 0, 0, 2.0);
+      mTorso.addFrustum( 0.68, 1.30, -0.08, 0.26, 0.0, 0.72, 4, gold, glow, 0, 0, 2.0);
+      // Head slot = Armored War-Titan command bridge head
+      mHead.addBox(0, 0, 0.16, 0.58, 0.46, 0.64, dark);
+      mHead.addBox(0, 0.04, 0.50, 0.42, 0.12, 0.08, glow, 0, 0, 2.0);
+      // Arm slot = Colossal Volcano Siege Cannon Arm
+      mArm.addBox(0, -0.22, 0.14, 0.44, 0.68, 0.52, dark);
+      mArm.addBox(0, -0.34, 0.78, 0.26, 0.26, 1.15, w);
+      mArm.addBox(0, -0.34, 1.38, 0.22, 0.22, 0.18, glow, 0, 0, 2.0);
+      // Legs slot = Bastion fortress titan legs
+      mLegs.addBox(-0.44, -0.38, 0, 0.46, 0.86, 0.56, dark);
+      mLegs.addBox( 0.44, -0.38, 0, 0.46, 0.86, 0.56, dark);
+      mLegs.addBox(-0.44, -0.78, 0.10, 0.56, 0.22, 0.74, gold);
+      mLegs.addBox( 0.44, -0.78, 0.10, 0.56, 0.22, 0.74, gold);
+    }
+
+    return {
+      torso: mTorso.build(), head: mHead.build(), arm: mArm.build(), legs: mLegs.build(), bolt: mBolt.build(),
+    };
+  }
+
+  // ⚖️ Realistic Physical Mass (kg) by Monster Tier, Biome Density, Mecha Armor & Individual Volume (scale^3)!
   function computeMonsterMassKg(spec, scale) {
     const s = scale || spec.scale || 1.0;
     const biomeDensity = spec.biome === 3 ? 1.32 : spec.biome === 2 ? 1.22 : spec.biome === 1 ? 1.10 : spec.biome === 4 ? 0.90 : 1.02;
     const base = spec.tier === 'boss' ? 9200 : spec.tier === 'elite' ? 560 : 72;
     const refS = spec.tier === 'boss' ? 5.6 : spec.tier === 'elite' ? 2.6 : 1.1;
     const volRatio = Math.pow(s / refS, 3.0);
-    return Math.round(base * volRatio * biomeDensity);
+    return Math.round(base * volRatio * biomeDensity * (spec.massMul || 1.0));
   }
   function formatMassLabel(kg) {
     return kg >= 1000 ? `${(kg / 1000).toFixed(1)} 吨` : `${Math.round(kg)} kg`;
@@ -305,6 +459,17 @@
           bolt:  hostAPI.uploadMesh(raw.bolt,  `mob_${tier}_bolt`),
         };
       }
+      // Upload 5 distinct Warhammer Mecha / Multi-Topology skeletal mesh rigs!
+      for (const topo of ['drone', 'hexapod', 'dreadnought', 'chicken_walker', 'war_titan']) {
+        const raw = buildTopologyPartMeshes(topo);
+        this.meshes[topo] = {
+          torso: hostAPI.uploadMesh(raw.torso, `mob_topo_${topo}_torso`),
+          head:  hostAPI.uploadMesh(raw.head,  `mob_topo_${topo}_head`),
+          arm:   hostAPI.uploadMesh(raw.arm,   `mob_topo_${topo}_arm`),
+          legs:  hostAPI.uploadMesh(raw.legs,  `mob_topo_${topo}_legs`),
+          bolt:  hostAPI.uploadMesh(raw.bolt,  `mob_topo_${topo}_bolt`),
+        };
+      }
 
       this.hudCanvas = document.getElementById('hud-overlay');
       if (this.hudCanvas) {
@@ -320,7 +485,7 @@
       }
 
       this._injectHotPlugUI();
-      console.info('[HotPlug] monsters.js loaded — 20 species (5 Minions, 5 Elites, 10 Colossal Bosses), Environment Destruction & Bestiary active!');
+      console.info(`[HotPlug] monsters.js loaded — ${MONSTER_CATALOG.length} species (incl. 5 Warhammer Mecha / Multi-Topology Rigs), Environment Destruction & Bestiary active!`);
     },
 
     onChunkLoaded(slotId, cx, cz, seed) {
@@ -347,7 +512,7 @@
         return;
       }
 
-      const pool = MONSTER_CATALOG.filter((m) => m.tier === tier && m.biome === biome);
+      const pool = MONSTER_CATALOG.filter((m) => m.tier === tier && (m.biome === biome || (Array.isArray(m.biomes) && m.biomes.includes(biome))));
       const spec = pool.length > 0 ? pool[Math.floor(rng() * pool.length)] : MONSTER_CATALOG[0];
       const baseX = cx * WF.CONST.CHUNK_SIZE + 6 + rng() * (WF.CONST.CHUNK_SIZE - 12);
       const baseZ = cz * WF.CONST.CHUNK_SIZE + 6 + rng() * (WF.CONST.CHUNK_SIZE - 12);
@@ -704,6 +869,19 @@
       m.ragdollLife = m.spec.tier === 'boss' ? 15.0 : 10.5;
       m.deathStyle = style;
       this.killCounts[m.spec.id] = (this.killCounts[m.spec.id] || 0) + 1;
+      m.frozenStatue = (style === 'ice' || m.frostTimer > 0.5);
+      m.charAmount = (style === 'fire' || m.burnTimer > 0.5) ? 0.85 : 0.0;
+
+      // Notify EventBus so LootSystem & Equipment onKill behaviors (e.g. Corpse Explosion) fire cleanly!
+      WF.EventBus?.emit('entity:killed', {
+        monster: m, x: m.x, y: m.y, z: m.z,
+        tier: m.spec.tier, biome: m.spec.biome, style, impactForce,
+      });
+
+      if (WF.Ragdoll?.createParts) {
+        m.ragdollParts = WF.Ragdoll.createParts(m, srcX, srcZ, dirX, dirZ, style, impactForce, liftRatio);
+        return;
+      }
 
       const s = m.scale;
       const dx = m.x - srcX, dz = m.z - srcZ;
@@ -911,13 +1089,17 @@
         if (m.swingAnim > 0) m.swingAnim = Math.max(0, m.swingAnim - dt);
         if (m.bossShield > 0) m.bossShield = Math.max(0, m.bossShield - dt);
 
-        // --- RAGDOLL MODE ---
+        // --- RAGDOLL MODE (delegates to independent WF.Ragdoll service when loaded!) ---
         if (m.state === 'ragdoll') {
           m.ragdollLife -= dt;
           if (m.ragdollLife <= 0) { this.active.splice(i, 1); continue; }
           const parts = m.ragdollParts;
           const torso = parts[0];
           const env = sampleEmitters(torso.x, torso.z);
+          if (WF.Ragdoll?.stepMonsterRagdoll) {
+            WF.Ragdoll.stepMonsterRagdoll(m, dt, env, gwDirX, gwDirZ, windSpeed, weatherMode, this.host?.resolveObstacleCircle);
+            continue;
+          }
           const localSpd = Math.hypot(env.wx, env.wz);
           const massKg = Math.max(40, m.mass || computeMonsterMassKg(m.spec, m.scale));
           const invMass = 1.0 / massKg;
@@ -1048,7 +1230,10 @@
         const cw_ = vp[3] * m.x + vp[7] * m.y + vp[11] * m.z + vp[15];
         const onScreen = cw_ > 0.1 && Math.abs(cx_ / cw_) <= 1.15 && Math.abs(cy_ / cw_) <= 1.15;
 
-        if (!m.aggro) {
+        const heroStealthed = !!(WF.Mecha?.isStealthed?.());
+        if (heroStealthed) {
+          if (m.aggro) { m.aggro = false; m.state = 'idle'; m.bossAct = 'none'; m.offScreenTimer = 0; }
+        } else if (!m.aggro) {
           if (dHero <= 10.0) { m.aggro = true; m.state = 'aggro'; m.offScreenTimer = 0; }
         } else if (m.bossAct === 'none') {
           if (!onScreen || dHero > 32.0) {
@@ -1362,7 +1547,8 @@
       }
 
       for (const m of this.active) {
-        const tm = this.meshes[m.spec.tier];
+        const topo = m.spec.topology || null;
+        const tm = (topo && this.meshes[topo]) ? this.meshes[topo] : this.meshes[m.spec.tier];
         if (!tm) continue;
         const s = m.scale;
         const sxz = m.scaleXZ || s;
@@ -1386,10 +1572,20 @@
           continue;
         }
 
-        const bob = Math.abs(Math.sin(m.walkPhase)) * 0.14 * sy_;
-        const armSwing = m.bossAct === 'chargePrep' ? -1.1
-          : Math.sin(m.walkPhase) * 0.65 + (m.swingAnim > 0 ? Math.sin(m.swingAnim * 9.8) * 1.35 : 0);
+        // Rich Procedural Monster Animation: Idle Breathing + Velocity Chase Lean + Hit Stagger + Two-Phase Attack Lunge!
+        const mSpd = Math.hypot(m.vx || 0, m.vz || 0);
+        const moveRatio = Math.min(1.0, mSpd / Math.max(2.0, m.spec.speed || 4.0));
+        const breath = Math.sin(simTime * (m.spec.tier === 'boss' ? 1.8 : 3.2) + m.uid * 1.7) * 0.032;
+        const bob = Math.abs(Math.sin(m.walkPhase)) * 0.14 * sy_ * (0.35 + 0.65 * moveRatio);
+        const chaseLean = moveRatio * 0.16 + (m.bossAct === 'charging' ? 0.24 : 0);
+        const staggerPitch = m.hitFlash > 0 ? -0.26 * (m.hitFlash / 0.18) : 0;
+        const atkPhase = m.swingAnim > 0 ? Math.min(1.0, m.swingAnim / 0.34) : 0;
+        const atkLunge = atkPhase > 0 ? (atkPhase > 0.55 ? -0.30 * ((atkPhase - 0.55) / 0.45) : 0.34 * Math.sin((atkPhase / 0.55) * Math.PI)) : 0;
+        const bodyPitch = chaseLean + staggerPitch + atkLunge;
+        const armSwing = m.bossAct === 'chargePrep' ? -1.15
+          : Math.sin(m.walkPhase) * 0.72 * moveRatio + (atkPhase > 0 ? (atkPhase > 0.55 ? -1.35 : 1.55 * Math.sin((atkPhase / 0.55) * Math.PI)) : 0);
         const cy = Math.cos(m.yaw), sy = Math.sin(m.yaw);
+        const bSxz = sxz * (1.0 + breath * 0.6), bSy = sy_ * (1.0 + breath);
 
         let tint = [bc[0] * tv, bc[1] * tv, bc[2] * tv, 1];
         let accent = [ac[0], ac[1], ac[2], m.spec.tier === 'boss' ? 1.0 : 0.75];
@@ -1403,12 +1599,75 @@
         else if (m.frostTimer > 0) { tint = [0.55, 0.88, 1.0, 1]; accent = [0.65, 0.96, 1.0, 0.95]; }
         else if (m.burnTimer > 0) { tint = [bc[0] * 0.55 + 0.45, bc[1] * 0.35 + 0.12, bc[2] * 0.2, 1]; accent = [1.0, 0.45, 0.08, 1.0]; }
 
-        addPropDraw(tm.torso, makeModelMatrix(m.x, m.y + 1.05 * sy_ + bob, m.z, m.yaw, sxz, sy_, sxz), tint, accent, [0, 0, simTime, 0], true, false);
-        addPropDraw(tm.head, makeModelMatrix(m.x, m.y + 1.72 * sy_ + bob * 1.15, m.z, m.yaw, s, s, s), tint, accent, [0, 0, simTime, 0], true, false);
-        const ax = 0.54 * sxz;
-        addPropDraw(tm.arm, makeModelMatrix(m.x - ax * cy, m.y + 1.18 * sy_ + bob, m.z + ax * sy, m.yaw, sxz, sy_, sxz,  armSwing, 0.12), tint, accent, [0, 0, simTime, 0], true, false);
-        addPropDraw(tm.arm, makeModelMatrix(m.x + ax * cy, m.y + 1.18 * sy_ + bob, m.z - ax * sy, m.yaw, sxz, sy_, sxz, -armSwing, -0.12), tint, accent, [0, 0, simTime, 0], true, false);
-        addPropDraw(tm.legs, makeModelMatrix(m.x, m.y + 0.54 * sy_, m.z, m.yaw, sxz, sy_, sxz, Math.sin(m.walkPhase) * 0.28, 0), tint, accent, [0, 0, simTime, 0], true, false);
+        if (topo === 'drone') {
+          // 🤖 Hovering Multi-Rotor Servo-Drone Kinematics
+          const hoverY = m.y + 1.68 * sy_ + Math.sin(simTime * 4.2 + m.uid) * 0.22 * sy_;
+          const tiltP = Math.min(0.28, Math.hypot(m.vx || 0, m.vz || 0) * 0.04);
+          addPropDraw(tm.torso, makeModelMatrix(m.x, hoverY, m.z, m.yaw, sxz, sy_, sxz, tiltP, 0), tint, accent, [0, 0, simTime, 0], true, false);
+          addPropDraw(tm.head,  makeModelMatrix(m.x, hoverY + 0.34 * sy_, m.z, simTime * 18.0, sxz, sy_, sxz), tint, accent, [0, 0, simTime, 0], true, false);
+          const ax = 0.44 * sxz;
+          addPropDraw(tm.arm,   makeModelMatrix(m.x - ax * cy, hoverY - 0.05 * sy_, m.z + ax * sy, m.yaw, sxz, sy_, sxz, tiltP, 0), tint, accent, [0, 0, simTime, 0], true, false);
+          addPropDraw(tm.arm,   makeModelMatrix(m.x + ax * cy, hoverY - 0.05 * sy_, m.z - ax * sy, m.yaw, sxz, sy_, sxz, tiltP, 0), tint, accent, [0, 0, simTime, 0], true, false);
+          addPropDraw(tm.legs,  makeModelMatrix(m.x, hoverY - 0.30 * sy_, m.z, -simTime * 4.0, sxz, sy_, sxz), tint, accent, [0, 0, simTime, 0], false, false);
+        } else if (topo === 'hexapod') {
+          // 🕷️ Hexapod Spider Automaton: Low Chassis + 6 Articulated Legs in Alternating Tripod Gait!
+          const chY = m.y + 0.78 * sy_ + Math.abs(Math.sin(m.walkPhase)) * 0.07 * sy_;
+          addPropDraw(tm.torso, makeModelMatrix(m.x, chY, m.z, m.yaw, sxz, sy_, sxz), tint, accent, [0, 0, simTime, 0], true, false);
+          addPropDraw(tm.head,  makeModelMatrix(m.x + sy * 0.52 * sxz, chY + 0.14 * sy_, m.z + cy * 0.52 * sxz, m.yaw, s, s, s), tint, accent, [0, 0, simTime, 0], true, false);
+          const zOffs = [-0.36, 0.0, 0.36];
+          for (let li = 0; li < 3; li++) {
+            const zf = zOffs[li] * sxz;
+            const tripodL = Math.sin(m.walkPhase * 1.4 + (li % 2 === 0 ? 0 : Math.PI));
+            const tripodR = -tripodL;
+            const lx = m.x + sy * zf, lz = m.z + cy * zf;
+            const side = 0.42 * sxz;
+            // Right leg (+side)
+            addPropDraw(tm.arm, makeModelMatrix(lx + cy * side, chY, lz - sy * side, m.yaw + zOffs[li] * 0.55 + tripodR * 0.28, sxz, sy_, sxz, 0, tripodR * 0.26), tint, accent, [0, 0, simTime, 0], true, false);
+            // Left leg (-side, mirrored yaw + PI)
+            addPropDraw(tm.arm, makeModelMatrix(lx - cy * side, chY, lz + sy * side, m.yaw + Math.PI - zOffs[li] * 0.55 - tripodL * 0.28, sxz, sy_, sxz, 0, -tripodL * 0.26), tint, accent, [0, 0, simTime, 0], true, false);
+          }
+        } else if (topo === 'dreadnought') {
+          // 🛡️ Warhammer 40K Box-Walker Dreadnought: Heavy Stomping Box Hull + Recoil + Stagger!
+          const stomp = Math.abs(Math.sin(m.walkPhase)) * 0.10 * sy_ * (0.3 + 0.7 * moveRatio);
+          const swayR = Math.sin(m.walkPhase) * 0.08 * moveRatio;
+          addPropDraw(tm.torso, makeModelMatrix(m.x, m.y + 1.18 * sy_ + stomp, m.z, m.yaw, bSxz, bSy, bSxz, bodyPitch * 0.65, swayR), tint, accent, [0, 0, simTime, 0], true, false);
+          addPropDraw(tm.head,  makeModelMatrix(m.x, m.y + 1.72 * sy_ + stomp, m.z, m.yaw, s, s, s, bodyPitch * 0.5, swayR), tint, accent, [0, 0, simTime, 0], true, false);
+          const ax = 0.78 * sxz;
+          const recoil = m.swingAnim > 0 ? -Math.sin(m.swingAnim * 10) * 0.42 : 0;
+          addPropDraw(tm.arm,   makeModelMatrix(m.x - ax * cy, m.y + 1.24 * sy_ + stomp, m.z + ax * sy, m.yaw, sxz, sy_, sxz, recoil + armSwing * 0.40, 0), tint, accent, [0, 0, simTime, 0], true, false);
+          addPropDraw(tm.arm,   makeModelMatrix(m.x + ax * cy, m.y + 1.24 * sy_ + stomp, m.z - ax * sy, m.yaw, sxz, sy_, sxz, recoil - armSwing * 0.40, 0), tint, accent, [0, 0, simTime, 0], true, false);
+          addPropDraw(tm.legs,  makeModelMatrix(m.x, m.y + 0.72 * sy_, m.z, m.yaw, sxz, sy_, sxz, Math.sin(m.walkPhase) * 0.28 * moveRatio, 0), tint, accent, [0, 0, simTime, 0], true, false);
+        } else if (topo === 'chicken_walker') {
+          // 🦿 AT-ST / Sentinel Reverse-Jointed Chicken-Walker: Striding Mechanical Legs + Swiveling Turret Cockpit!
+          const stride = Math.sin(m.walkPhase) * moveRatio;
+          const hipY = m.y + 1.05 * sy_ + Math.abs(stride) * 0.14 * sy_;
+          addPropDraw(tm.torso, makeModelMatrix(m.x, hipY, m.z, m.yaw, bSxz, bSy, bSxz, bodyPitch * 0.5, 0), tint, accent, [0, 0, simTime, 0], true, false);
+          addPropDraw(tm.head,  makeModelMatrix(m.x, hipY + 0.42 * sy_, m.z, m.yaw + Math.sin(simTime * 1.4 + m.uid) * 0.14, sxz, sy_, sxz, (m.swingAnim > 0 ? -0.24 : 0) + staggerPitch * 0.5, 0), tint, accent, [0, 0, simTime, 0], true, false);
+          const lx = 0.38 * sxz;
+          addPropDraw(tm.arm,   makeModelMatrix(m.x - lx * cy, hipY, m.z + lx * sy, m.yaw, sxz, sy_, sxz,  stride * 0.62, 0), tint, accent, [0, 0, simTime, 0], true, false);
+          addPropDraw(tm.arm,   makeModelMatrix(m.x + lx * cy, hipY, m.z - lx * sy, m.yaw, sxz, sy_, sxz, -stride * 0.62, 0), tint, accent, [0, 0, simTime, 0], true, false);
+          addPropDraw(tm.legs,  makeModelMatrix(m.x, hipY, m.z, m.yaw, sxz, sy_, sxz), tint, accent, [0, 0, simTime, 0], true, false);
+        } else if (topo === 'war_titan') {
+          // 🏰 Imperator Cathedral-Shouldered War Titan Boss: Towering Bastion Stride + Twin Volcano Siege Cannons!
+          const stomp = Math.abs(Math.sin(m.walkPhase)) * 0.12 * sy_ * (0.3 + 0.7 * moveRatio);
+          const swayR = Math.sin(m.walkPhase) * 0.06 * moveRatio;
+          addPropDraw(tm.torso, makeModelMatrix(m.x, m.y + 1.32 * sy_ + stomp, m.z, m.yaw, bSxz, bSy, bSxz, bodyPitch * 0.45, swayR), tint, accent, [0, 0, simTime, 0], true, false);
+          addPropDraw(tm.head,  makeModelMatrix(m.x + sy * 0.38 * sxz, m.y + 1.56 * sy_ + stomp, m.z + cy * 0.38 * sxz, m.yaw + Math.sin(simTime * 1.2) * 0.08, s, s, s, bodyPitch * 0.4, 0), tint, accent, [0, 0, simTime, 0], true, false);
+          const ax = 0.96 * sxz;
+          const recoil = m.swingAnim > 0 ? -Math.sin(m.swingAnim * 9) * 0.38 : 0;
+          addPropDraw(tm.arm,   makeModelMatrix(m.x - ax * cy, m.y + 1.32 * sy_ + stomp, m.z + ax * sy, m.yaw, sxz, sy_, sxz, recoil + armSwing * 0.28, 0), tint, accent, [0, 0, simTime, 0], true, false);
+          addPropDraw(tm.arm,   makeModelMatrix(m.x + ax * cy, m.y + 1.32 * sy_ + stomp, m.z - ax * sy, m.yaw, sxz, sy_, sxz, recoil - armSwing * 0.28, 0), tint, accent, [0, 0, simTime, 0], true, false);
+          addPropDraw(tm.legs,  makeModelMatrix(m.x, m.y + 0.85 * sy_, m.z, m.yaw, sxz, sy_, sxz, Math.sin(m.walkPhase) * 0.22 * moveRatio, 0), tint, accent, [0, 0, simTime, 0], true, false);
+        } else {
+          // Classic Bipedal Humanoid / Monster Rig with Breathing, Chase Lean, Attack Lunge & Hit Recoil!
+          const swayR = Math.sin(m.walkPhase) * 0.07 * moveRatio;
+          addPropDraw(tm.torso, makeModelMatrix(m.x, m.y + 1.05 * sy_ + bob, m.z, m.yaw, bSxz, bSy, bSxz, bodyPitch, swayR), tint, accent, [0, 0, simTime, 0], true, false);
+          addPropDraw(tm.head, makeModelMatrix(m.x, m.y + 1.72 * sy_ + bob * 1.15, m.z, m.yaw + Math.sin(simTime * 2.2 + m.uid) * 0.08, s, s, s, bodyPitch * 0.85, swayR * 0.5), tint, accent, [0, 0, simTime, 0], true, false);
+          const ax = 0.54 * sxz;
+          addPropDraw(tm.arm, makeModelMatrix(m.x - ax * cy, m.y + 1.18 * sy_ + bob, m.z + ax * sy, m.yaw, sxz, sy_, sxz,  armSwing, 0.14), tint, accent, [0, 0, simTime, 0], true, false);
+          addPropDraw(tm.arm, makeModelMatrix(m.x + ax * cy, m.y + 1.18 * sy_ + bob, m.z - ax * sy, m.yaw, sxz, sy_, sxz, -armSwing, -0.14), tint, accent, [0, 0, simTime, 0], true, false);
+          addPropDraw(tm.legs, makeModelMatrix(m.x, m.y + 0.54 * sy_, m.z, m.yaw, sxz, sy_, sxz, Math.sin(m.walkPhase) * 0.36 * moveRatio, 0), tint, accent, [0, 0, simTime, 0], true, false);
+        }
 
         if (m.bossShield > 0) {
           addPropDraw(shockRingMesh, makeModelMatrix(m.x, m.y + 2.5, m.z, simTime * 3.5, s * 1.15, 3.0, s * 1.15),

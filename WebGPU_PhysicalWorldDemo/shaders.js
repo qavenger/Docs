@@ -418,7 +418,7 @@ fn spawnDebrisParticle(pos: vec3<f32>, vel: vec3<f32>, size: f32, life: f32, col
   );
 }
 
-fn spawnTreeWoodLogs(basePos: vec3<f32>, fallDir: vec2<f32>, sp: i32, scale: f32, idx: u32, time: f32) {
+fn spawnTreeWoodLogs(basePos: vec3<f32>, fallDir: vec2<f32>, sp: i32, scale: f32, idx: u32, time: f32, initBurn: f32, initFrost: f32) {
   let ap = assetTable[u32(clamp(sp, 0, 31))];
   let segCount = max(1u, u32(round(ap.p2.x)));
   let baseRad = max(0.12, ap.p2.y) * scale;
@@ -448,14 +448,14 @@ fn spawnTreeWoodLogs(basePos: vec3<f32>, fallDir: vec2<f32>, sp: i32, scale: f32
       fallDir.y * pushSpd + perp.y * (r1 - 0.5) * 2.0
     );
     let rad = baseRad * (1.0 - f32(k) * 0.11);
-    let maxL = 10.0 + r2 * 4.0;
+    let maxL = 12.0 + r2 * 4.0;
     let yaw = baseYaw + (r3 - 0.5) * 0.65;
 
     logs[slot] = LogBody(
       vec4<f32>(lPos, maxL),
       vec4<f32>(lVel, rad),
       vec4<f32>(yaw, r1 * 6.2831853, (r2 - 0.5) * 4.5, (r3 - 0.5) * 0.6),
-      vec4<f32>(f32(sp), 0.0, 0.0, maxL)
+      vec4<f32>(f32(sp), initBurn, initFrost, maxL)
     );
   }
 }
@@ -757,9 +757,11 @@ fn cs_veg_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
 
               if (felledNow) {
                 if (sp == 1 || sp == 2 || sp == 3 || sp == 6 || sp == 7) {
-                  // 🪵 Felled tree (including bald burned trees!) -> splits into physical 3D rolling wood logs!
-                  let logSp = select(sp, 6, inst.status.x > 5.5); // Bald burned trees drop charred dark logs!
-                  spawnTreeWoodLogs(inst.base.xyz, fallDir, logSp, inst.base.w, idx, time);
+                  // 🪵 Felled tree (including bald burned & frozen trees!) -> splits into physical 3D rolling wood logs!
+                  let isBaldOrChar = (inst.status.x > 5.5) || (inst.status.z >= 0.45);
+                  let logSp = select(sp, 6, isBaldOrChar); // Bald/charred trees drop charred dark logs!
+                  let initBurn = select(inst.status.z, 1.0, inst.status.x > 5.5);
+                  spawnTreeWoodLogs(inst.base.xyz, fallDir, logSp, inst.base.w, idx, time, initBurn, inst.status.w);
                   inst.status.x = 3.0;
                   inst.status.y = 0.0;
                   inst.status.z = 0.0;
@@ -988,12 +990,14 @@ fn cs_veg_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (roll < pSnap) {
           let wDir = loadWind / max(loadSpd, 0.001);
           let perpW = vec2<f32>(-wDir.y, wDir.x);
-          state = 5.0; // Felled / uprooted by wind!
+          let wasBald = state > 5.5 && state < 6.5;
+          let isCharred = wasBald || burnAmt >= 0.78;
           timer = 0.0;
           bend = wDir * 1.35;
           vel = wDir * 7.5;
 
           if (sp == 0) {
+            state = 5.0; // Uprooted grass blades
             // Uprooted grass blades blown downwind (throttled to keep particle pool clean)
             if ((idx & 3u) == 0u) {
               let h0 = (idx * 29u) ^ (tickW * 17u);
@@ -1005,20 +1009,28 @@ fn cs_veg_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
           } else {
             // Trees snap into 3–4 rolling 3D GPU wood logs propelled downwind!
             if (dropsLogs) {
-              spawnTreeWoodLogs(inst.base.xyz, wDir, sp, inst.base.w, idx, time);
+              let logSp = select(sp, 6, isCharred); // Bald / charred trees drop dark charred logs!
+              let initBurn = select(burnAmt, 1.0, wasBald);
+              spawnTreeWoodLogs(inst.base.xyz, wDir, logSp, inst.base.w, idx, time, initBurn, frostAmt);
+              // Immediately transition log-dropping trees to stump/dead (State 3) so a phantom full tree never falls on top of the spawned rolling logs!
+              state = 3.0;
+              burnAmt = 0.0;
+              frostAmt = 0.0;
+              bend = vec2<f32>(0.0);
+              vel = vec2<f32>(0.0);
+            } else {
+              state = 5.0; // Non-log bushes/cacti play rigid topple animation (preserving burnAmt!)
             }
-            // Splintered wood chips / leaves / icy shards burst!
+            // Splintered wood chips / charcoal shards / leaves / icy shards burst!
             let burstCnt = select(7u, 11u, isTree);
             for (var k = 0u; k < burstCnt; k = k + 1u) {
               let h0 = (idx * 43u) ^ (k * 131u) ^ (tickW * 19u);
               let r1 = vegPcg(h0 + 1u);
               let r2 = vegPcg(h0 + 2u);
               let r3 = vegPcg(h0 + 3u);
-              let dCol = select(
-                select(vec3<f32>(0.64, 0.44, 0.24), vec3<f32>(0.24, 0.62, 0.20), k >= 3u && burnAmt < 0.5),
-                vec3<f32>(0.70, 0.92, 1.0),
-                frostAmt > 0.45
-              );
+              let normalCol = select(vec3<f32>(0.64, 0.44, 0.24), vec3<f32>(0.24, 0.62, 0.20), k >= 3u && burnAmt < 0.5);
+              let charCol = select(vec3<f32>(0.15, 0.13, 0.12), vec3<f32>(0.32, 0.22, 0.16), r3 > 0.65);
+              let dCol = select(select(normalCol, charCol, isCharred), vec3<f32>(0.70, 0.92, 1.0), frostAmt > 0.45);
               let pVel = vec3<f32>(
                 wDir.x * (4.5 + r1 * 7.5) + perpW.x * (r2 - 0.5) * 6.0,
                 3.2 + r3 * 4.8,
@@ -1508,7 +1520,11 @@ fn computeVegWorld(v: VertIn, inst: VegInstance, time: f32) -> array<vec3<f32>, 
     let overshoot = 1.0 - pow(1.0 - t, 3.0) * cos(t * 7.8);
     lifeScale = max(0.0, overshoot);
   } else if (state > 4.5 && state < 5.5) {
-    // State 5: Cut grass (fast shear) or Felled bush/cactus (timber topple + vanish)
+    // State 5: Cut grass (fast shear) or Felled bush/cactus/charred trunk (timber topple + vanish)
+    // CRITICAL FIX: If a bald/heavily charred tree or bush (burnAmt >= 0.80) is knocked down, NEVER regrow its burned-off canopy!
+    if (v.vAttr.y > 0.5 && inst.status.z >= 0.80) {
+      return array<vec3<f32>, 2>(vec3<f32>(0.0, -9999.0, 0.0), vec3<f32>(0.0, 1.0, 0.0));
+    }
     if (sp == 0) {
       let t = clamp(timer / 0.24, 0.0, 1.0);
       lifeScale = max(0.0, 1.0 - t);
@@ -1524,10 +1540,10 @@ fn computeVegWorld(v: VertIn, inst: VegInstance, time: f32) -> array<vec3<f32>, 
   }
 
   // Foliage scaling:
-  // - State 1 (burning): leaves progressively shrivel away as burnAmt -> 1.0
+  // - State 1 (burning) or State 5 (falling while partially burned): keep leaves shriveled as burnAmt -> 1.0!
   // - State 7 (canopy sprouting on standing trunk): trunk stays 100% intact while fresh leaves bud smoothly 0 -> 1!
   var partScale = 1.0;
-  if (state > 0.5 && state < 1.5 && v.vAttr.y > 0.5) {
+  if (((state > 0.5 && state < 1.5) || (state > 4.5 && state < 5.5 && inst.status.z > 0.45)) && v.vAttr.y > 0.5) {
     partScale = max(0.18, 1.0 - smoothstep(0.45, 1.0, inst.status.z) * 0.78);
   } else if (state > 6.5 && v.vAttr.y > 0.5) {
     let t = clamp(timer / 2.2, 0.0, 1.0);
@@ -2422,6 +2438,64 @@ fn cs_log_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
   let sp = i32(round(lb.metaCol.x));
   var burnAmt = lb.metaCol.y; // >= 0.25 means actively IGNITED & burning!
   var frostAmt = lb.metaCol.z;
+  let age = max(0.0, lb.metaCol.w - life);
+
+  // 🪵 Zero-Overhead GPU Magnetic Vacuum Suction & Deferred Pickup for 3D Rolling Wood Logs!
+  // Uses live hero pickupRadius (sim.u8.w: base 3.2m + Equipment Pickup Affix + Mecha Magnet Array + Refinery!)
+  // Logs within pickupRadius visibly lift & zip magnetically into the hero, then harvest Timber/Charcoal/Frost!
+  let pickupRad = max(3.2, sim.u8.w);
+  let toHeroXZ = sim.u4.xz - pos.xz;
+  let distHero = length(toHeroXZ);
+  if (age > 0.35 && distHero < pickupRad && abs(pos.y - sim.u4.y) < 5.5) {
+    let isCharLog = (sp == 6) || (burnAmt >= 0.40);
+    let isFrostLog = (!isCharLog) && (frostAmt >= 0.45);
+    let pullSpd = 14.5 + max(0.0, pickupRad - distHero) * 3.0;
+    let stepDist = pullSpd * dt;
+
+    if (distHero <= max(1.45, stepDist * 1.25)) {
+      if (isCharLog) {
+        atomicAdd(&statsBuf[7], 1u);
+      } else if (isFrostLog) {
+        atomicAdd(&statsBuf[8], 1u);
+      } else {
+        atomicAdd(&statsBuf[6], 1u);
+      }
+      // Emit crisp GPU pickup burst particles right at the hero!
+      let pCol = select(select(vec3<f32>(0.88, 0.66, 0.34), vec3<f32>(0.98, 0.48, 0.16), isCharLog), vec3<f32>(0.55, 0.94, 1.0), isFrostLog);
+      for (var k = 0u; k < 5u; k = k + 1u) {
+        let pSlot = 24576u + (atomicAdd(&statsBuf[4], 1u) % 4096u);
+        let h0 = (idx * 31u + k * 97u) ^ u32(time * 60.0);
+        let a = logPcg(h0) * 6.28318;
+        particles[pSlot] = Particle(
+          vec4<f32>(sim.u4.xyz + vec3<f32>(0.0, 0.95, 0.0), 0.55),
+          vec4<f32>(cos(a) * 2.4, 3.6 + logPcg(h0 + 1u) * 2.2, sin(a) * 2.4, 0.11),
+          vec4<f32>(pCol, 5.0)
+        );
+      }
+      lb.posLife.w = 0.0;
+      logs[idx] = lb;
+      return;
+    }
+
+    // Smooth GPU Magnetic Homing Flight straight toward Hero!
+    let dirH = toHeroXZ / max(distHero, 0.001);
+    let blend = min(1.0, dt * 16.0);
+    vel.x = mix(vel.x, dirH.x * pullSpd, blend);
+    vel.z = mix(vel.z, dirH.y * pullSpd, blend);
+    let targetY = sim.u4.y + 1.05;
+    vel.y = (targetY - pos.y) * 9.5;
+    pos += vel * dt;
+    roll += dt * 12.0;
+    yaw += dt * 4.5;
+    life = max(life, 0.6); // Never despawn mid-vacuum!
+
+    lb.posLife = vec4<f32>(pos, life);
+    lb.velRad = vec4<f32>(vel, rad);
+    lb.axisSpin = vec4<f32>(yaw, roll, spinVel, pitch);
+    lb.metaCol = vec4<f32>(lb.metaCol.x, burnAmt, frostAmt, lb.metaCol.w);
+    logs[idx] = lb;
+    return;
+  }
 
   // Sample Global Wind + Local Wind & Element Field (Heat / Frost) + Global Weather!
   let gWind = evalGlobalWind(pos.xz, time, sim.u1.xy, sim.u1.z, sim.u1.w);

@@ -4,6 +4,13 @@
   const WF = (window.WF = window.WF || {});
 
   const CATALOG = {
+    unarmed: {
+      key: 'unarmed', name: '空手拳击', icon: '👊', radius: 3.4, arcDeg: 105, dmgMul: 0.48, windMul: 0.45, cooldown: 0.24,
+      mods: [
+        { id: 'fist', name: '徒手格斗', desc: '未装备武器时的近身拳击',
+          chargeName: '破风重拳', chargeDesc: '前冲蓄力轰出一记破风直拳并震开面前小怪' },
+      ],
+    },
     sword: {
       key: 'sword', name: '烈风长剑', icon: '🗡️', radius: 6.8, arcDeg: 145, dmgMul: 1.0, windMul: 1.0, cooldown: 0.22,
       mods: [
@@ -93,9 +100,24 @@
     { id: 5, name: '雷电附魔', icon: '⚡', rgb: [0.78, 0.56, 1.0],  hex: '#c882ff', heat: 0,   frost: 0,   windMul: 1.08, cKind: 10 },
   ];
 
+  function getEquippedWeaponKey(state) {
+    const mh = WF.Equipment?.getEquipped?.('mainhand');
+    if (mh && mh.weaponKey && CATALOG[mh.weaponKey]) return mh.weaponKey;
+    return 'unarmed';
+  }
+
   function getActiveMod(state, wpn) {
-    const w = wpn || CATALOG[state.weapon] || CATALOG.sword;
-    return w.mods.find((m) => m.id === state.weaponMods[w.key]) || w.mods[0];
+    const w = wpn || CATALOG[getEquippedWeaponKey(state)] || CATALOG.unarmed;
+    const mh = WF.Equipment?.getEquipped?.('mainhand');
+    const modId = (mh && mh.weaponKey === w.key && mh.modId) ? mh.modId : (state.weaponMods?.[w.key]);
+    return w.mods.find((m) => m.id === modId) || w.mods[0];
+  }
+
+  function getActiveEnchant(state) {
+    const mh = WF.Equipment?.getEquipped?.('mainhand');
+    if (!mh || !mh.weaponKey) return ENCHANTS[0];
+    const eid = mh.enchantId !== undefined && mh.enchantId !== null ? mh.enchantId : 0;
+    return ENCHANTS[eid] || ENCHANTS[0];
   }
 
   function spawnEnchantBonusAt(x, z, rad, ench, scale, ctx) {
@@ -199,9 +221,11 @@
     const { state, hero, dynamicSkills, delayedActions, resolveAimXZ, addCamShake } = ctx;
     const atk = state.basicAttack;
     if (atk.timer > 0) return;
-    const wpn = CATALOG[state.weapon] || CATALOG.sword;
-    const mod = state.weaponMods[wpn.key] || wpn.mods[0].id;
-    const ench = ENCHANTS[state.weaponEnchant] || ENCHANTS[0];
+    const wpnKey = getEquippedWeaponKey(state);
+    const wpn = CATALOG[wpnKey] || CATALOG.unarmed;
+    const modObj = getActiveMod(state, wpn);
+    const mod = modObj.id;
+    const ench = getActiveEnchant(state);
 
     const cdMul = (wpn.key === 'sword' && mod === 'rapid') ? 0.52 : 1.0;
     atk.timer = wpn.cooldown * cdMul;
@@ -216,13 +240,19 @@
     const dirZ = len > 0.05 ? dz / len : Math.cos(hero.yaw);
     hero.yaw = Math.atan2(dirX, dirZ);
 
-    const effRad = atk.radius + (ench.id === 3 ? 2.2 : 0.0) + (wpn.key === 'axe' && mod === 'wide' ? 3.0 : 0.0);
-    const effArc = (wpn.key === 'axe' && mod === 'wide') ? 240 : atk.arcDeg;
-    const effDmg = atk.dmgScale * wpn.dmgMul;
-    const effWind = atk.windStrength * wpn.windMul * ench.windMul;
+    const eqS = WF.Equipment?.stats;
+    const critMul = (eqS && Math.random() < eqS.critChance) ? 1.65 : 1.0;
+    const baseRad = wpn.key === 'unarmed' ? wpn.radius : atk.radius;
+    const effRad = (baseRad + (ench.id === 3 ? 2.2 : 0.0) + (wpn.key === 'axe' && mod === 'wide' ? 3.0 : 0.0)) * (eqS ? eqS.radiusMul : 1.0);
+    const effArc = wpn.key === 'unarmed' ? wpn.arcDeg : ((wpn.key === 'axe' && mod === 'wide') ? 240 : atk.arcDeg);
+    const effDmg = atk.dmgScale * wpn.dmgMul * (eqS ? eqS.dmgMul : 1.0) * critMul;
+    const effWind = atk.windStrength * wpn.windMul * ench.windMul * (eqS ? eqS.windMul : 1.0);
     const spdMul = ench.id === 3 ? 1.35 : 1.0;
 
-    if (wpn.key === 'sword') {
+    if (wpn.key === 'unarmed') {
+      // 👊 Bare-handed punch (when no weapon is equipped in Mainhand slot!)
+      performMeleeStrike(hero.x, hero.z, dirX, dirZ, effRad, effArc, effDmg, effWind, ench, { knockMul: 0.7, vfxDur: 0.14 }, ctx);
+    } else if (wpn.key === 'sword') {
       performMeleeStrike(hero.x, hero.z, dirX, dirZ, effRad, effArc, effDmg, effWind, ench, { knockMul: 1.0 }, ctx);
       if (mod === 'wave') {
         fireProjectile({
@@ -372,10 +402,11 @@
   function triggerChargedAttack(tx, tz, chargeRatio, ctx) {
     const { state, hero, dynamicSkills, delayedActions, resolveAimXZ, addCamShake, showToast } = ctx;
     const atk = state.basicAttack;
-    const wpn = CATALOG[state.weapon] || CATALOG.sword;
+    const wpnKey = getEquippedWeaponKey(state);
+    const wpn = CATALOG[wpnKey] || CATALOG.unarmed;
     const modObj = getActiveMod(state, wpn);
     const mod = modObj.id;
-    const ench = ENCHANTS[state.weaponEnchant] || ENCHANTS[0];
+    const ench = getActiveEnchant(state);
     atk.timer = wpn.cooldown * 1.2;
     atk.swingSign = -atk.swingSign;
     state.weaponSwingDur = 0.36;
@@ -388,12 +419,26 @@
     const dirZ = len > 0.05 ? dz / len : Math.cos(hero.yaw);
     hero.yaw = Math.atan2(dirX, dirZ);
 
-    const rad = atk.radius * (1.0 + (atk.chargeRadMult - 1.0) * chargeRatio);
-    const dmg = atk.dmgScale * wpn.dmgMul * (1.0 + (atk.chargeDmgMult - 1.0) * chargeRatio);
-    const windStr = atk.chargeWind * ench.windMul * (0.45 + 0.55 * chargeRatio);
+    const eqS = WF.Equipment?.stats;
+    const critMul = (eqS && Math.random() < eqS.critChance) ? 1.65 : 1.0;
+    const baseRad = wpn.key === 'unarmed' ? wpn.radius : atk.radius;
+    const rad = baseRad * (1.0 + (atk.chargeRadMult - 1.0) * chargeRatio) * (eqS ? eqS.radiusMul : 1.0);
+    const dmg = atk.dmgScale * wpn.dmgMul * (1.0 + (atk.chargeDmgMult - 1.0) * chargeRatio) * (eqS ? eqS.dmgMul : 1.0) * critMul;
+    const windStr = atk.chargeWind * ench.windMul * (0.45 + 0.55 * chargeRatio) * (eqS ? eqS.windMul : 1.0);
     const spdMul = ench.id === 3 ? 1.3 : 1.0;
 
-    if (wpn.key === 'sword') {
+    if (wpn.key === 'unarmed') {
+      // 👊 Charged bare-handed lunging haymaker punch!
+      hero.dashDirX = dirX; hero.dashDirZ = dirZ;
+      hero.dashTimer = 0.16;
+      addCamShake(0.18);
+      performMeleeStrike(hero.x, hero.z, dirX, dirZ, Math.max(4.5, rad), 135, dmg * 1.15, windStr * 0.75, ench, { isCharged: true, blast: true, knockMul: 1.5, vfxDur: 0.22 }, ctx);
+      dynamicSkills.push({
+        kind: 'shockwave', x: hero.x + dirX * 2.5, z: hero.z + dirZ * 2.5, vx: 0, vz: 0,
+        radius: 1.0, maxRadius: Math.max(5.5, rad), strength: windStr * 0.75,
+        heat: 0, frost: 0, falloff: 0.8, cKind: 0, age: 0, maxAge: 0.35, rgb: [0.95, 0.92, 0.75],
+      });
+    } else if (wpn.key === 'sword') {
       if (mod === 'wave') {
         performMeleeStrike(hero.x, hero.z, dirX, dirZ, rad * 0.72, 160, dmg * 0.55, windStr * 0.85, ench, { isCharged: true, knockMul: 1.4 }, ctx);
         for (const aOff of [-0.26, 0, 0.26]) {
@@ -698,7 +743,9 @@
     enchants: ENCHANTS,
     registerWeapon(def) { if (def && def.key) { CATALOG[def.key] = def; if (!KEYS.includes(def.key)) KEYS.push(def.key); } },
     registerEnchant(def) { if (def && def.name) ENCHANTS.push(def); },
+    getEquippedWeaponKey,
     getActiveMod,
+    getActiveEnchant,
     spawnEnchantBonusAt,
     fireProjectile,
     performMeleeStrike,

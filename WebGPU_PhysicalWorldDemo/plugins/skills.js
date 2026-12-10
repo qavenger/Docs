@@ -61,22 +61,101 @@
     lightning: { icon: '⛈️', name: '雷暴天劫', desc: '区域内高频降下高压天雷(无风力)，优先劈中金属并引发连锁电弧！' },
   };
 
+  const VFX_PRESETS = [
+    { cKind: 0,  name: '💨 疾风气浪' },
+    { cKind: 1,  name: '🔥 烈焰火星' },
+    { cKind: 2,  name: '❄️ 寒冰冰晶' },
+    { cKind: 3,  name: '🌿 自然甘霖' },
+    { cKind: 4,  name: '🌌 虚空紫雾' },
+    { cKind: 5,  name: '🌨️ 漫天雪花' },
+    { cKind: 6,  name: '🏜️ 沙尘黄沙' },
+    { cKind: 7,  name: '🧊 高速冰雹' },
+    { cKind: 8,  name: '💧 水波水花' },
+    { cKind: 10, name: '⚡ 高压雷电' },
+  ];
+
+  const EXTRA_EFFECT_DEFS = [
+    { id: 'chain_lightning', name: '⚡ 连锁电弧', desc: '向附近最多 4 个目标与金属跳跃 3D 电弧' },
+    { id: 'sky_bolt',        name: '🌩️ 天雷直劈', desc: '在目标点降下一道高压分叉天雷' },
+    { id: 'mini_tornado',    name: '🌪️ 附加龙卷', desc: '在落点卷起一道 2.8s 元素小龙卷风' },
+    { id: 'nature_regrow',   name: '🌱 植被复苏', desc: '令目标区域烧焦的秃树与草丛立即重生' },
+    { id: 'corpse_blast',    name: '💥 尸爆震飞', desc: '额外施加 24kN 冲量将区域内尸体与箱子震飞' },
+    { id: 'gravity_pull',    name: '🌀 引力聚拢', desc: '附加 1.6s 向心引力漩涡拉扯敌人与物件' },
+    { id: 'fire_ring',       name: '🔥 烈焰火环', desc: '额外点燃目标区域地表与草木' },
+    { id: 'frost_ring',      name: '❄️ 极寒冰环', desc: '额外冰冻锁死目标区域树木与怪物' },
+  ];
+
+  function applyExtraEffects(effects, tx, tz, effRadius, effForce, rgb, ctx) {
+    if (!effects || effects.length === 0) return;
+    const { dynamicSkills, spawnLightningBolt, triggerChainLightning } = ctx;
+    for (let i = 0; i < effects.length; i++) {
+      const ef = effects[i];
+      if (ef === 'chain_lightning') {
+        triggerChainLightning(tx, tz, Math.max(10.0, effRadius * 0.9), 1.4, 4, true);
+      } else if (ef === 'sky_bolt') {
+        spawnLightningBolt(tx, tz, { radius: Math.max(4.5, effRadius * 0.45), impactForce: Math.max(12000, effForce * 0.5), dmg: 2.0, chainRange: 11.0, chainJumps: 3, noWind: true, flash: 0.65, shake: 0.18 });
+      } else if (ef === 'mini_tornado') {
+        dynamicSkills.push({
+          kind: 'tornado', elemId: 'wind',
+          x: tx, z: tz, vx: 0, vz: 0,
+          radius: Math.max(7.0, effRadius * 0.55), strength: 44, spread: 1.32, visualScale: 0.72,
+          impactForce: 9500, heat: 0, frost: 0, snow: 0, falloff: 0.75, cKind: 0,
+          age: 0, maxAge: 2.8, spin: 0, rgb,
+        });
+      } else if (ef === 'nature_regrow') {
+        WF.DataChannel.pushNatureRegrow(tx, tz, effRadius);
+      } else if (ef === 'corpse_blast') {
+        WF.Services.physics.applyImpulse(tx, tz, effRadius * 1.1, 24000, 0.78, 'radial');
+        WF.Services.combat.onPlayerAttack({
+          x: tx, z: tz, dirX: 0, dirZ: 1, radius: effRadius, cosHalf: -1.1,
+          dmg: 1.2, attackType: 'blast', enchantId: 0, isCharged: true, impactForce: 24000, liftRatio: 0.78,
+        });
+      } else if (ef === 'gravity_pull') {
+        dynamicSkills.push({
+          kind: 'gravityWell', elemId: 'wind',
+          x: tx, z: tz, vx: 0, vz: 0,
+          radius: Math.max(8.0, effRadius * 0.78), impactForce: 14000,
+          strength: -48, heat: 0, frost: 0, snow: 0, falloff: 0.72, cKind: 4,
+          age: 0, maxAge: 1.6, rgb,
+        });
+      } else if (ef === 'fire_ring') {
+        dynamicSkills.push({
+          kind: 'shockwave', elemId: 'fire',
+          x: tx, z: tz, vx: 0, vz: 0,
+          radius: 1.5, maxRadius: Math.max(7.5, effRadius * 0.75), strength: 12,
+          heat: 6.2, frost: 0, snow: 0, falloff: 0.75, cKind: 1,
+          age: 0, maxAge: 0.75, rgb: [1.0, 0.42, 0.12],
+        });
+      } else if (ef === 'frost_ring') {
+        dynamicSkills.push({
+          kind: 'shockwave', elemId: 'ice',
+          x: tx, z: tz, vx: 0, vz: 0,
+          radius: 1.5, maxRadius: Math.max(7.5, effRadius * 0.75), strength: 10,
+          heat: 0, frost: 6.5, snow: 0.8, falloff: 0.75, cKind: 2,
+          age: 0, maxAge: 0.75, rgb: [0.48, 0.92, 1.0],
+        });
+      }
+    }
+  }
+
   function getImpactForce(sk, chargeRatio, el = null) {
     const defSk = DEFAULT_SKILLS.find((s) => s.type === sk.type) || sk;
     const strMul = Math.max(0.25, sk.strength / Math.max(1, defSk.strength || 50));
     const chgMul = 0.55 + 1.65 * Math.max(0, Math.min(1, chargeRatio));
-    if (sk.type === 'meteor')     return Math.round(35500 * strMul * chgMul);
-    if (sk.type === 'shockwave')  return Math.round(8800  * strMul * chgMul);
-    if (sk.type === 'gravity')    return Math.round(14000 * strMul * chgMul);
-    if (sk.type === 'tornado')    return Math.round(11500 * strMul * chgMul);
-    if (sk.type === 'projectile') return Math.round(4200  * strMul * chgMul);
-    if (sk.type === 'downpour') {
-      if (el?.id === 'fire')      return Math.round(18000 * strMul * chgMul);
-      if (el?.id === 'lightning') return Math.round(14500 * strMul * chgMul);
-      if (el?.id === 'ice')       return Math.round(650   * chgMul);
-      return 0;
+    const fMul = (sk.forceMul || 1.0) * (el?.forceMul || 1.0);
+    let base = 4000;
+    if (sk.type === 'meteor')     base = 35500;
+    else if (sk.type === 'shockwave')  base = 8800;
+    else if (sk.type === 'gravity')    base = 14000;
+    else if (sk.type === 'tornado')    base = 11500;
+    else if (sk.type === 'projectile') base = 4200;
+    else if (sk.type === 'downpour') {
+      if (el?.id === 'fire')      base = 18000;
+      else if (el?.id === 'lightning') base = 14500;
+      else if (el?.id === 'ice')       return Math.round(650 * chgMul * fMul);
+      else return 0;
     }
-    return Math.round(4000 * strMul * chgMul);
+    return Math.round(base * strMul * chgMul * fMul);
   }
 
   function computeAim(sk, ratio, hero, cursorX, cursorZ) {
@@ -96,22 +175,48 @@
     return { scale, effRadius, maxRange, tx, tz, dirX, dirZ, dist };
   }
 
+  const NEUTRAL_ELEMENT = {
+    key: '-', id: 'neutral', name: '无属性', icon: '⚪', color: '#cbd5e1', rgb: [0.80, 0.86, 0.94],
+    windMul: 0.92, heat: 0, frost: 0, snow: 0, cKind: 0, desc: '未镶嵌属性石：纯无属性物理/风压形态',
+  };
+
   function cast(skillIdx, cursorX, cursorZ, chargeRatio, ctx) {
     const { state, hero, dynamicSkills, delayedActions, triggerChainLightning, showToast } = ctx;
-    const sk = SKILLS[skillIdx];
+    // Resolve from 5-slot Equipped Spellbook when available; otherwise fall back to legacy index
+    let sk = null, el = null, stone = null;
+    if (WF.Equipment?.getSpellLoadout) {
+      const ld = WF.Equipment.getSpellLoadout(skillIdx);
+      if (!ld || !ld.skill) {
+        showToast(`🔮 法术槽 [${skillIdx + 1}] 为空 — 请打开顶部「🔮 法术」界面装备法术`);
+        return;
+      }
+      sk = ld.skill;
+      stone = ld.stone;
+      el = ld.element || NEUTRAL_ELEMENT;
+    } else {
+      sk = SKILLS[skillIdx];
+      el = ELEMENTS[state.activeElement] || ELEMENTS[0];
+    }
     if (!sk) return;
-    const el = ELEMENTS[state.activeElement] || ELEMENTS[0];
+
+    const stoneMul = stone ? (stone.powerMul || 1.0) : 0.88; // Socketed stone quality scales power/area/force!
     const aim = computeAim(sk, chargeRatio, hero, cursorX, cursorZ);
-    const { effRadius, maxRange, tx, tz, dirX, dirZ, dist } = aim;
+    const { effRadius: baseEffRad, maxRange, tx, tz, dirX, dirZ, dist } = aim;
     hero.yaw = Math.atan2(dirX, dirZ);
 
-    const effStr = sk.strength * el.windMul * (0.55 + 0.95 * chargeRatio);
-    const effForce = getImpactForce(sk, chargeRatio, el);
-    const effHeat = Math.max(sk.heat, el.heat);
-    const effFrost = Math.max(sk.frost, el.frost);
-    const effSnow = el.snow || 0;
+    const eqS = WF.Equipment?.stats;
+    const dmgM = (eqS ? eqS.dmgMul : 1.0) * stoneMul;
+    const radM = (eqS ? eqS.radiusMul : 1.0) * (0.92 + 0.08 * stoneMul);
+    const frcM = (eqS ? eqS.forceMul : 1.0) * stoneMul;
+    const wndM = (eqS ? eqS.windMul : 1.0) * (0.90 + 0.10 * stoneMul);
+    const effRadius = baseEffRad * radM;
+    const effStr = sk.strength * el.windMul * wndM * (0.55 + 0.95 * chargeRatio);
+    const effForce = Math.round(getImpactForce(sk, chargeRatio, el) * frcM);
+    const effHeat = Math.max(sk.heat, el.heat) * (stone ? Math.min(1.5, stoneMul) : 1.0);
+    const effFrost = Math.max(sk.frost, el.frost) * (stone ? Math.min(1.5, stoneMul) : 1.0);
+    const effSnow = (el.snow || 0) * (stone ? Math.min(1.5, stoneMul) : 1.0);
     const effCKind = el.cKind;
-    const rgb = el.id === 'wind' ? sk.rgb : el.rgb;
+    const rgb = (el.id === 'wind' || el.id === 'neutral') ? sk.rgb : el.rgb;
 
     if (sk.type === 'shockwave') {
       dynamicSkills.push({
@@ -126,7 +231,7 @@
       const swStyle = el.id === 'lightning' ? 'lightning' : el.id === 'fire' ? 'fire' : (el.id === 'ice' || el.id === 'snow') ? 'ice' : 'blast';
       WF.Services.combat.onPlayerAttack({
         x: tx, z: tz, dirX, dirZ, radius: effRadius * 0.92, cosHalf: -1.1,
-        dmg: 2.0 + 1.8 * chargeRatio, attackType: swStyle,
+        dmg: (2.0 + 1.8 * chargeRatio) * dmgM, attackType: swStyle,
         enchantId: el.id === 'lightning' ? 5 : el.id === 'fire' ? 1 : (el.id === 'ice' || el.id === 'snow') ? 2 : 0,
         isCharged: chargeRatio >= 0.5, impactForce: effForce, liftRatio: 0.34,
       });
@@ -240,13 +345,31 @@
           impactForce: effForce, boltCd: 0.05,
           age: 0, maxAge: dur, rgb: [0.80, 0.58, 1.0],
         });
+      } else {
+        // Generic Custom Element Downpour Zone (zero wind force, custom VFX color/particles/heat/frost/snow!)
+        dynamicSkills.push({
+          kind: 'downpourZone', subType: 'custom', elemId: el.id,
+          x: tx, z: tz, dirX, dirZ, radius: effRadius,
+          strength: 0, heat: effHeat, frost: effFrost, snow: effSnow, falloff: 0.75, cKind: effCKind,
+          age: 0, maxAge: dur, rgb,
+        });
       }
+    }
+
+    // Execute all user-configured composable Extra Effects attached to Skill, Element, OR Socketed Attribute Stone!
+    const combinedFx = [];
+    if (Array.isArray(sk.extraEffects)) for (const f of sk.extraEffects) combinedFx.push(f);
+    if (Array.isArray(el.extraEffects)) for (const f of el.extraEffects) if (!combinedFx.includes(f)) combinedFx.push(f);
+    if (stone && Array.isArray(stone.bonusEffects)) for (const f of stone.bonusEffects) if (!combinedFx.includes(f)) combinedFx.push(f);
+    if (combinedFx.length > 0) {
+      applyExtraEffects(combinedFx, tx, tz, effRadius, effForce, rgb, ctx);
     }
 
     if (chargeRatio >= 0.95) {
       const dp = DOWNPOUR_NAMES[el.id];
+      const stoneTag = stone ? ` [${stone.rarityName}×${stone.powerMul.toFixed(2)}]` : '';
       const label = sk.type === 'downpour' && dp ? dp.name : `${el.name}·${sk.name}`;
-      showToast(`${el.icon} 满蓄力 150% 释放【${label}】(半径 ${effRadius.toFixed(1)}m · 射程 ${maxRange.toFixed(1)}m)`);
+      showToast(`${el.icon} 满蓄力 150% 释放【${label}】${stoneTag}(半径 ${effRadius.toFixed(1)}m · 射程 ${maxRange.toFixed(1)}m)`);
     }
   }
 
@@ -254,13 +377,33 @@
     list: SKILLS,
     defaults: DEFAULT_SKILLS,
     elements: ELEMENTS,
+    neutralElement: NEUTRAL_ELEMENT,
     downpourNames: DOWNPOUR_NAMES,
-    registerSkill(def) { if (def && def.type) { SKILLS.push(def); DEFAULT_SKILLS.push({ ...def }); } },
-    registerElement(def) { if (def && def.id) ELEMENTS.push(def); },
+    vfxPresets: VFX_PRESETS,
+    extraEffectDefs: EXTRA_EFFECT_DEFS,
+    registerSkill(def) {
+      if (!def || !def.type) return;
+      const idx = SKILLS.findIndex((s) => s.type === def.type);
+      if (idx >= 0) Object.assign(SKILLS[idx], def);
+      else { SKILLS.push(def); DEFAULT_SKILLS.push({ ...def }); }
+      WF.EventBus?.emit('skills:updated');
+    },
+    registerElement(def) {
+      if (!def || !def.id) return;
+      const idx = ELEMENTS.findIndex((e) => e.id === def.id);
+      if (idx >= 0) Object.assign(ELEMENTS[idx], def);
+      else ELEMENTS.push(def);
+      if (def.downpourName) DOWNPOUR_NAMES[def.id] = def.downpourName;
+      WF.EventBus?.emit('skills:updated');
+    },
     getImpactForce,
     computeAim,
     cast,
   };
+
+  // Absorb any custom skills/elements registered before skills.js loaded
+  if (WF.Registry?.customElements) for (const ce of WF.Registry.customElements) WF.Skills.registerElement(ce);
+  if (WF.Registry?.customSkills)   for (const cs of WF.Registry.customSkills)   WF.Skills.registerSkill(cs);
 
   console.info(`[HotPlug] plugins/skills.js loaded — ${SKILLS.length} skill archetypes × ${ELEMENTS.length} elements active!`);
 })();

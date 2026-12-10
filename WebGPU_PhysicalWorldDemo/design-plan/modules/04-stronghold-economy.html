@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>04 · 领地建筑与实体资源生态 | 机甲×魔导 策划案</title>
+<link rel="stylesheet" href="../shared/plan-theme.css" />
+</head>
+<body>
+<div class="standalone-bar">
+  <div class="sb-left">
+    <a class="sb-back" href="../index.html#tab=economy">← 返回策划案主门户</a>
+    <span>🏛️ 04 · 领地建筑与实体资源生态</span>
+  </div>
+  <a class="btn-play" href="../../index.html">🚀 打开 3D WebGPU 实机沙盒</a>
+</div>
+
+<main class="mod-wrap">
+  <!-- SECTION 1: WORLDVIEW STRONGHOLD BUILDINGS & FUNCTIONAL UNLOCK TREE -->
+  <section class="sec" id="sec-stronghold">
+    <div class="sec-head">
+      <h2>🏛️ 1. 战锤世界观领地建筑与功能解锁树（非积木自由建 · 据点式功能解锁）</h2>
+      <small>不走沙盒自由盖房，而是通过收集世界资源在营地修建阵营建筑，逐级解锁核心玩法能力</small>
+    </div>
+    <div class="grid-4" id="stronghold-grid"></div>
+  </section>
+
+  <!-- SECTION 2: PHYSICAL ENTITY RESOURCE SYSTEM, MAGNETIC PICKUP & GRAVITY GATHERING -->
+  <section class="sec" id="sec-economy">
+    <div class="sec-head">
+      <h2>🧲 2. 实体化资源生态、磁吸拾取词条、引力聚拢与独立堆叠背包架构</h2>
+      <small>所有资源均在 3D 世界以高辨识度实体掉落 · 走近磁吸自动飞入背包 · 引力技能可直接聚拢满地资源</small>
+    </div>
+
+    <div style="font-size:13px;font-weight:700;color:#ffe4a8;margin-bottom:8px;">✨ 9 大实体化资源专属视觉造型与产出链（独立「💰 材料/货币」堆叠背包页，上限 9999/格，不占装备栏）</div>
+    <div id="res-gallery" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;"></div>
+
+    <div class="grid-2">
+      <div class="sub-panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <b style="font-size:13px;color:#ffe4a8;">🧲 拾取范围词条 & 引力井聚拢交互演示</b>
+          <div style="display:flex;gap:5px;">
+            <button class="pill active" id="btn-res-gravity" style="font-size:11px;padding:3px 9px;">🌀 施放引力井聚拢</button>
+            <button class="pill" id="btn-res-scatter" style="font-size:11px;padding:3px 9px;">💥 重新爆散资源</button>
+          </div>
+        </div>
+        <div class="slider-row">
+          <label><span>装备词条「🧲 拾取吸附距离 (pickupRadius)」</span><b id="res-rad-lbl">3.2 m (基础无词条)</b></label>
+          <input type="range" id="res-rad-rng" min="3.2" max="12.0" step="0.4" value="3.2"/>
+        </div>
+        <svg id="svg-res-sim" viewBox="0 0 460 175" width="100%" style="background:radial-gradient(circle at 50% 50%, #142034, #080c14);border-radius:9px;border:1px solid var(--border);"></svg>
+        <div id="res-sim-status" style="font-size:11.5px;color:#9cc2ea;"></div>
+      </div>
+
+      <div class="sub-panel">
+        <b style="font-size:13px;color:#ffe4a8;">⚡ 实体资源拾取与 60 FPS 性能保障架构</b>
+        <svg viewBox="0 0 460 158" width="100%" style="background:rgba(8,12,20,0.88);border-radius:9px;border:1px solid var(--border);">
+          <rect x="10" y="16" width="132" height="70" rx="8" fill="#18253a" stroke="#56c2ff" stroke-width="1.5"/>
+          <text x="76" y="38" fill="#fff" font-size="10.5" font-weight="700" text-anchor="middle">1. 物理掉落与引力受力</text>
+          <text x="76" y="55" fill="#9cc2ea" font-size="9.2" text-anchor="middle">GPU滚木 + 实体资源池</text>
+          <text x="76" y="69" fill="#c084fc" font-size="9.2" text-anchor="middle">接入 PhysicsService 引力</text>
+          <text x="76" y="81" fill="#ffd885" font-size="9" text-anchor="middle">超80个自动临近合并堆叠</text>
+
+          <line x1="142" y1="51" x2="166" y2="51" stroke="#f5b952" stroke-width="2"/>
+          <rect x="166" y="16" width="130" height="70" rx="8" fill="#211d34" stroke="#c084fc" stroke-width="1.5"/>
+          <text x="231" y="38" fill="#fff" font-size="10.5" font-weight="700" text-anchor="middle">2. 磁吸吸附 (PickupRad)</text>
+          <text x="231" y="55" fill="#d8b4fe" font-size="9.2" text-anchor="middle">sim.u8.w 动态下发半径</text>
+          <text x="231" y="69" fill="#7df2b0" font-size="9.2" text-anchor="middle">GPU/CPU 二次加速归巢</text>
+          <text x="231" y="81" fill="#ff9e64" font-size="9" text-anchor="middle">装备/机甲磁吸阵列可扩展</text>
+
+          <line x1="296" y1="51" x2="320" y2="51" stroke="#f5b952" stroke-width="2"/>
+          <rect x="320" y="16" width="130" height="70" rx="8" fill="#162b26" stroke="#4ef5b0" stroke-width="1.5"/>
+          <text x="385" y="38" fill="#fff" font-size="10.5" font-weight="700" text-anchor="middle">3. 异步结算入独立栏</text>
+          <text x="385" y="55" fill="#a7f3d0" font-size="9.2" text-anchor="middle">statsBuf[6..8] 延迟原子回读</text>
+          <text x="385" y="69" fill="#ffe07d" font-size="9.2" text-anchor="middle">原木/焦炭/冰晶精准分账</text>
+          <text x="385" y="81" fill="#80d4ff" font-size="9" text-anchor="middle">与装备/宝石背包完全隔离</text>
+
+          <text x="230" y="114" fill="#cbdcf5" font-size="10" text-anchor="middle">所有资源均有专属低模几何体 + 地面微光环/发光芯（高对比度，草丛/夜战一眼可见）</text>
+          <text x="230" y="134" fill="#7df2b0" font-size="9.8" text-anchor="middle">实体数量硬顶 + 临近自动合堆（如 5×🪵原木 合并为 1 个大木捆实体），彻底杜绝刷怪海掉帧。</text>
+        </svg>
+        <div style="font-size:11.5px;color:var(--muted);line-height:1.5;">
+          • <b>已落地词条联动</b>：<code>WF.Affixes</code> 中内置 <code>pickupRadiusMul</code>（拾取吸附范围 <code>+15%~+45%</code>），并在机甲背部提供 <code>🧲 工业磁吸采矿阵列 (1槽 · +6m)</code>。<br/>
+          • <b>物理玩法联动</b>：释放「🌀 引力井」或「🌪️ 龙卷风」不仅聚怪，还会将散落 20 米外的金币、焦炭、陶钢板、骨髓晶一起卷成一团，一次冲刺即可全收！
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="../shared/plan-embed.js"></script>
+<script>
+const BUILDINGS = [
+  {
+    id: 'academy', icon: '🔮', name: '大魔导学院', lv: 1, maxLv: 3, color: '#80d4ff',
+    cost: ['🪵20 原木 · 🪙200', '🦴4 骨髓晶 · 💠12 徽记', '🦴10 骨髓晶 · ✨80 尘埃 · 💠30'],
+    unlocks: ['Lv.1：解锁前 3 个法术槽与基础元素法术学习', 'Lv.2：解锁全部 5 个法术槽 + 属性石共鸣(+15%威力)', 'Lv.3：解锁太古法术研习 + 全角色施法移速惩罚永久 -15%'],
+  },
+  {
+    id: 'forge', icon: '⚒️', name: '帝国铸造神殿', lv: 1, maxLv: 3, color: '#ff9c42',
+    cost: ['⬛15 焦炭 · ⚙️30 碎片', '⬛40 焦炭 · 🔩8 陶钢板', '🔩20 陶钢板 · ⚙️120 · 🪙800'],
+    unlocks: ['Lv.1：解锁装备分解与 2合1/3合1 宝石合成', 'Lv.2：解锁词条「🔒 锁1重铸」与装备「🔨 打孔(至3槽)」', 'Lv.3：解锁 6 阶「神机核心」宝石合成与重铸高Roll偏度优化'],
+  },
+  {
+    id: 'manufactorum', icon: '🏭', name: '泰坦机甲装配厂', lv: 0, maxLv: 3, color: '#78b0e8',
+    cost: ['🔩10 陶钢板 · ⚙️40 · 🪵25', '🔩25 陶钢板 · ❄️15 冰晶', '🔩60 陶钢板 · 🦴12 · 🪙1500'],
+    unlocks: ['Lv.1：解锁玩家自定义轻型哨戒/六足机甲拼装与轨道空投召唤', 'Lv.2：解锁重型无畏/履带底盘 + 液氮散热炉与双臂武器挂载', 'Lv.3：解锁战争泰坦 6 槽堡垒躯干 + 全背部重火器支援'],
+  },
+  {
+    id: 'refinery', icon: '⚗️', name: '炼金精炼塔', lv: 1, maxLv: 3, color: '#5effb8',
+    cost: ['🪵25 原木 · ⬛10 焦炭', '❄️12 冰晶 · ✨40 尘埃', '🦴8 骨髓晶 · ⬛60 焦炭'],
+    unlocks: ['Lv.1：支持原木炭化为焦炭、一键分解蓝白装回收材料', 'Lv.2：解锁元素附魔油合成（可临时强化武器附魔）', 'Lv.3：GPU 物理倒木/残骸资源采集收益 +50%'],
+  },
+];
+
+function renderStronghold() {
+  const g = document.getElementById('stronghold-grid');
+  g.innerHTML = '';
+  BUILDINGS.forEach((b) => {
+    const d = document.createElement('div');
+    d.className = 'phase-card' + (b.lv > 0 ? ' active' : '');
+    d.style.borderColor = b.lv > 0 ? b.color + '88' : '';
+    const nextCost = b.lv < b.maxLv ? b.cost[b.lv] : '已满级 MAX';
+    d.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h4 style="color:${b.color};margin:0;">${b.icon} ${b.name}</h4>
+        <span class="tag-chip">Lv.${b.lv} / ${b.maxLv}</span>
+      </div>
+      <ul>${b.unlocks.map((u, idx) => `<li style="color:${idx < b.lv ? '#7df2b0' : '#7f93b0'};">${idx < b.lv ? '✅ ' : '🔒 '}${u}</li>`).join('')}</ul>
+      <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <span style="font-size:10px;color:#ffd885;">下一级：${nextCost}</span>
+        <button type="button" class="pill ${b.lv < b.maxLv ? 'active' : ''}" style="padding:3px 8px;font-size:10.5px;">${b.lv < b.maxLv ? (b.lv === 0 ? '🏗️ 建造' : '⬆️ 升级') : '↺ 重置'}</button>
+      </div>
+    `;
+    d.querySelector('button').onclick = (e) => {
+      e.stopPropagation();
+      b.lv = b.lv < b.maxLv ? b.lv + 1 : 0;
+      renderStronghold();
+    };
+    g.appendChild(d);
+  });
+}
+renderStronghold();
+
+const RES_VISUALS = [
+  { icon: '🪙', name: '帝国王冠币', col: '#ffd859', shape: '旋转金碟 + 暖金闪光星芒', src: '击杀怪物 / 宝箱 / 赏金', svg: '<circle cx="24" cy="24" r="14" fill="#eab832" stroke="#fff3a8" stroke-width="2.5"/><text x="24" y="29" fill="#5e3c05" font-size="14" font-weight="900" text-anchor="middle">♛</text>' },
+  { icon: '💠', name: '灵能徽记',   col: '#80d4ff', shape: '悬浮青蓝八面体棱晶 + 符文环', src: '精英 / Boss / 净化魔导裂隙', svg: '<polygon points="24,6 40,24 24,42 8,24" fill="#3298e8" stroke="#aef0ff" stroke-width="2"/><polygon points="24,14 32,24 24,34 16,24" fill="#d4f8ff"/>' },
+  { icon: '🪵', name: '原木',       col: '#d4a36a', shape: '3D 滚木段 + 浅木切面光点', src: '砍倒 / 吹断活树实体掉落', svg: '<rect x="8" y="15" width="28" height="18" rx="4" fill="#7c4e24" stroke="#b87c44" stroke-width="2"/><ellipse cx="36" cy="24" rx="5" ry="9" fill="#e6c08a" stroke="#7c4e24" stroke-width="1.5"/>' },
+  { icon: '⬛', name: '焦炭',       col: '#ff8e52', shape: '炭黑棱柱 + 暗红余烬裂纹火星', src: '击倒烧焦秃树 / 燃烧滚木', svg: '<polygon points="10,32 14,14 34,12 38,30 22,38" fill="#1e1b1c" stroke="#ff6228" stroke-width="2"/><polyline points="16,20 24,24 31,18" fill="none" stroke="#ff9438" stroke-width="2"/>' },
+  { icon: '❄️', name: '冰霜结晶',   col: '#6ce8ff', shape: '剔透六棱冰晶簇 + 寒雾雪粒', src: '击倒冰冻树 / 晶矿脉', svg: '<polygon points="24,6 32,26 24,40 16,26" fill="#56d8ff" stroke="#e4fbff" stroke-width="2"/><polygon points="12,18 20,34 10,36" fill="#32a8e8"/>' },
+  { icon: '⚙️', name: '机魂碎片',   col: '#b8c8e0', shape: '黄铜齿轮残片 + 蓝白微电弧', src: '分解装备 / 机械单位 / 泰坦残骸', svg: '<circle cx="24" cy="24" r="13" fill="none" stroke="#c89e48" stroke-width="5" stroke-dasharray="6 4"/><circle cx="24" cy="24" r="6" fill="#56e6ff"/>' },
+  { icon: '✨', name: '奥术尘埃',   col: '#d49cff', shape: '紫金悬浮星云球 + 上升光尘', src: '分解装备 / 魔导晶矿 / 巨兽遗骸', svg: '<circle cx="24" cy="24" r="11" fill="#9c56ff" opacity="0.85"/><circle cx="16" cy="14" r="3" fill="#ffd885"/><circle cx="34" cy="16" r="2.5" fill="#e8c4ff"/><circle cx="24" cy="24" r="5" fill="#ffffff"/>' },
+  { icon: '🔩', name: '陶钢装甲板', col: '#78b0e8', shape: '铆钉厚钢甲片 + 琥珀金属反光', src: '无畏机甲 / 铸造泰坦 / 陨落残骸', svg: '<polygon points="10,12 38,10 40,34 12,38" fill="#38527a" stroke="#9ac8ff" stroke-width="2"/><circle cx="16" cy="17" r="2" fill="#ffd859"/><circle cx="33" cy="16" r="2" fill="#ffd859"/><circle cx="17" cy="32" r="2" fill="#ffd859"/>' },
+  { icon: '🦴', name: '古兽骨髓晶', col: '#5effb8', shape: '白骨包裹翡翠髓核 + 翠绿微光柱', src: '开采远古巨兽遗骸 / 巨兽 Boss', svg: '<path d="M10,34 Q18,10 38,14" fill="none" stroke="#ede4cf" stroke-width="7" stroke-linecap="round"/><polygon points="22,36 28,12 34,36" fill="#4ef5b0"/>' },
+];
+
+document.getElementById('res-gallery').innerHTML = RES_VISUALS.map(r => `
+  <div style="display:flex;gap:8px;align-items:center;padding:7px 9px;border-radius:9px;background:rgba(11,16,28,0.92);border:1px solid ${r.col}44;">
+    <svg viewBox="0 0 48 48" width="42" height="42" style="flex-shrink:0;background:radial-gradient(circle, ${r.col}22, rgba(8,12,20,0.9));border-radius:7px;">${r.svg}</svg>
+    <div style="font-size:11px;line-height:1.35;">
+      <b style="color:${r.col};font-size:12px;">${r.icon} ${r.name}</b><br/>
+      <span style="color:#d6e6fa;">实体：${r.shape}</span><br/>
+      <span style="color:#8da2bd;">来源：${r.src}</span>
+    </div>
+  </div>
+`).join('');
+
+let simResNodes = [];
+let simGravityOn = false;
+function scatterResNodes() {
+  simGravityOn = false;
+  simResNodes = [];
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + Math.random() * 0.3;
+    const d = 32 + Math.random() * 145;
+    const rv = RES_VISUALS[i % RES_VISUALS.length];
+    simResNodes.push({ x: 230 + Math.cos(a) * d, y: 88 + Math.sin(a) * Math.min(72, d * 0.48), col: rv.col, icon: rv.icon });
+  }
+  renderResSim();
+}
+function renderResSim() {
+  const radM = +(document.getElementById('res-rad-rng')?.value || 3.2);
+  document.getElementById('res-rad-lbl').textContent = `${radM.toFixed(1)} m (${radM > 3.2 ? `装备/磁吸阵列 +${Math.round((radM / 3.2 - 1) * 100)}%` : '基础无词条'})`;
+  const radPx = radM * 12.5;
+  let vacuumed = 0;
+  let dots = '';
+  simResNodes.forEach((n) => {
+    const dist = Math.hypot(n.x - 230, n.y - 88);
+    const inVacuum = dist <= radPx;
+    if (inVacuum) {
+      vacuumed++;
+      dots += `<line x1="${n.x.toFixed(1)}" y1="${n.y.toFixed(1)}" x2="230" y2="88" stroke="${n.col}" stroke-width="1.3" stroke-dasharray="3 3" opacity="0.75"/>`;
+    }
+    dots += `<circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${inVacuum ? 6.5 : 5}" fill="${n.col}" stroke="#fff" stroke-width="${inVacuum ? 1.5 : 0.6}"/>`;
+  });
+  document.getElementById('svg-res-sim').innerHTML = `
+    ${simGravityOn ? '<circle cx="230" cy="88" r="145" fill="rgba(192,132,252,0.08)" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="6 4"/>' : ''}
+    <circle cx="230" cy="88" r="${radPx.toFixed(1)}" fill="rgba(78,245,176,0.12)" stroke="#4ef5b0" stroke-width="2" stroke-dasharray="5 3"/>
+    ${dots}
+    <circle cx="230" cy="88" r="11" fill="#56c2ff" stroke="#fff" stroke-width="2"/>
+    <text x="230" y="92" fill="#08101c" font-size="10" font-weight="900" text-anchor="middle">人</text>
+    <text x="12" y="164" fill="#9cc2ea" font-size="10">绿圈 = 磁吸拾取半径 (${radM.toFixed(1)}m) · 实心发光点 = 3D实体掉落资源</text>
+  `;
+  document.getElementById('res-sim-status').innerHTML =
+    `当前范围自动吸附入包：<b style="color:#4ef5b0;">${vacuumed} / ${simResNodes.length}</b> 份实体资源${simGravityOn ? ' · <span style="color:#d8b4fe;">🌀 引力井已将外围资源聚拢至中心！</span>' : '（拖动滑块放大拾取词条，或点「🌀 施放引力井」将外圈资源拉入磁吸范围！）'}`;
+}
+document.getElementById('res-rad-rng').addEventListener('input', renderResSim);
+document.getElementById('btn-res-scatter').addEventListener('click', scatterResNodes);
+document.getElementById('btn-res-gravity').addEventListener('click', () => {
+  simGravityOn = true;
+  simResNodes.forEach((n) => {
+    n.x = 230 + (n.x - 230) * 0.24;
+    n.y = 88 + (n.y - 88) * 0.24;
+  });
+  renderResSim();
+});
+scatterResNodes();
+</script>
+</body>
+</html>

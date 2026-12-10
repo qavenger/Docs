@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>06 · 战斗深度与可复用效果模板库 | 机甲×魔导 策划案</title>
+<link rel="stylesheet" href="../shared/plan-theme.css" />
+</head>
+<body>
+<div class="standalone-bar">
+  <div class="sb-left">
+    <a class="sb-back" href="../index.html#tab=combat">← 返回策划案主门户</a>
+    <span>⚔️ 06 · 战斗深度与可复用效果模板库</span>
+  </div>
+  <a class="btn-play" href="../../index.html">🚀 打开 3D WebGPU 实机沙盒</a>
+</div>
+
+<main class="mod-wrap">
+  <!-- SECTION 1: COMBAT DEPTH PILLARS -->
+  <section class="sec" id="sec-combat-depth">
+    <div class="sec-head">
+      <h2>⚔️ 1. 立体战斗深度与锻造构筑循环</h2>
+      <small>从单纯堆数值演进为「固有攻模 × 宝石合成 × 韧性处决 × 机甲过热管理」的四维协同</small>
+    </div>
+    <div class="grid-3">
+      <div class="sub-panel">
+        <b style="color:#ffe4a8;">🗡️ 武器固有攻模 & N合1 宝石阶梯</b>
+        <p style="font-size:12px;color:#c5d8f2;">每把武器掉落时自带不可随意切换的<b>固有攻击模式必有词条</b>（延伸剑气/震地崩/穿甲轨道），驱动玩家刷取「理想攻模 + 高品相 + 满3槽」的毕业胚子；宝石采用 <b>N合1 阶梯合成（2→3→4→5→6 颗）</b>，让低阶宝石始终具备长期回收价值。</p>
+      </div>
+      <div class="sub-panel">
+        <b style="color:#7ce8ff;">🛡️ 精英/泰坦韧性条 & 处决破防</b>
+        <p style="font-size:12px;color:#c5d8f2;">大型机械单位与 Boss 引入独立<b>物理韧性条（Poise）</b>：重型冲击力技能（落石/巨斧重击/奇点坍缩）大幅削减韧性；韧性归零触发 3 秒「装甲过载硬直」，此时攻击必暴且可触发<b>机甲动力爪处决 / 魔导终结技</b>，并额外震落陶钢装甲板。</p>
+      </div>
+      <div class="sub-panel">
+        <b style="color:#ff9452;">🔥 机甲过热循环 & 环境风场协同</b>
+        <p style="font-size:12px;color:#c5d8f2;">驾驶自定义机甲开火会累积<b>反应炉热量</b>：过热进入熔毁风险，但可主动冲入<b>下雨天气、寒冰法阵、积雪地貌或安装液氮散热炉</b>瞬间泄热并触发 <b>♨️ 蒸汽爆发护罩</b>；反之在炽热熔岩地貌可主动利用高温激发「超载火山炮」双倍火力！</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: INTERACTIVE REUSABLE COMBAT EFFECT TEMPLATES LIBRARY -->
+  <section class="sec">
+    <div class="sec-head">
+      <h2>🎯 2. 可复用战斗效果模板库（Reusable Combat Effect Templates · 已实机接入引擎）</h2>
+      <small>点击下方任意效果模板卡片，查看完整 SVG 轨迹示意、引擎参数 Schema 与推荐挂载清单</small>
+    </div>
+
+    <div class="pill-row" id="tpl-pills" style="margin-bottom:14px;"></div>
+
+    <div class="grid-2" id="tpl-detail"></div>
+
+    <div style="margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;" id="tpl-mini-grid"></div>
+  </section>
+</main>
+
+<script src="../shared/plan-embed.js"></script>
+<script>
+const EFFECT_TEMPLATES = [
+  {
+    id: 'vlsMissile',
+    icon: '🚀',
+    name: '1. VLS 垂直发射高抛弹道',
+    code: 'vlsMissile',
+    accent: '#ff9e52',
+    summary: '先沿 +Y 垂直爬升至顶点，再转向俯冲追踪目标点并触发范围爆裂、火场与冲击波。',
+    behavior: '导弹从发射点（背部导弹井或臂载弹匣）沿 +Y 以初速 vy=23~28m/s 垂直喷射升空（持续 boostDur ≈ 0.34~0.46s），抵达最高点后通过 steerRate 平滑转向俯冲并追踪目标点/锁定怪物（diveSpeed=38m/s），落地爆发 5.4~6.2m 烈焰冲击波与倒木物理冲击。',
+    mounts: ['背部：🎯 垂直八联导弹井（[3] 主动齐射 8 发 + 自动索敌）', '背部：🚀 迷你蜂群导弹巢（高频 VLS 追踪齐射）', '臂载：🚀 四联追踪导弹匣（蓄力追加 4 发 VLS 高抛）', '未来扩展：防空重炮台 / 传奇披风反击导弹特效'],
+    schema: `{
+  kind: 'vlsMissile',
+  elemId: 'fire',
+  vy: 24.0,              // 垂直爬升初速 (m/s)
+  boostDur: 0.36,        // 垂直助推段时长 (s)
+  diveSpeed: 38.0,       // 顶点转向后俯冲速度 (m/s)
+  steerRate: 9.0,        // 追踪转向角速度系数
+  targetX, targetZ,      // 目的地坐标（可附带 lockMob 实时追踪）
+  radius: 5.8,           // 落点爆炸半径 (m)
+  impactForce: 19000     // 物理击飞冲量 (N)
+}`,
+    svg: `<path d="M40,118 C40,22 76,18 176,26 C268,34 316,74 352,114" fill="none" stroke="#ff7a2b" stroke-width="3" stroke-dasharray="6 4"/>
+          <circle cx="40" cy="118" r="6" fill="#7ce8ff"/><text x="52" y="122" fill="#b7dafc" font-size="11">发射井垂直升空 (+Y)</text>
+          <circle cx="152" cy="24" r="5" fill="#ffe17d"/><text x="120" y="48" fill="#ffe17d" font-size="11">顶点俯冲转向 (boostDur 结束)</text>
+          <circle cx="352" cy="114" r="14" fill="#ff3b5c" fill-opacity="0.32" stroke="#ff5277" stroke-width="2"/>
+          <circle cx="352" cy="114" r="5" fill="#ffd859"/><text x="278" y="96" fill="#ffb8c2" font-size="11">锁点俯冲爆裂</text>`,
+  },
+  {
+    id: 'flameJet',
+    icon: '🌋',
+    name: '2. 流体传导式火焰喷射',
+    code: 'flameJet',
+    accent: '#ff7846',
+    summary: '告别激光式瞬间覆盖——以离散翻滚的火焰流体包经空气阻力减速膨胀，逐段引燃林海与风场。',
+    behavior: '每 0.072s 从喷口射出高速窄口火球团（startRad=0.72m, spd≈27m/s）；飞行中受空气阻力（drag=2.20）自然减速，同时半径随航程持续膨胀至 maxRadius=3.7~4.4m，并逐帧向 WebGPU windField 网格注入局部热源，产生真实的火焰向前推进翻卷与热气上升流。',
+    mounts: ['双手重器：🌋 双联炼狱巨型喷火炮（点按 4 团 / 持续引导火龙流）', '未来扩展：火系传奇武器喷火词条 / 炎魔 Boss 扇形吐息'],
+    schema: `{
+  kind: 'flameJet',
+  elemId: 'fire',
+  vx, vz,                // 喷口高速初速度 (25~32 m/s)
+  startRad: 0.72,        // 喷口初始半径 (m)
+  maxRadius: 3.7,        // 末端膨胀最大火云半径 (m)
+  drag: 2.20,            // 空气阻力指数衰减系数
+  heat: 9.2,             // 每帧写入 WebGPU 风场的热源强度
+  maxAge: 0.74           // 火焰传导存活时间 (s)
+}`,
+    svg: `<circle cx="48" cy="70" r="10" fill="#fff3aa" fill-opacity="0.95"/>
+          <circle cx="106" cy="66" r="17" fill="#ffa52e" fill-opacity="0.82"/>
+          <circle cx="182" cy="60" r="26" fill="#ff5e1f" fill-opacity="0.68"/>
+          <circle cx="286" cy="54" r="36" fill="#e62c0c" fill-opacity="0.46"/>
+          <line x1="48" y1="112" x2="342" y2="112" stroke="#ff9442" stroke-width="1.8" stroke-dasharray="5 3"/>
+          <text x="195" y="130" fill="#b7dafc" font-size="11" text-anchor="middle">窄口高速喷出 → 空气阻力减速膨胀 → 沿途逐段注入风场热源并点燃林海</text>`,
+  },
+  {
+    id: 'chainsaw_grind',
+    icon: '🪚',
+    name: '3. 持续引导水平锯切',
+    code: 'chainsaw_grind',
+    accent: '#ffd86b',
+    summary: '腰胸水平防插地姿态 + 高频马达抖振 + 大幅水平扇形横扫，持续锯切护甲与巨木。',
+    behavior: '按住左/右键进入 holdMode: "channel"，武器俯仰角严格锁定在水平略微上扬（pitch ≈ -0.06，彻底杜绝正值 pitch 插地 bug）；通过高频马达抖振（roll = sin(t*58)*0.055）叠加水平往复横扫（yaw = sin(t*12.5)*0.52），每 0.11s 触发扇形切割伤害与飞溅火星。',
+    mounts: ['单臂通用：⛓️ 战锤链锯巨剑（左右独立引导 / 双持交叉锯切）', '双手重器：🪓 泰坦双手链锯巨斧（大范围宽弧割草）', '未来扩展：重型采矿钻臂 / 持续光剑横斩'],
+    schema: `{
+  holdMode: 'channel',   // 持续按住引导模式
+  tickInterval: 0.11,    // 锯切伤害与火花判定周期 (s)
+  pose: {
+    pitch: -0.06,        // 水平胸前姿态（严禁正值向下插地）
+    yaw: 'sin(t*12.5) * 0.52',
+    roll: 'sin(t*58.0) * 0.055', // 高频链锯马达抖振
+    fwdOff: '0.14 + sin(t*22) * 0.12'
+  }
+}`,
+    svg: `<path d="M56,92 A140,36 0 0,1 334,92" fill="none" stroke="#ffae34" stroke-width="8" stroke-opacity="0.72"/>
+          <path d="M74,92 A122,30 0 0,1 316,92" fill="none" stroke="#fff0aa" stroke-width="2.5"/>
+          <rect x="182" y="42" width="26" height="54" rx="4" fill="#c93232" stroke="#ffd859" stroke-width="2"/>
+          <circle cx="195" cy="108" r="14" fill="#324666" stroke="#7ce8ff" stroke-width="2"/>
+          <text x="195" y="134" fill="#b7dafc" font-size="11" text-anchor="middle">腰胸水平姿态 (pitch≈-0.06) · 马达高频抖振 + 扇形水平横扫</text>`,
+  },
+  {
+    id: 'orbitalBeacon',
+    icon: '🛰️',
+    name: '4. 轨道打击激光信标',
+    code: 'orbitalBeacon',
+    accent: '#7ce8ff',
+    summary: '先降下 0.62s 垂直引导激光与收缩警戒环，锁定完成后轰下 48kN 轨道等离子天基光柱。',
+    behavior: '在目标坐标生成垂直激光信标与地面收缩警戒环；随 age/maxAge 进度收束光柱并在 0.62s 锁定完毕瞬间引爆天基等离子垂直轰击（9.5m 半径 / 48kN 径向冲击波 + 高温火场 + 镜头震动），兼具强烈视觉预告感与打击爽感。',
+    mounts: ['背部：⛪ 圣殿双塔攻城炮（[3] 主动双信标轰炸 + 周期自动索敌）', '未来扩展：Boss 轨道轰炸预警技能 / 太古项链召唤天基打击'],
+    schema: `{
+  kind: 'orbitalBeacon',
+  x, z,                  // 目标地面锁定坐标
+  maxAge: 0.62,          // 激光信标收缩锁定预警时长 (s)
+  radius: 9.5,           // 轨道轰击覆盖半径 (m)
+  impactForce: 48000,    // 天基冲击波物理击飞力 (N)
+  dmgScale: 4.8,         // 伤害倍率
+  rgb: [1.0, 0.68, 0.22]
+}`,
+    svg: `<line x1="195" y1="8" x2="195" y2="96" stroke="#7ce8ff" stroke-width="6" opacity="0.55"/>
+          <line x1="195" y1="8" x2="195" y2="96" stroke="#ffffff" stroke-width="2"/>
+          <ellipse cx="195" cy="96" rx="96" ry="22" fill="none" stroke="#ff9e42" stroke-width="2.2" stroke-dasharray="6 4"/>
+          <ellipse cx="195" cy="96" rx="48" ry="11" fill="#ffae42" fill-opacity="0.32" stroke="#ffd859" stroke-width="1.5"/>
+          <text x="195" y="134" fill="#b7dafc" font-size="11" text-anchor="middle">0.62s 垂直激光信标收缩锁定 → 48kN 轨道等离子天基轰击</text>`,
+  },
+  {
+    id: 'cluster_submunition',
+    icon: '💣',
+    name: '5. 集束子母弹二次分裂',
+    code: 'cluster_submunition',
+    accent: '#d8b4fe',
+    summary: '主重炮着弹爆裂后，异步向四周高抛分裂 4 枚带重力弧线的燃烧子母弹二次洗地。',
+    behavior: '主炮弹着点引爆后，通过引擎 delayedActions 调度器在 0.56s 后向 4 个象限方向高抛射出 4 枚 grenade:true 的燃烧榴弹（vy=9.5m/s, 水平初速 11.5m/s），落地形成二次范围爆破与连环击飞，专门克制大群步兵与密集林区。',
+    mounts: ['仅右臂：🔥 火山热熔重炮（蓄力满能释放触发 4 分裂子母弹）', '未来扩展：步战重锤震荡分裂 / 集束榴弹发射器 / 太古符文特效'],
+    schema: `{
+  template: 'cluster_submunition',
+  triggerDelay: 0.56,    // 主弹落地后触发分裂延迟 (s)
+  subCount: 4,           // 子母弹数量（均匀分布 360°）
+  subProj: {
+    kind: 'wpnProj',
+    grenade: true,       // 启用重力抛物线弧度
+    vy: 9.5, speed: 11.5,
+    radius: 5.5, heat: 6.5
+  }
+}`,
+    svg: `<line x1="115" y1="10" x2="195" y2="76" stroke="#ff6624" stroke-width="3.5"/>
+          <circle cx="195" cy="76" r="10" fill="#ff7a29" opacity="0.65"/>
+          <path d="M195,76 Q142,26 82,106" fill="none" stroke="#ffd859" stroke-width="2.2"/>
+          <path d="M195,76 Q248,26 308,106" fill="none" stroke="#ffd859" stroke-width="2.2"/>
+          <path d="M195,76 Q168,36 144,110" fill="none" stroke="#d8b4fe" stroke-width="2.2"/>
+          <path d="M195,76 Q222,36 246,110" fill="none" stroke="#d8b4fe" stroke-width="2.2"/>
+          <circle cx="82" cy="106" r="6" fill="#ff5252"/><circle cx="308" cy="106" r="6" fill="#ff5252"/>
+          <circle cx="144" cy="110" r="6" fill="#ff5252"/><circle cx="246" cy="110" r="6" fill="#ff5252"/>
+          <text x="195" y="134" fill="#b7dafc" font-size="11" text-anchor="middle">主重炮着弹爆裂 → 异步高抛 4 枚弹跳子母弹二次覆盖洗地</text>`,
+  },
+  {
+    id: 'homingMissile',
+    icon: '🎯',
+    name: '6. 制导火箭蛇形弹道',
+    code: 'homingMissile',
+    accent: '#ff7a45',
+    summary: '3D 雕塑导弹模型（白体+红锥弹头+4尾翼+喷焰），侧向弹舱弹出后 S 型微摆加速追踪并拉出白烟尾迹。',
+    behavior: '彻底取代旋转火球：使用独立注册的 vfx:missile 雕塑火箭网格；先经历 0.11s 侧向弹舱弹出与微抬升，随后火箭发动机点火加速至 42m/s，叠加正弦微摆蛇形追踪目标并每帧喷出灰白尾烟与尾焰火星。',
+    mounts: ['单臂通用：🚀 四联追踪导弹（轻击 4 发制导火箭 · 蓄力追加 4 发 VLS 垂直高抛）', '双持配置：8 联追踪制导导弹齐射'],
+    schema: `{
+  kind: 'homingMissile',
+  mesh: 'vfx:missile',   // 雕塑火箭模型（机身+红头+4尾翼+尾焰）
+  ejectDur: 0.11,        // 弹舱侧向弹出阶段 (s)
+  maxSpeed: 42.0,        // 火箭点火巡航速度 (m/s)
+  steerRate: 7.8,        // 追踪转向速率
+  weavePhase: 1.57,      // S型蛇形微摆相位
+  radius: 5.2            // 爆炸溅射半径（受履带/躯干加成）
+}`,
+    svg: `<path d="M36,92 C86,52 130,108 196,68 C252,36 298,84 352,62" fill="none" stroke="#cfd8e6" stroke-width="4" stroke-dasharray="3 5" opacity="0.7"/>
+          <path d="M36,92 C86,52 130,108 196,68 C252,36 298,84 352,62" fill="none" stroke="#ff7a29" stroke-width="2"/>
+          <polygon points="354,61 334,54 338,68" fill="#ff3b30"/>
+          <text x="195" y="132" fill="#b7dafc" font-size="11" text-anchor="middle">弹舱侧向弹出 → 火箭点火蛇形追踪 → 灰白尾烟 + 精准爆裂</text>`,
+  },
+  {
+    id: 'distinctBeams',
+    icon: '🔦',
+    name: '7. 差异化三系光束矩阵',
+    code: 'laserBeam / railBeam / pulseBeam',
+    accent: '#4ef5ff',
+    summary: '臂载螺旋离子环激光、肩载/双手马赫激波环轨道炮、点防猩红高频脉冲激光三套独立光束渲染管线。',
+    behavior: '将原本同质化的光束彻底拆分为 3 个专属特效原型：laserBeam（细锐青白圆柱芯 + 3 道沿光束推进的螺旋离子光环 + 末端灼烧点）、railBeam（紫青超高速穿甲电浆枪 + 7~9 道依次扩散马赫激波环）、pulseBeam（点防炮塔直连目标的干脆猩红脉冲激光点射）。',
+    mounts: ['laserBeam → 🔦 臂载持续激光炮', 'railBeam → 💥 肩载电磁轨道炮 & ☄️ 双持超重电磁轨道炮', 'pulseBeam → 🔦 背部点防激光塔 & 📡 伺服无人机坞'],
+    schema: `// 三系差异化光束原型均注册于 plugins/vfx-effects.js:
+{ kind: 'laserBeam', length: 35, width: 1.12, rgb: [0.22, 0.96, 1.0] }
+{ kind: 'railBeam',  length: 46, width: 2.8,  ringCount: 8, rgb: [0.64, 0.44, 1.0] }
+{ kind: 'pulseBeam', ax, ay, az, bx, by, bz,  thickness: 0.24, rgb: [1.0, 0.22, 0.44] }`,
+    svg: `<line x1="28" y1="34" x2="362" y2="34" stroke="#36f0ff" stroke-width="6" opacity="0.6"/><line x1="28" y1="34" x2="362" y2="34" stroke="#fff" stroke-width="2"/>
+          <ellipse cx="120" cy="34" rx="8" ry="16" fill="none" stroke="#56f0ff" stroke-width="2"/><ellipse cx="240" cy="34" rx="8" ry="16" fill="none" stroke="#56f0ff" stroke-width="2"/>
+          <line x1="28" y1="74" x2="362" y2="74" stroke="#9e66ff" stroke-width="9" opacity="0.55"/><line x1="28" y1="74" x2="362" y2="74" stroke="#fff" stroke-width="2.5"/>
+          <ellipse cx="95" cy="74" rx="6" ry="20" fill="none" stroke="#7ce8ff" stroke-width="1.8"/><ellipse cx="185" cy="74" rx="6" ry="20" fill="none" stroke="#7ce8ff" stroke-width="1.8"/><ellipse cx="275" cy="74" rx="6" ry="20" fill="none" stroke="#7ce8ff" stroke-width="1.8"/>
+          <line x1="28" y1="112" x2="310" y2="108" stroke="#ff3666" stroke-width="3.5"/><circle cx="310" cy="108" r="8" fill="#ff3666" fill-opacity="0.45"/>
+          <text x="195" y="136" fill="#b7dafc" font-size="10.2" text-anchor="middle">上：螺旋离子激光 (laserBeam) · 中：马赫环轨道炮 (railBeam) · 下：猩红点防脉冲 (pulseBeam)</text>`,
+  },
+];
+
+let activeTpl = 0;
+
+function renderTemplates() {
+  const pills = document.getElementById('tpl-pills');
+  pills.innerHTML = '';
+  EFFECT_TEMPLATES.forEach((t, idx) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pill' + (idx === activeTpl ? ' active' : '');
+    b.style.borderColor = idx === activeTpl ? t.accent : '';
+    b.textContent = `${t.icon} ${t.name}`;
+    b.onclick = () => { activeTpl = idx; renderTemplates(); };
+    pills.appendChild(b);
+  });
+
+  const cur = EFFECT_TEMPLATES[activeTpl];
+  document.getElementById('tpl-detail').innerHTML = `
+    <div class="sub-panel" style="border-color:${cur.accent}66;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <b style="font-size:15px;color:${cur.accent};">${cur.icon} ${cur.name}</b>
+        <code>${cur.code}</code>
+      </div>
+      <svg viewBox="0 0 390 144" width="100%" style="background:#080c14;border-radius:9px;border:1px solid var(--border);">${cur.svg}</svg>
+      <div style="font-size:12.5px;color:#cfe0f7;line-height:1.55;">
+        <b style="color:#ffe4a8;">物理与视觉行为：</b>${cur.behavior}
+      </div>
+      <div style="font-size:12px;color:#b8d4f4;">
+        <b style="color:#7df2b0;">已挂载 & 可复用范围：</b>
+        <ul style="padding-left:18px;margin-top:4px;line-height:1.6;">
+          ${cur.mounts.map(m => `<li>${m}</li>`).join('')}
+        </ul>
+      </div>
+    </div>
+    <div class="sub-panel">
+      <b style="font-size:13px;color:#ffe4a8;">📐 引擎数据结构 / 参数 Schema（<code>plugins/vfx-effects.js → WF.VfxEffects</code>）</b>
+      <div class="code-box">${cur.schema}</div>
+      <div style="font-size:11.5px;color:var(--muted);line-height:1.55;">
+        • <b>零耦合注册表架构</b>：所有 12+ 种战斗特效均已从 <code>app.js</code> 解耦至独立插件 <code>plugins/vfx-effects.js</code>。任何武器、套装、机甲挂点或 Mod 既可直接向 <code>WF.VfxEffects.spawn(...)</code> 推入数据复用内置模板，也可调用 <code>WF.VfxEffects.register(kind, &#123; update, emitWind, render &#125;)</code> 热注册全新 3D 特效模板，无需改动核心渲染循环。
+      </div>
+    </div>
+  `;
+
+  const mini = document.getElementById('tpl-mini-grid');
+  mini.innerHTML = '';
+  EFFECT_TEMPLATES.forEach((t, idx) => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'dir-card';
+    card.style.borderColor = idx === activeTpl ? t.accent : '';
+    card.innerHTML = `
+      <div class="dc-top">
+        <span class="dc-title" style="font-size:13px;color:${t.accent};">${t.icon} ${t.name.slice(3)}</span>
+        <code style="font-size:10px;">${t.code}</code>
+      </div>
+      <div class="dc-desc" style="font-size:11.5px;">${t.summary}</div>
+    `;
+    card.onclick = () => { activeTpl = idx; renderTemplates(); };
+    mini.appendChild(card);
+  });
+}
+renderTemplates();
+</script>
+</body>
+</html>

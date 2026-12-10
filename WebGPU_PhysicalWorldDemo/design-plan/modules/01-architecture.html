@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>01 · 架构解耦与角色能力 | 机甲×魔导 策划案</title>
+<link rel="stylesheet" href="../shared/plan-theme.css" />
+</head>
+<body>
+<div class="standalone-bar">
+  <div class="sb-left">
+    <a class="sb-back" href="../index.html#tab=architecture">← 返回策划案主门户</a>
+    <span>🧩 01 · 架构解耦与角色能力</span>
+  </div>
+  <a class="btn-play" href="../../index.html">🚀 打开 3D WebGPU 实机沙盒</a>
+</div>
+
+<main class="mod-wrap">
+  <!-- SECTION 1: INTERACTIVE ARCHITECTURE & INPUT DECOUPLING -->
+  <section class="sec" id="sec-arch">
+    <div class="sec-head">
+      <h2>🧩 1. 全热插拔与「输入 ↔ 角色能力」解耦架构</h2>
+      <small>点击下方任意层级节点，查看数据契约与可扩展边界</small>
+    </div>
+    <div class="arch-flow" id="arch-flow"></div>
+    <div class="sub-panel" id="arch-detail" style="margin-top:12px;"></div>
+  </section>
+
+  <!-- SECTION 2: INTERACTIVE CHARACTER ABILITY & CHARGE PENALTY CALCULATOR -->
+  <section class="sec" id="sec-char">
+    <div class="sec-head">
+      <h2>🏃 2. 角色能力与蓄力移速惩罚计算器（WF.Character）</h2>
+      <small>基础属性 + 装备/宝石/领地学院/机甲底盘修饰器实时联动，实测「边移动边蓄力施法」解锁阈值</small>
+    </div>
+    <div class="grid-2">
+      <div class="sub-panel">
+        <div class="slider-row">
+          <label><span>基础移动速度</span><b id="c-lbl-spd">9.5 m/s</b></label>
+          <input type="range" id="c-rng-spd" min="6" max="18" step="0.5" value="9.5"/>
+        </div>
+        <div class="slider-row">
+          <label><span>🔮 施法蓄力移速惩罚 (默认 100%)</span><b id="c-lbl-cast">100%</b></label>
+          <input type="range" id="c-rng-cast" min="0" max="100" step="5" value="100"/>
+        </div>
+        <div class="slider-row">
+          <label><span>🗡️ 武器蓄力移速惩罚 (默认 50%)</span><b id="c-lbl-wpn">50%</b></label>
+          <input type="range" id="c-rng-wpn" min="0" max="100" step="5" value="50"/>
+        </div>
+        <div style="font-size:12px;color:#ffe4a8;font-weight:700;margin-top:2px;">叠加装备 / 宝石 / 建筑修饰器测试（多选）：</div>
+        <div class="pill-row" id="c-gear-toggles"></div>
+      </div>
+      <div class="sub-panel" id="c-result-box" style="justify-content:center;"></div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: MODIFIER HOOK PIPELINE -->
+  <section class="sec">
+    <div class="sec-head">
+      <h2>🔌 3. 零分配修饰器管线（WF.Character.addModifier）</h2>
+      <small>任何新玩法（机甲驾驶、领地建筑、天气 Buff、第三方 Mod）均通过统一修饰器注入能力</small>
+    </div>
+    <div class="grid-3">
+      <div class="sub-panel">
+        <b style="color:#80d4ff;">🏛️ 领地建筑修饰器</b>
+        <p style="font-size:12px;color:#c4d6ef;"><code>stronghold_academy</code>：大魔导学院升至 Lv.3 后永久注册 <code>castMovePenalty -0.15</code>，全角色即使穿普通装也可解锁缓慢移动施法。</p>
+      </div>
+      <div class="sub-panel">
+        <b style="color:#ff9e52;">🤖 机甲驾驶修饰器 & 6 大底盘物理运动学</b>
+        <p style="font-size:12px;color:#c4d6ef;"><code>mecha_pilot</code>：按整机吨位实时计算 <code>massKg / turnRate / accelRate / decelRate</code>，并下发专属 <code>locomotionMode</code>（阿克曼轮式转向+漂移、履带原地差速、反重力低摩擦滑翔、六足稳态、双足重踏）与上下盘独立航向（<code>chassisYaw</code> vs 上炮塔 <code>yaw</code>），过热锁死与躯干技同步经此注入。</p>
+      </div>
+      <div class="sub-panel">
+        <b style="color:#7df2b0;">🎮 复合双键并发输入 & Mod 热注入</b>
+        <p style="font-size:12px;color:#c4d6ef;">输入层采用基于 <code>e.buttons</code> 位掩码对账的双键状态机（解决 W3C 复合按键漏收 <code>pointerdown/pointerup</code> 导致的引导卡死），支持左右臂同时蓄力与并发引导；同时保留 <code>WF.Character.setBase()</code> / <code>addModifier()</code> 热扩展。</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="../shared/plan-embed.js"></script>
+<script>
+const ARCH_NODES = [
+  {
+    tag: 'Layer 1 · Input',
+    title: '纯硬件输入意图 (InputIntent)',
+    sub: 'app.js · 键鼠 / 移动摇杆 / 未来手柄',
+    detail: '<b>职责边界：</b>只采集归一化移动向量 (moveX, moveZ, moveMag)、瞄准世界坐标 (aimX, aimZ) 与按键触发边缘 (dashPressed / castHeld / attackHeld / LMB & RMB 独立双触发)。<b>严禁</b>在输入层写死移动惩罚、施法打断或武器规则，确保无缝支持步战、机甲驾驶、移动端摇杆或未来手柄。',
+    contracts: ['moveX, moveZ, moveMag (0..1)', 'aimX, aimZ, aimValid', 'sprintHeld, dashPressed, chargeButton (0|2)'],
+  },
+  {
+    tag: 'Layer 2 · Character GAS',
+    title: '角色能力状态机 (WF.Character)',
+    sub: 'plugins/character.js · 蓄力惩罚 & 修饰器',
+    detail: '<b>职责边界：</b>汇总 <code>base</code> 基础配置 + <code>WF.Equipment.stats</code> + 外部 <code>addModifier()</code> 得到零分配缓存 <code>effective</code>。统一裁决施法移速惩罚（默认100%，降到&lt;100%自动解锁移动施法）、武器蓄力惩罚（默认50%）与冲刺打断逻辑。',
+    contracts: ['castMovePenalty (default 1.00)', 'weaponChargePenalty (default 0.50)', 'WF.Character.step(dt, intent, ctx)'],
+  },
+  {
+    tag: 'Layer 3 · Content Assets',
+    title: '装备 / 词条 / 宝石 / 法术 / 特效注册表',
+    sub: 'equipment.js · vfx-effects.js · skills.js · mecha.js',
+    detail: '<b>职责边界：</b>词条（<code>WF.Affixes</code>）与战斗特效模板（<code>WF.VfxEffects</code>）均已独立插件化并支持热注册/屏蔽；武器自带固有攻击模式词条，全 8 部位开放 0–3 宝石槽；法术采用 5 槽配置 + 属性石；橙/红装自带 3D 光环与主动神威行为。',
+    contracts: ['WF.VfxEffects.register(kind, {update,emitWind,render})', 'WF.Affixes.blockAffix / addFilter', 'WF.Equipment.registerGemTier(def)'],
+  },
+  {
+    tag: 'Layer 4 · WebGPU Sim',
+    title: 'Niagara 风场 & 物理世界内核',
+    sub: 'shaders.js · world-containers.js · monsters.js',
+    detail: '<b>职责边界：</b>64 并发 <code>ActionChannel</code> + 5 个 Compute Pass（风场/植被/剔除/滚木/粒子），20,000+ 实体植被 1 drawIndirect/资产；GPU 滚木实时读取 <code>pickupRadius</code> 磁吸飞入背包并通过 48B <code>statsBuf</code> 异步回读；全链路稳定 60 FPS。',
+    contracts: ['WF.DataChannel (64 concurrent events)', 'WF.Services.{assets, physics, combat, obstacles}', 'sim.u8.w (pickupRadius) -> LOG_SIM_WGSL'],
+  },
+];
+
+let activeArch = 0;
+function renderArch() {
+  const flow = document.getElementById('arch-flow');
+  const det = document.getElementById('arch-detail');
+  flow.innerHTML = '';
+  ARCH_NODES.forEach((n, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'arch-node' + (i === activeArch ? ' active' : '');
+    b.innerHTML = `<div class="an-tag">${n.tag}</div><div class="an-title">${n.title}</div><div class="an-sub">${n.sub}</div>`;
+    b.onclick = () => { activeArch = i; renderArch(); };
+    flow.appendChild(b);
+  });
+  const cur = ARCH_NODES[activeArch];
+  det.innerHTML = `
+    <div style="font-size:13px;line-height:1.6;">${cur.detail}</div>
+    <div class="pill-row">${cur.contracts.map(c => `<span class="tag-chip" style="font-family:monospace;">${c}</span>`).join('')}</div>
+  `;
+}
+renderArch();
+
+const C_GEAR = [
+  { id: 'cape',    name: '🧣 飓风王者披风 (施法-40% / 武器-50%)', castRed: 40, wpnRed: 50, spdMul: 0.16 },
+  { id: 'boots',   name: '👢 织法行者长靴 (施法-60%)',            castRed: 60, wpnRed: 0,  spdMul: 0.16 },
+  { id: 'gloves',  name: '🧤 战舞狂潮护手 (武器-35%)',            castRed: 0,  wpnRed: 35, spdMul: 0.00 },
+  { id: 'gem',     name: '🔷 传奇·冰穹流晶宝石 (施法-32%)',        castRed: 32, wpnRed: 0,  spdMul: 0.00 },
+  { id: 'academy', name: '🔮 大魔导学院 Lv.3 (施法-15%)',          castRed: 15, wpnRed: 0,  spdMul: 0.00 },
+];
+const activeCGear = new Set(['cape']);
+
+function renderCharCalc() {
+  const baseSpd  = +document.getElementById('c-rng-spd').value;
+  const baseCast = +document.getElementById('c-rng-cast').value;
+  const baseWpn  = +document.getElementById('c-rng-wpn').value;
+  document.getElementById('c-lbl-spd').textContent  = `${baseSpd.toFixed(1)} m/s`;
+  document.getElementById('c-lbl-cast').textContent = `${baseCast}%`;
+  document.getElementById('c-lbl-wpn').textContent  = `${baseWpn}%`;
+
+  let castRed = 0, wpnRed = 0, spdMul = 1.0;
+  C_GEAR.forEach(g => {
+    if (activeCGear.has(g.id)) { castRed += g.castRed; wpnRed += g.wpnRed; spdMul += g.spdMul; }
+  });
+  const effSpd  = baseSpd * spdMul;
+  const effCast = Math.max(0, Math.min(100, baseCast - castRed));
+  const effWpn  = Math.max(0, Math.min(100, baseWpn - wpnRed));
+  const castMoveSpd = effSpd * (1 - effCast / 100);
+  const wpnMoveSpd  = effSpd * (1 - effWpn / 100);
+  const canMoveCast = effCast < 99;
+
+  document.getElementById('c-result-box').innerHTML = `
+    <div style="font-size:13px;font-weight:700;color:${canMoveCast ? '#4ef5b0' : '#ff8599'};">
+      ${canMoveCast ? `✅ 已解锁「边移动边蓄力施法」(${100 - effCast}% 移速 · ${castMoveSpd.toFixed(1)} m/s)` : '🚫 施法惩罚 100%：站桩蓄力（尝试移动将取消施法）'}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
+      <div>
+        <div class="stat-line"><span>常态奔跑移速</span><b>${effSpd.toFixed(1)} m/s (×${spdMul.toFixed(2)})</b></div>
+        <div style="height:8px;background:#101726;border-radius:999px;overflow:hidden;margin-top:3px;"><div style="height:100%;width:100%;background:linear-gradient(90deg,#56c2ff,#4ef5b0);"></div></div>
+      </div>
+      <div>
+        <div class="stat-line"><span>🔮 法术蓄力中移速 (惩罚 ${baseCast}% → 生效 ${effCast}%)</span><b>${castMoveSpd.toFixed(1)} m/s</b></div>
+        <div style="height:8px;background:#101726;border-radius:999px;overflow:hidden;margin-top:3px;"><div style="height:100%;width:${100 - effCast}%;background:linear-gradient(90deg,#c084fc,#56c2ff);transition:width 0.2s;"></div></div>
+      </div>
+      <div>
+        <div class="stat-line"><span>🗡️ 武器蓄力中移速 (惩罚 ${baseWpn}% → 生效 ${effWpn}%)</span><b>${wpnMoveSpd.toFixed(1)} m/s</b></div>
+        <div style="height:8px;background:#101726;border-radius:999px;overflow:hidden;margin-top:3px;"><div style="height:100%;width:${100 - effWpn}%;background:linear-gradient(90deg,#f5b952,#ff7a29);transition:width 0.2s;"></div></div>
+      </div>
+    </div>
+  `;
+}
+
+const cgWrap = document.getElementById('c-gear-toggles');
+function renderCGearPills() {
+  cgWrap.innerHTML = '';
+  C_GEAR.forEach(g => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pill' + (activeCGear.has(g.id) ? ' active' : '');
+    b.style.fontSize = '11px';
+    b.textContent = g.name;
+    b.onclick = () => { if (activeCGear.has(g.id)) activeCGear.delete(g.id); else activeCGear.add(g.id); renderCGearPills(); renderCharCalc(); };
+    cgWrap.appendChild(b);
+  });
+}
+['c-rng-spd', 'c-rng-cast', 'c-rng-wpn'].forEach(id => document.getElementById(id).oninput = renderCharCalc);
+renderCGearPills();
+renderCharCalc();
+</script>
+</body>
+</html>

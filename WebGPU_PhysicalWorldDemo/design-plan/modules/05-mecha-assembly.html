@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>05 · 模块化机甲拼装蓝图 | 机甲×魔导 策划案</title>
+<link rel="stylesheet" href="../shared/plan-theme.css" />
+</head>
+<body>
+<div class="standalone-bar">
+  <div class="sb-left">
+    <a class="sb-back" href="../index.html#tab=mecha">← 返回策划案主门户</a>
+    <span>🤖 05 · 模块化机甲拼装蓝图</span>
+  </div>
+  <a class="btn-play" href="../../index.html">🚀 打开 3D WebGPU 实机沙盒</a>
+</div>
+
+<main class="mod-wrap">
+  <!-- SECTION 1: DEEP MODULAR PLAYER MECHA ASSEMBLY WORKBENCH -->
+  <section class="sec" id="sec-mecha-builder">
+    <div class="sec-head">
+      <h2>🤖 1. 深度模块化机甲拼装蓝图（6 底盘 × 9 非方形多元躯干[最高Boss级] × 多槽背部 × 11 臂载武器）</h2>
+      <small>躯干分轻/中/重/Boss巨型 4 阶尺寸（1.04× 至 2.88×，高达 10 米直逼泰坦 Boss）· 越重转向越沉稳 · 支持左右臂同时开火/引导</small>
+    </div>
+    <div class="grid-2">
+      <div class="sub-panel" style="gap:8px;">
+        <div style="font-size:12px;color:#ffe4a8;font-weight:700;">1. 行走底盘（决定运动物理、地形适应与蓄力移速惩罚）</div>
+        <div class="pill-row" id="mb-legs"></div>
+
+        <div style="font-size:12px;color:#ffe4a8;font-weight:700;">2. 躯干构型（决定背部附件槽位数 N、载重上限与法术兼容性）</div>
+        <div class="pill-row" id="mb-torso"></div>
+
+        <div style="font-size:12px;color:#ffe4a8;font-weight:700;">3. 核心动力炉（决定能量输出、过热曲线与环境散热联动）</div>
+        <div class="pill-row" id="mb-core"></div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12px;color:#ffe4a8;font-weight:700;">4. 背部多槽附件（多选自由组合）</span>
+          <span id="mb-slot-budget" class="tag-chip" style="font-weight:700;">槽位 0 / 4</span>
+        </div>
+        <div class="pill-row" id="mb-back"></div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12px;color:#ffe4a8;font-weight:700;">5. 双臂武装（大部通用可双持 · 特殊分左右 · 重器占双手）</span>
+          <span id="mb-hand-status" class="tag-chip">单臂双持模式</span>
+        </div>
+        <div style="font-size:11px;color:#9bb4d4;">左臂挂载（通用 / 仅左臂 / 双手重器）：</div>
+        <div class="pill-row" id="mb-larm"></div>
+
+        <div style="font-size:11px;color:#9bb4d4;">右臂挂载（通用 / 仅右臂 / 双手重器）：</div>
+        <div class="pill-row" id="mb-rarm"></div>
+      </div>
+
+      <div class="sub-panel" style="align-items:center;">
+        <svg id="svg-mecha-asm" viewBox="0 0 440 250" width="100%" style="background:radial-gradient(circle at 50% 52%, #18233a, #080c14);border-radius:10px;border:1px solid var(--border);"></svg>
+        <div id="mb-stats" style="width:100%;display:flex;flex-direction:column;gap:6px;font-size:12px;"></div>
+        <div style="width:100%;padding:8px 10px;border-radius:8px;background:rgba(10,15,26,0.85);border:1px solid rgba(148,178,218,0.22);font-size:11px;color:#9eb7d8;line-height:1.55;">
+          <b style="color:#ffe4a8;">💡 泰坦陨落式驾驶状态机规范（已实机落地）：</b><br/>
+          • <b>轨道空投 & 主动登机</b>：按 <code>M</code> 召唤机甲从天而降砸出落地冲击波并进入待机态（<code>parked</code>），玩家靠近按 <code>M</code> 登机（<code>piloting</code>）。<br/>
+          • <b>驾驶舱专属热键栏</b>：<code>LMB</code> 左臂 / <code>RMB</code> 右臂（支持左右并发蓄力与并发引导）、<code>[3]</code> 背部全挂件齐射、<code>[4]</code> 核心过载急冷、<code>[5]</code> <b>躯干专属战术技</b>（光学隐身/力场/攻城锚定/圣钟天罚等）、<code>[6]</code> 紧急弹射自爆、<code>[M]</code> 常规脱机。<br/>
+          • <b>🔥 100% 过热惩罚与视觉冷却</b>：热量满 100% 触发 <b>3.8s 过热锁死</b>（液氮炉/散热翼缩至 2.6s）：移速 -45%、转向 -35%、武器锁死不可开火，机身熔红抖动并持续喷射高压白蒸汽与红火星；按 <code>[4]</code> 核心技可瞬间破除过热，冲入雨雪天气散热速度 ×1.8！<br/>
+          • <b>5.0 秒核熔毁紧急弹射</b>：按 <code>[6] Eject</code> 强力弹射回归步战，空置机甲红光警报 <b>5.0 秒倒计时</b> 后引爆 85kN / 20m 核熔毁冲击波清场。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: 6 CHASSIS PHYSICAL LOCOMOTION & COMBAT PASSIVES + OVERHEAT LOCKOUT -->
+  <section class="sec">
+    <div class="sec-head">
+      <h2>🚜 2. 6 大底盘独立物理运动学、实战被动与 100% 过热锁死循环</h2>
+      <small>全底盘采用上下盘分离架构（下盘 chassisYaw 遵循真实车辆/步态物理 · 上身炮塔 yaw 随鼠标质量平滑瞄准）</small>
+    </div>
+    <div class="grid-3" style="margin-bottom:14px;">
+      <div class="sub-panel">
+        <b style="color:#ffd86b;">🏎️ 六轮突击 & 🚜 重型履带（真实载具物理）</b>
+        <p style="font-size:12px;color:#c5d8f2;">
+          • <b>六轮突击 (wheeled)</b>：阿克曼汽车转向（不可横移、须借速度转弯、低速向后自动挂倒挡、前轮可视偏转），高速急转触发漂移甩尾<b>气流风冷散热 +35%</b>，高速冲撞 1.8× 伤害撞飞杂兵。<br/>
+          • <b>重型履带 (tracked)</b>：钢履带零横移、支持<b>原地差速转向</b>、<b>0% 蓄力移速惩罚</b>、所有爆炸溅射范围 <b>+22%</b> 并碾碎沿途灌木。
+        </p>
+      </div>
+      <div class="sub-panel">
+        <b style="color:#7ce8ff;">🛡️ 双足无畏 · 🦿 哨戒 · 🕷️ 毒蛛 · 🛸 悬浮</b>
+        <p style="font-size:12px;color:#c5d8f2;">
+          • <b>双足无畏 (dread)</b>：近战臂载威力 <b>+20%</b>，重踏震地并碾断幼树。<br/>
+          • <b>反关节哨戒 (sentinel)</b>：超长跃进冲刺（38m/s），冲刺后 <b>2.5s 火力 +25%</b>。<br/>
+          • <b>六足毒蛛 (hexapod)</b>：360° 零侧滑稳态炮台，弹道散射 <b>-50%</b>、射程 <b>+15%</b>。<br/>
+          • <b>灵能悬浮 (hover)</b>：反重力低摩擦滑翔压弯，自然散热 <b>+22%</b>，冲刺遗留电浆尾迹。
+        </p>
+      </div>
+      <div class="sub-panel" style="border-color:rgba(255,59,92,0.45);">
+        <b style="color:#ff6b8a;">🔥 100% 过热锁死惩罚与冷却反制</b>
+        <p style="font-size:12px;color:#c5d8f2;">
+          • <b>预警 (≥75%)</b>：机身泛出琥珀高温辉光、排气口冒火星。<br/>
+          • <b>过热锁死 (100% · 3.8s / 液氮散热翼 2.6s)</b>：移速 <b>-45%</b>、转向 <b>-35%</b>、臂载与背部武器全部锁定；机身熔红脉冲抖动，双排气口持续喷出高压白蒸汽与红火星，脚下展开红光泄热环。<br/>
+          • <b>高操作反制</b>：按 <code>[4]</code> 核心技瞬间破除过热；冲入雨/雪/暴风雪天气散热速率 <b>×1.8</b>！
+        </p>
+      </div>
+    </div>
+
+    <div class="grid-2-eq">
+      <div class="sub-panel">
+        <b style="color:#ffd86b;">🔥 持续引导类（holdMode: 'channel' · 支持左右并发）</b>
+        <p style="font-size:12px;color:#c5d8f2;">基于 <code>e.buttons</code> 复合键对账状态机，左右臂可同时引导且绝不卡死：</p>
+        <div class="pill-row">
+          <span class="tag-chip">⛓️ 战锤链锯巨剑（水平横扫锯切）</span>
+          <span class="tag-chip">🪓 双手链锯巨斧（大幅宽弧割草）</span>
+          <span class="tag-chip">🌋 双联炼狱喷火炮（流体传导火球）</span>
+          <span class="tag-chip">🔫 旋转加特林（33发/秒金色曳光弹雨）</span>
+          <span class="tag-chip">🔦 持续激光炮（螺旋离子环等离子束）</span>
+        </div>
+      </div>
+      <div class="sub-panel">
+        <b style="color:#7ce8ff;">⚡ 蓄力爆发类（holdMode: 'charge' · 支持左右同时蓄力）</b>
+        <p style="font-size:12px;color:#c5d8f2;">左右双臂拥有独立蓄力计时器与松手触发点，互不干扰：</p>
+        <div class="pill-row">
+          <span class="tag-chip">🚀 四联导弹（3D雕塑制导导弹+VLS高抛）</span>
+          <span class="tag-chip">🔥 火山热熔重炮（+4 枚集束子母弹分裂）</span>
+          <span class="tag-chip">☄️ 双持超重电磁轨道炮（马赫激波环光束）</span>
+          <span class="tag-chip">⚡ 连锁雷弧加农（超载高压链网）</span>
+          <span class="tag-chip">✊ 动力爪 / 🔰 引力盾臂（破韧重击/黑洞）</span>
+        </div>
+      </div>
+    </div>
+  </section>
+  <!-- SECTION 3: TORSO SIZE SCALING & 9 BESPOKE TACTICAL SKILLS -->
+  <section class="sec">
+    <div class="sec-head">
+      <h2>🔥 3. 躯干尺寸体量加成规律 & 9 大躯干专属战术技（热键 [5]）</h2>
+      <small>越大的躯干拥有越远射程、越高威力、越大爆炸范围与更高热容上限，越轻的躯干则具备极速机动、快速散热与隐身侦察能力</small>
+    </div>
+    <div class="grid-3">
+      <div class="sub-panel">
+        <b style="color:#56f0ff;">🪶 轻型 (1.04–1.08× · 散热 +26~32%)</b>
+        <p style="font-size:12px;color:#c5d8f2;">
+          • <b>锐翼轻躯 → 👻 光学隐身 (4.5s)</b>：机身半透明虚化、怪物丢失仇恨、移速+35%，破隐首击触发 <b>2.2× 伏击暴击</b>！<br/>
+          • <b>球形侦察核 → 📡 战术扫描 (5.0s)</b>：28m 青色雷达波标记增伤 +35%、减速敌人并磁吸满地资源。
+        </p>
+      </div>
+      <div class="sub-panel">
+        <b style="color:#ffd859;">⚙️ 中型 (1.44–1.48× · 威力 +12~18% / 射程 +10~14%)</b>
+        <p style="font-size:12px;color:#c5d8f2;">
+          • <b>圣殿斜甲 → 🛡️ 圣殿力场 (5.0s)</b>：金蓝偏转力场每 1.2s 脉冲震飞近敌。<br/>
+          • <b>魔导双棱晶 → ✨ 灵脉超导 (5.5s)</b>：热耗减半 + 0% 施法惩罚 + 6 跳链雷。<br/>
+          • <b>女武神V躯 → 🚀 音爆加力 (3.5s)</b>：移速 +65% 并沿途留下烈焰飓风尾迹。
+        </p>
+      </div>
+      <div class="sub-panel">
+        <b style="color:#ff852b;">🏰 重型 / ⛪ Boss 巨型 (2.02–2.88× · 威力 +38~85% / 射程 +28~55% / 热容 +30~65%)</b>
+        <p style="font-size:12px;color:#c5d8f2;">
+          • <b>六棱重堡 → 🏰 攻城锚定</b>：降速换取威力+55%/射程+30%/热耗减半。<br/>
+          • <b>穹顶龟甲 → 🔰 绝对穹顶</b>：7.5m 猩金力场持续弹开并震伤近敌。<br/>
+          • <b>铸造泰坦圣躯 → 🔔 圣钟天罚</b>：22m 42kN 清场 + 泄热45% + 4 道轨道打击。<br/>
+          • <b>利维坦巨躯 → 🌌 星穹裂域</b>：18m 巨型引力奇点 + 双联星穹雷暴。
+        </p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="../shared/plan-embed.js"></script>
+<script>
+const MECHA_PARTS = {
+  legs: [
+    { id: 'dread',    name: '🛡️ 双足无畏',   mass: 2.2, spd: 9.2,  shield: 1200, desc: '[重型双足] 下盘独立迈步+重踏震地，高防抗击飞并碾断林木' },
+    { id: 'sentinel', name: '🦿 反关节哨戒', mass: 1.1, spd: 14.8, shield: 760,  desc: '[高速跃进] 反曲长腿：超强冲刺跃进(+32%冲刺距)与极快起步游击' },
+    { id: 'hexapod',  name: '🕷️ 六足毒蛛',   mass: 1.6, spd: 11.4, shield: 980,  desc: '[全向稳态] 六足360°横移零侧滑、急起急停最稳射击平台' },
+    { id: 'wheeled',  name: '🏎️ 六轮突击',   mass: 1.3, spd: 18.6, shield: 820,  desc: '[阿克曼轮式] 6×6 真实汽车转向(不可横移/支持倒车)+前轮可视转向+高速漂移甩尾+撞飞杂兵！' },
+    { id: 'tracked',  name: '🚜 重型履带',   mass: 3.4, spd: 8.6,  shield: 1750, desc: '[双履带坦克] 原地差速转向+零横移+上下盘完全独立炮塔！0%蓄力移速惩罚！' },
+    { id: 'hover',    name: '🛸 灵能悬浮',   mass: 1.0, spd: 16.0, shield: 900,  desc: '[反重力滑行] 低摩擦全向推进惯性漂移+大幅侧倾压弯，无视地形阻滞' },
+  ],
+  torso: [
+    { id: 'scout',           name: '🪶 锐翼轻躯 (轻·2槽)',        slots: 2, mass: 0.7, shield: 240,  spdMul: 1.16, desc: '[轻型 1.04×·流线楔形] 极速转向 6.8 rad/s，低惯性游击' },
+    { id: 'scout_orb',       name: '🔮 球形侦察核 (轻·3槽)',      slots: 3, mass: 0.9, shield: 320,  spdMul: 1.12, desc: '[轻型 1.08×·球形陀螺] 多面球舱+金环陀螺，3 槽灵活挂架' },
+    { id: 'standard',        name: '⚙️ 圣殿斜甲 (中·4槽)',        slots: 4, mass: 1.6, shield: 560,  spdMul: 1.00, desc: '[中型 1.44×·八面斜甲] 圣殿骑士削角胸甲与圆弧肩铠' },
+    { id: 'arcane',          name: '💎 魔导双棱晶 (中·4槽·法术)', slots: 4, mass: 1.5, shield: 500,  spdMul: 1.04, desc: '[中型 1.46×·双棱晶躯] 悬浮双晶塔，驾驶时施法惩罚 -40%！' },
+    { id: 'valkyrie',        name: '🦅 女武神V躯 (中·4槽)',       slots: 4, mass: 1.7, shield: 580,  spdMul: 1.07, desc: '[中型 1.48×·V型锐首] 前掠 V 翼锐利舰首与涡轮进气道' },
+    { id: 'bastion',         name: '🏰 六棱重堡 (重·6槽)',        slots: 6, mass: 3.4, shield: 1180, spdMul: 0.88, desc: '[重型 2.02×·六棱重堡] 斜面六边形战堡 + 6 槽阵地 + 沉重惯性' },
+    { id: 'juggernaut',      name: '🛡️ 穹顶龟甲 (重·5槽)',        slots: 5, mass: 3.8, shield: 1420, spdMul: 0.85, desc: '[重型 2.06×·穹顶龟甲] 半圆厚重球形龟甲穹顶与极高护盾' },
+    { id: 'titan_cathedral', name: '⛪ 铸造泰坦圣躯 (Boss·8槽)',  slots: 8, mass: 9.5, shield: 2800, spdMul: 0.72, desc: '[Boss巨型 2.88×·哥特圣殿] 高达10米直逼泰坦Boss！8槽+重踏震地碾树！' },
+    { id: 'titan_leviathan', name: '🐉 利维坦巨躯 (Boss·8槽·法术)', slots: 8, mass: 8.8, shield: 2550, spdMul: 0.75, desc: '[Boss巨型 2.85×·星穹巨骨] Boss级弧形肋甲+三棱魔晶背塔，同步施法！' },
+  ],
+  core: [
+    { id: 'plasma',   name: '⚡ 等离子过载炉',   mass: 0.6, heatMax: 100, dmgMul: 1.35, col: '#ff9438', desc: '火力+35%，高热激发火山超载' },
+    { id: 'arcane',   name: '🔮 魔导灵脉核心',   mass: 0.4, heatMax: 125, dmgMul: 1.22, col: '#c084fc', desc: '降低法术蓄力惩罚并提升元素反应伤害' },
+    { id: 'cryo',     name: '❄️ 液氮极寒散热炉', mass: 0.5, heatMax: 185, dmgMul: 1.12, col: '#56e6ff', desc: '极慢升温，主动泄热爆发 12m 蒸汽冰环' },
+    { id: 'void',     name: '🌑 奇点暗物质核心', mass: 0.7, heatMax: 140, dmgMul: 1.28, col: '#e042ff', desc: '击杀触发小型奇点引力聚怪并吸收热量' },
+  ],
+  back: [
+    { id: 'wings',      name: '🪽 炽天使喷射飞翼',   slots: 4, mass: 0.9, power: 26, spdBonus: 4.5, desc: '占4槽：解锁低空喷射飞行/悬停，尾流点燃烈焰强风！' },
+    { id: 'cathedral',  name: '⛪ 圣殿双塔攻城炮',   slots: 4, mass: 1.8, power: 62, spdBonus: -1.0, desc: '占4槽：调用 orbitalBeacon 轨道打击激光信标与天基重炮！' },
+    { id: 'silo',       name: '🎯 垂直八联导弹井',   slots: 2, mass: 0.8, power: 44, spdBonus: 0,   desc: '占2槽：调用 vlsMissile 垂直升空→顶点俯冲 8 联追踪导弹！' },
+    { id: 'railcannon', name: '💥 肩载电磁轨道炮',   slots: 2, mass: 0.9, power: 48, spdBonus: 0,   desc: '占2槽：超高速穿甲直击，一炮贯通整排机甲与树木！' },
+    { id: 'voidshield', name: '🛡️ 虚空穹顶护盾',     slots: 2, mass: 0.6, power: 15, spdBonus: 0,   desc: '占2槽：提供 800 点可充能虚空能量护盾气泡！' },
+    { id: 'dronebay',   name: '📡 伺服无人机坞',     slots: 2, mass: 0.5, power: 30, spdBonus: 0,   desc: '占2槽：放出 2 架自主巡航激光伺服蜂协同作战！' },
+    { id: 'micromis',   name: '🚀 迷你蜂群导弹巢',   slots: 1, mass: 0.3, power: 22, spdBonus: 0,   desc: '占1槽：高频 VLS 垂直发射微型追踪蜂群飞弹清理杂兵' },
+    { id: 'pdlaser',    name: '🔦 点防拦截激光塔',   slots: 1, mass: 0.2, power: 16, spdBonus: 0,   desc: '占1槽：自动点射近身敌人并拦截来袭火球弹幕' },
+    { id: 'magnet',     name: '🧲 磁吸采矿阵列',     slots: 1, mass: 0.3, power: 6,  spdBonus: 0,   desc: '占1槽：资源拾取吸附范围 +6.0m，自动吸取倒木/残骸材料！' },
+    { id: 'radiator',   name: '💨 热风散热翼',       slots: 1, mass: 0.2, power: 8,  spdBonus: 1.0, desc: '占1槽：散热速率 +45%，冲刺喷出灼热推进气流' },
+  ],
+  arms: [
+    { id: 'chainsword',  handRule: 'universal',  name: '⛓️ 战锤链锯巨剑',       mass: 0.5, power: 52, desc: '[通用单臂] 水平引导锯切(chainsaw_grind)，高速撕裂重甲与巨木' },
+    { id: 'laser',       handRule: 'universal',  name: '🔦 持续激光炮',         mass: 0.5, power: 58, desc: '[通用单臂] 持续扫射炽白激光束：融冰蒸发蒸汽并切开森林' },
+    { id: 'missile',     handRule: 'universal',  name: '🚀 四联追踪导弹',       mass: 0.6, power: 56, desc: '[通用单臂] 轻击4发直射；蓄力追加 4 发 VLS 垂直高抛导弹！' },
+    { id: 'gatling',     handRule: 'universal',  name: '🔫 旋转加特林',         mass: 0.6, power: 48, desc: '[通用单臂] 持续按住枪管加速旋射，高速弹链火力压制' },
+    { id: 'claw',        handRule: 'universal',  name: '✊ 液压动力巨爪',       mass: 0.5, power: 46, desc: '[通用单臂] 重型抓握砸地，对韧性破防泰坦触发处决爆碎' },
+    { id: 'tesla',       handRule: 'universal',  name: '⚡ 连锁雷弧加农',       mass: 0.5, power: 54, desc: '[通用单臂] 对机械单位触发 +35% 高压导电链网' },
+    { id: 'shield',      handRule: 'left_only',  name: '🔰 虚空引力盾臂',       mass: 0.6, power: 26, shieldBonus: 450, desc: '[仅左臂] 左臂专用偏转护盾：举盾格挡并吸附前方敌弹与资源' },
+    { id: 'volcano',     handRule: 'right_only', name: '🔥 火山热熔重炮',       mass: 0.8, power: 72, desc: '[仅右臂] 蓄力附带集束子母弹 4 分裂洗地！' },
+    { id: '2h_chainaxe', handRule: 'two_handed', name: '🪓 泰坦双手链锯巨斧',   mass: 1.5, power: 138, desc: '[双手占用] 水平宽弧持续锯切，连树带重甲一刀两断！' },
+    { id: '2h_railgun',  handRule: 'two_handed', name: '☄️ 双持超重电磁轨道炮', mass: 1.7, power: 146, desc: '[双手占用] 双臂稳固支架蓄力贯通 45m 穿甲光束（58kN）！' },
+    { id: '2h_flamer',   handRule: 'two_handed', name: '🌋 双联炼狱巨型喷火炮', mass: 1.4, power: 132, desc: '[双手占用] 流体传导式喷火(flameJet)，火球团推进逐段点燃林海！' },
+  ],
+};
+const selMecha = { legs: 0, torso: 7, core: 0, larmId: 'chainsword', rarmId: 'gatling', twoHandId: null, back: ['silo', 'railcannon', 'magnet', 'pdlaser'] };
+
+function getUsedBackSlots() {
+  return selMecha.back.reduce((s, id) => s + (MECHA_PARTS.back.find(b => b.id === id)?.slots || 0), 0);
+}
+
+function renderMechaAsm() {
+  for (const slot of ['legs', 'torso', 'core']) {
+    const row = document.getElementById('mb-' + slot);
+    row.innerHTML = '';
+    MECHA_PARTS[slot].forEach((p, idx) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pill' + (selMecha[slot] === idx ? ' active' : '');
+      b.style.fontSize = '10.5px'; b.style.padding = '3px 7px';
+      b.textContent = p.name;
+      b.onclick = () => {
+        selMecha[slot] = idx;
+        if (slot === 'torso') {
+          const maxS = MECHA_PARTS.torso[idx].slots;
+          while (getUsedBackSlots() > maxS && selMecha.back.length > 0) selMecha.back.pop();
+        }
+        renderMechaAsm();
+      };
+      row.appendChild(b);
+    });
+  }
+
+  const RULE_TAG = { universal: '通用', left_only: '仅左', right_only: '仅右', two_handed: '双手' };
+  const renderArmRow = (side) => {
+    const row = document.getElementById(side === 'left' ? 'mb-larm' : 'mb-rarm');
+    row.innerHTML = '';
+    const allowed = MECHA_PARTS.arms.filter(a =>
+      a.handRule === 'universal' || a.handRule === 'two_handed' || (side === 'left' ? a.handRule === 'left_only' : a.handRule === 'right_only')
+    );
+    allowed.forEach((a) => {
+      const isActive = selMecha.twoHandId
+        ? (selMecha.twoHandId === a.id)
+        : (side === 'left' ? selMecha.larmId === a.id : selMecha.rarmId === a.id);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pill' + (isActive ? ' active' : '');
+      b.style.fontSize = '10px'; b.style.padding = '3px 6px';
+      if (a.handRule === 'two_handed') b.style.borderColor = isActive ? '#ff5277' : 'rgba(255,107,138,0.48)';
+      else if (a.handRule !== 'universal') b.style.borderColor = isActive ? '#ffd859' : 'rgba(245,185,82,0.42)';
+      b.title = a.desc;
+      b.textContent = `${a.name} [${RULE_TAG[a.handRule]}]`;
+      b.onclick = () => {
+        if (a.handRule === 'two_handed') { selMecha.twoHandId = a.id; }
+        else { selMecha.twoHandId = null; if (side === 'left') selMecha.larmId = a.id; else selMecha.rarmId = a.id; }
+        renderMechaAsm();
+      };
+      row.appendChild(b);
+    });
+  };
+  renderArmRow('left');
+  renderArmRow('right');
+
+  const twoHandObj = selMecha.twoHandId ? MECHA_PARTS.arms.find(a => a.id === selMecha.twoHandId) : null;
+  const LA = twoHandObj || MECHA_PARTS.arms.find(a => a.id === selMecha.larmId) || MECHA_PARTS.arms[0];
+  const RA = twoHandObj || MECHA_PARTS.arms.find(a => a.id === selMecha.rarmId) || MECHA_PARTS.arms[1];
+  const handStatEl = document.getElementById('mb-hand-status');
+  handStatEl.textContent = twoHandObj ? `🤝 双手武装占用：${twoHandObj.name}` : (LA.id === RA.id ? `⚡ 通用双持：双 ${LA.name}` : '单臂混搭模式');
+  handStatEl.style.color = twoHandObj ? '#ff7c9c' : (LA.id === RA.id ? '#7df2b0' : '#9de2ff');
+
+  const T = MECHA_PARTS.torso[selMecha.torso];
+  const usedSlots = getUsedBackSlots();
+  const budgetEl = document.getElementById('mb-slot-budget');
+  budgetEl.textContent = `背部槽位 ${usedSlots} / ${T.slots} 槽`;
+  budgetEl.style.color = usedSlots === T.slots ? '#7df2b0' : '#ffe08a';
+
+  const backRow = document.getElementById('mb-back');
+  backRow.innerHTML = '';
+  MECHA_PARTS.back.forEach((bp) => {
+    const on = selMecha.back.includes(bp.id);
+    const canFit = on || (usedSlots + bp.slots <= T.slots);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pill' + (on ? ' active' : '');
+    b.style.fontSize = '10.5px'; b.style.padding = '3px 7px';
+    b.style.opacity = canFit ? '1' : '0.42';
+    b.title = bp.desc;
+    b.textContent = `${bp.name} [${bp.slots}槽]`;
+    b.onclick = () => {
+      if (on) selMecha.back = selMecha.back.filter(x => x !== bp.id);
+      else if (usedSlots + bp.slots <= T.slots) selMecha.back.push(bp.id);
+      else if (bp.slots <= T.slots) {
+        while (getUsedBackSlots() + bp.slots > T.slots && selMecha.back.length > 0) selMecha.back.shift();
+        if (getUsedBackSlots() + bp.slots <= T.slots) selMecha.back.push(bp.id);
+      }
+      renderMechaAsm();
+    };
+    backRow.appendChild(b);
+  });
+
+  const L = MECHA_PARTS.legs[selMecha.legs];
+  const C = MECHA_PARTS.core[selMecha.core];
+  const backObjs = selMecha.back.map(id => MECHA_PARTS.back.find(b => b.id === id)).filter(Boolean);
+  const armMass = twoHandObj ? twoHandObj.mass : (LA.mass + RA.mass);
+  const armPower = twoHandObj ? twoHandObj.power : (LA.power + RA.power);
+  const armShield = twoHandObj ? 0 : ((LA.shieldBonus || 0) + (RA.shieldBonus || 0));
+  const backMass = backObjs.reduce((s, b) => s + b.mass, 0);
+  const backPower = backObjs.reduce((s, b) => s + b.power, 0);
+  const backSpd = backObjs.reduce((s, b) => s + (b.spdBonus || 0), 0);
+  const totalMass = (L.mass + T.mass + C.mass + armMass + backMass).toFixed(1);
+  const totalSpd = Math.max(4.5, (L.spd * T.spdMul + backSpd)).toFixed(1);
+  const totalShield = L.shield + T.shield + armShield + (selMecha.back.includes('voidshield') ? 800 : 0);
+  const totalPower = Math.round((armPower + backPower) * C.dmgMul);
+  const pickupRad = (3.2 + (selMecha.back.includes('magnet') ? 6.0 : 0)).toFixed(1);
+
+  const synergies = [];
+  if (twoHandObj) synergies.push(`🤝 双手重器霸体 (${twoHandObj.name} · 蓄力破韧+60%)`);
+  else if (LA.id === RA.id) synergies.push(`⚡ 双持共鸣 (双${LA.name.slice(2)} · 同步连击/齐射+25%)`);
+  if (L.id === 'tracked' && (selMecha.back.includes('silo') || selMecha.back.includes('cathedral'))) synergies.push('🏰 移动攻城要塞');
+  if (selMecha.back.includes('wings') && (LA.id === 'chainsword' || RA.id === 'chainsword' || twoHandObj?.id === '2h_chainaxe')) synergies.push('🪽 空降链锯圣骑士');
+  if (T.id === 'arcane' && C.id === 'arcane') synergies.push('🔮 灵能双核泰坦');
+  if (L.id === 'wheeled' && selMecha.back.includes('magnet')) synergies.push('🏎️ 极速战场清道夫');
+
+  let legSvg = '';
+  if (L.id === 'tracked') {
+    legSvg = `<rect x="136" y="162" width="168" height="40" rx="18" fill="#232c3d" stroke="#8ea4c8" stroke-width="3"/>
+              <circle cx="162" cy="182" r="12" fill="#43526e" stroke="#cfdcf2" stroke-width="2"/><circle cx="202" cy="182" r="12" fill="#43526e" stroke="#cfdcf2" stroke-width="2"/>
+              <circle cx="238" cy="182" r="12" fill="#43526e" stroke="#cfdcf2" stroke-width="2"/><circle cx="278" cy="182" r="12" fill="#43526e" stroke="#cfdcf2" stroke-width="2"/>
+              <line x1="150" y1="162" x2="290" y2="162" stroke="#f5b952" stroke-width="3" stroke-dasharray="8 6"/>`;
+  } else if (L.id === 'wheeled') {
+    legSvg = `<rect x="150" y="158" width="140" height="16" rx="4" fill="#324159"/>
+              <circle cx="158" cy="186" r="18" fill="#181f2c" stroke="#9eb2cc" stroke-width="4"/><circle cx="158" cy="186" r="6" fill="#f5b952"/>
+              <circle cx="220" cy="186" r="18" fill="#181f2c" stroke="#9eb2cc" stroke-width="4"/><circle cx="220" cy="186" r="6" fill="#f5b952"/>
+              <circle cx="282" cy="186" r="18" fill="#181f2c" stroke="#9eb2cc" stroke-width="4"/><circle cx="282" cy="186" r="6" fill="#f5b952"/>`;
+  } else if (L.id === 'hover') {
+    legSvg = `<ellipse cx="220" cy="206" rx="82" ry="11" fill="rgba(86,230,255,0.22)" stroke="#56e6ff" stroke-width="2"/>
+              <polygon points="154,164 286,164 268,186 172,186" fill="#2a3b58" stroke="#56e6ff" stroke-width="2"/>
+              <ellipse cx="188" cy="190" rx="18" ry="5" fill="#56f0ff"/><ellipse cx="252" cy="190" rx="18" ry="5" fill="#56f0ff"/>`;
+  } else if (L.id === 'hexapod') {
+    legSvg = `<polyline points="170,156 122,138 104,206" fill="none" stroke="#8597b5" stroke-width="6"/><polyline points="178,164 142,160 136,208" fill="none" stroke="#6f809c" stroke-width="6"/>
+              <polyline points="270,156 318,138 336,206" fill="none" stroke="#8597b5" stroke-width="6"/><polyline points="262,164 298,160 304,208" fill="none" stroke="#6f809c" stroke-width="6"/>`;
+  } else if (L.id === 'sentinel') {
+    legSvg = `<polyline points="198,150 174,176 202,190 188,216" fill="none" stroke="#8597b5" stroke-width="8"/><polyline points="242,150 266,176 238,190 252,216" fill="none" stroke="#6f809c" stroke-width="8"/>`;
+  } else {
+    legSvg = `<rect x="174" y="154" width="34" height="58" rx="4" fill="#324159" stroke="#8597b5" stroke-width="2"/><rect x="232" y="154" width="34" height="58" rx="4" fill="#324159" stroke="#8597b5" stroke-width="2"/>`;
+  }
+
+  let backSvg = '';
+  if (selMecha.back.includes('wings')) {
+    backSvg += `<polygon points="162,92 34,26 62,102 158,128" fill="rgba(255,160,56,0.34)" stroke="#ffb84d" stroke-width="2.5"/>
+                <polygon points="278,92 406,26 378,102 282,128" fill="rgba(255,160,56,0.34)" stroke="#ffb84d" stroke-width="2.5"/>
+                <line x1="158" y1="98" x2="54" y2="48" stroke="#ffe49c" stroke-width="2"/><line x1="282" y1="98" x2="386" y2="48" stroke="#ffe49c" stroke-width="2"/>`;
+  }
+  if (selMecha.back.includes('cathedral')) {
+    backSvg += `<rect x="148" y="34" width="34" height="44" fill="#7c6330" stroke="#ffd859" stroke-width="1.8"/><polygon points="148,34 165,10 182,34" fill="#ffd859"/>
+                <rect x="258" y="34" width="34" height="44" fill="#7c6330" stroke="#ffd859" stroke-width="1.8"/><polygon points="258,34 275,10 292,34" fill="#ffd859"/>`;
+  }
+  if (selMecha.back.includes('silo')) {
+    backSvg += `<rect x="148" y="40" width="38" height="36" rx="4" fill="#2c384d" stroke="#ff7a29" stroke-width="2"/>
+                <circle cx="158" cy="52" r="4" fill="#ff5252"/><circle cx="172" cy="52" r="4" fill="#ff5252"/><circle cx="158" cy="64" r="4" fill="#ff5252"/><circle cx="172" cy="64" r="4" fill="#ff5252"/>`;
+  }
+  if (selMecha.back.includes('railcannon')) {
+    backSvg += `<rect x="256" y="44" width="28" height="28" rx="3" fill="#2d3b54" stroke="#56c2ff" stroke-width="2"/>
+                <rect x="282" y="48" width="66" height="8" fill="#56e6ff"/><rect x="282" y="60" width="66" height="5" fill="#9de2ff"/>`;
+  }
+  if (selMecha.back.includes('voidshield')) backSvg += `<ellipse cx="220" cy="118" rx="118" ry="88" fill="rgba(192,132,252,0.08)" stroke="#c084fc" stroke-width="1.8" stroke-dasharray="6 4"/>`;
+  if (selMecha.back.includes('dronebay')) {
+    backSvg += `<circle cx="98" cy="48" r="10" fill="#4a5870" stroke="#ff5252" stroke-width="2"/><line x1="82" y1="36" x2="114" y2="36" stroke="#ffd859" stroke-width="2"/>
+                <circle cx="342" cy="48" r="10" fill="#4a5870" stroke="#ff5252" stroke-width="2"/><line x1="326" y1="36" x2="358" y2="36" stroke="#ffd859" stroke-width="2"/>`;
+  }
+  if (selMecha.back.includes('magnet')) backSvg += `<path d="M204,48 A16,16 0 1,1 236,48" fill="none" stroke="#4ef5b0" stroke-width="3.5"/><circle cx="220" cy="36" r="4" fill="#4ef5b0"/>`;
+  if (selMecha.back.includes('pdlaser')) backSvg += `<rect x="234" y="54" width="16" height="14" rx="2" fill="#3a4c68"/><line x1="250" y1="60" x2="318" y2="26" stroke="#ff4f7b" stroke-width="2" stroke-dasharray="4 3"/>`;
+
+  const drawSingleArm = (id, dir) => {
+    const tx = dir === -1 ? 'translate(220,0) scale(-1,1) translate(-220,0)' : '';
+    let shape = '';
+    if (id === 'chainsword') {
+      shape = `<rect x="284" y="92" width="42" height="28" rx="4" fill="#384459" stroke="#f5b952" stroke-width="2"/>
+               <rect x="324" y="98" width="72" height="18" rx="3" fill="#b82929" stroke="#ffd859" stroke-width="2"/>
+               <polyline points="326,116 334,124 342,116 350,124 358,116 366,124 374,116 382,124 390,116" fill="none" stroke="#e8eef7" stroke-width="2.5"/>`;
+    } else if (id === 'laser') {
+      shape = `<rect x="284" y="92" width="46" height="32" rx="4" fill="#2d3b54" stroke="#56e6ff" stroke-width="2"/>
+               <line x1="330" y1="108" x2="438" y2="108" stroke="#56f0ff" stroke-width="10" opacity="0.45"/>
+               <line x1="330" y1="108" x2="438" y2="108" stroke="#ffffff" stroke-width="4"/>`;
+    } else if (id === 'missile') {
+      shape = `<rect x="284" y="84" width="54" height="46" rx="5" fill="#354056" stroke="#ff7a29" stroke-width="2.5"/>
+               <circle cx="300" cy="98" r="6" fill="#ff5252"/><circle cx="322" cy="98" r="6" fill="#ff5252"/><circle cx="300" cy="116" r="6" fill="#ff5252"/><circle cx="322" cy="116" r="6" fill="#ff5252"/>`;
+    } else if (id === 'gatling') {
+      shape = `<rect x="284" y="92" width="40" height="32" rx="4" fill="#364258"/>
+               <line x1="324" y1="98" x2="380" y2="98" stroke="#9eb2cc" stroke-width="4"/><line x1="324" y1="108" x2="380" y2="108" stroke="#ffd859" stroke-width="4"/><line x1="324" y1="118" x2="380" y2="118" stroke="#9eb2cc" stroke-width="4"/>`;
+    } else if (id === 'shield') {
+      shape = `<rect x="292" y="78" width="36" height="78" rx="8" fill="#2c2448" stroke="#c084fc" stroke-width="3"/><circle cx="310" cy="117" r="12" fill="#c084fc"/>`;
+    } else if (id === 'claw') {
+      shape = `<rect x="286" y="88" width="40" height="44" rx="4" fill="#384459" stroke="#f5b952" stroke-width="2"/>
+               <polygon points="286,132 298,162 308,132" fill="#ffd859"/><polygon points="310,132 320,162 330,132" fill="#ffd859"/>`;
+    } else {
+      shape = `<rect x="284" y="90" width="44" height="38" rx="4" fill="#364258" stroke="#8ea4c8" stroke-width="2"/>
+               <rect x="326" y="96" width="58" height="10" fill="${id === 'tesla' ? '#b876ff' : '#ff7a29'}"/><rect x="326" y="112" width="58" height="10" fill="${id === 'tesla' ? '#7ce8ff' : '#ffb84d'}"/>`;
+    }
+    return tx ? `<g transform="${tx}">${shape}</g>` : shape;
+  };
+
+  let armsSvg = '';
+  if (twoHandObj) {
+    const braceArms = `<rect x="122" y="96" width="40" height="24" rx="4" fill="#384459" stroke="#ff5277" stroke-width="2"/>
+                       <rect x="278" y="96" width="40" height="24" rx="4" fill="#384459" stroke="#ff5277" stroke-width="2"/>`;
+    if (twoHandObj.id === '2h_chainaxe') {
+      armsSvg = `${braceArms}<line x1="112" y1="128" x2="365" y2="78" stroke="#e2c280" stroke-width="8" stroke-linecap="round"/>
+        <polygon points="318,46 392,58 378,128 312,102" fill="#b82929" stroke="#ffd859" stroke-width="3"/>
+        <polyline points="384,60 398,74 382,88 394,104 378,122" fill="none" stroke="#ffffff" stroke-width="3"/>`;
+    } else if (twoHandObj.id === '2h_railgun') {
+      armsSvg = `${braceArms}<rect x="116" y="118" width="236" height="22" rx="4" fill="#24314a" stroke="#56c2ff" stroke-width="2.5"/>
+        <line x1="352" y1="129" x2="438" y2="129" stroke="#56f0ff" stroke-width="12" opacity="0.55"/>
+        <line x1="352" y1="129" x2="438" y2="129" stroke="#ffffff" stroke-width="4.5"/>`;
+    } else {
+      armsSvg = `${braceArms}<rect x="124" y="114" width="206" height="26" rx="6" fill="#44201c" stroke="#ff7a29" stroke-width="2.5"/>
+        <circle cx="348" cy="127" r="12" fill="#fff099" opacity="0.88"/><circle cx="382" cy="127" r="18" fill="#ff7a29" opacity="0.65"/><circle cx="418" cy="127" r="24" fill="#e63010" opacity="0.45"/>`;
+    }
+  } else {
+    armsSvg = drawSingleArm(LA.id, -1) + drawSingleArm(RA.id, 1);
+  }
+
+  const torsoW = T.id === 'bastion' ? 128 : T.id === 'scout' ? 92 : 112;
+  const torsoX = 220 - torsoW / 2;
+  document.getElementById('svg-mecha-asm').innerHTML = `
+    ${backSvg}
+    ${legSvg}
+    <rect x="${torsoX}" y="74" width="${torsoW}" height="82" rx="8" fill="#29374f" stroke="${C.col}" stroke-width="2.8"/>
+    <rect x="194" y="54" width="52" height="22" rx="4" fill="#1e2738" stroke="#f5b952" stroke-width="1.8"/>
+    <rect x="206" y="62" width="28" height="6" rx="2" fill="${C.col}"/>
+    <circle cx="220" cy="115" r="19" fill="${C.col}" opacity="0.92"/><circle cx="220" cy="115" r="9" fill="#ffffff"/>
+    ${armsSvg}
+    <text x="220" y="240" fill="#9cc2ea" font-size="10.5" text-anchor="middle">${L.name} · ${T.name} · ${twoHandObj ? twoHandObj.name : `${LA.name} + ${RA.name}`} · ${totalMass} 吨</text>
+  `;
+
+  document.getElementById('mb-stats').innerHTML = `
+    <div class="pill-row">
+      <span class="tag-chip">⚖️ 整机 ${totalMass} 吨</span>
+      <span class="tag-chip">🏃 移速 ${totalSpd} m/s</span>
+      <span class="tag-chip">🛡️ 护盾 ${totalShield}</span>
+      <span class="tag-chip" style="color:#ffd885;">🔥 过热上限 ${C.heatMax}</span>
+      <span class="tag-chip" style="color:#ff9452;">💥 火力 ${totalPower}</span>
+      <span class="tag-chip" style="color:#7df2b0;">🧲 拾取半径 ${pickupRad}m</span>
+    </div>
+    ${synergies.length ? `<div style="padding:5px 8px;border-radius:6px;background:rgba(78,245,176,0.12);border:1px solid rgba(78,245,176,0.45);font-size:11px;color:#7df2b0;font-weight:700;">✨ 激活构筑共鸣：${synergies.join(' · ')}</div>` : ''}
+    <div style="font-size:11px;color:#b8d4f4;line-height:1.45;">
+      • <b>底盘/躯干</b>：${L.desc}｜${T.desc}<br/>
+      • <b>已装背部(${usedSlots}/${T.slots}槽)</b>：${backObjs.length ? backObjs.map(b => `${b.name}(${b.slots}槽)`).join(' + ') : '无附件'}
+    </div>
+  `;
+}
+renderMechaAsm();
+</script>
+</body>
+</html>

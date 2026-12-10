@@ -524,11 +524,12 @@
     <!-- Categorized Parameter Popover Menus (click to open floating panel, click again or × to close!) -->
     <div id="console-bar">
       <button class="dock-pill" data-win-toggle="win-wind">🌐 风场/天气</button>
-      <button class="dock-pill" data-win-toggle="win-skill">⚡ 技能参数</button>
-      <button class="dock-pill" data-win-toggle="win-hero">🗡️ 武器/移动</button>
+      <button class="dock-pill" data-win-toggle="win-skill">⚡ 法术微调</button>
+      <button class="dock-pill" data-win-toggle="win-hero">🏃 角色能力</button>
       <button class="dock-pill" data-win-toggle="win-objects">🗿 物件</button>
       <button class="dock-pill" data-win-toggle="win-veg">🌲 植被</button>
       <button class="dock-pill" data-win-toggle="win-world">🌍 传送</button>
+      <a class="dock-pill" href="design-plan/index.html" target="_blank" style="text-decoration:none;color:#ffe4a8;border-color:rgba(245,185,82,0.45);" title="打开模块化交互式系统策划案">📖 策划案</a>
     </div>
     <div class="v-sep"></div>
     <!-- Interaction Modes & View Toggles -->
@@ -784,10 +785,10 @@
     </div>
   </section>
 
-  <!-- Console 5: Weapons, Enchantments, Hero Movement Wind & Basic / Charged Attack -->
+  <!-- Console 5: Decoupled Character Capabilities, Movement Wind & Equipment-Driven Combat -->
   <section class="console-win hidden" id="win-hero">
     <div class="win-head" data-win-head="win-hero">
-      <span class="win-title">⚔️ 武器附魔 · 🏃 移动 & 🗡️ 普攻</span>
+      <span class="win-title">🏃 角色能力 & 蓄力属性 (输入解耦)</span>
       <div class="win-actions">
         <button class="win-btn" data-win-min="win-hero" title="最小化 / 展开">+</button>
         <button class="win-btn close" data-win-hide="win-hero" title="隐藏控制台">×</button>
@@ -795,28 +796,36 @@
     </div>
     <div class="win-body">
       <div class="sub-card">
-        <div class="ctrl-label"><span>⚔️ 7 大武器 (Z 切换)</span><span id="val-weapon">🗡️ 烈风长剑</span></div>
-        <div class="btn-grid">
-          <button class="btn active" data-weapon="sword">🗡️长剑</button>
-          <button class="btn" data-weapon="axe">🪓巨斧</button>
-          <button class="btn" data-weapon="spear">🔱长枪</button>
-          <button class="btn" data-weapon="staff">🪄法杖</button>
+        <div class="ctrl-label"><span style="color:var(--gold);font-weight:700;">🧠 角色蓄力与行动能力 (可被装备减免)</span></div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>🔮 施法蓄力移速惩罚</span><span id="val-cast-pen">100% (生效 100%)</span></div>
+          <input type="range" id="rng-cast-pen" min="0" max="100" step="5" value="100" />
         </div>
-        <div class="btn-grid-3">
-          <button class="btn" data-weapon="dualblades">⚔️双刀</button>
-          <button class="btn" data-weapon="crossbow">🏹弓弩</button>
-          <button class="btn" data-weapon="gun">🔫枪械</button>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>🗡️ 武器蓄力移速惩罚</span><span id="val-wpn-pen">50% (生效 50%)</span></div>
+          <input type="range" id="rng-wpn-pen" min="0" max="100" step="5" value="50" />
         </div>
-        <div class="ctrl-label" style="margin-top:3px;"><span>🔧 武器改装</span><span id="val-mod" style="color:var(--gold);">标准刃</span></div>
-        <div class="btn-grid-3" id="weapon-mod-bar"></div>
-        <div class="ctrl-label" style="margin-top:3px;"><span>✨ 武器附魔 (X 切换)</span><span id="val-enchant">✨ 无附魔</span></div>
-        <div class="btn-grid-3">
-          <button class="btn active" data-enchant="0">✨无</button>
-          <button class="btn fire" data-enchant="1">🔥烈焰</button>
-          <button class="btn ice" data-enchant="2">❄️寒冰</button>
-          <button class="btn" data-enchant="3">💨疾风</button>
-          <button class="btn nature" data-enchant="4">🌿自然</button>
-          <button class="btn" data-enchant="5" style="border-color:rgba(182,126,255,0.45);color:#e2c8ff;">⚡雷电</button>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>⏱️ 法术蓄满所需时间</span><span id="val-cast-time">1.35 s</span></div>
+          <input type="range" id="rng-cast-time" min="0.4" max="2.5" step="0.05" value="1.35" />
+        </div>
+        <label class="check-row">
+          <span>100%惩罚时移动取消施法 (减免后自动解锁移动施法)</span>
+          <input type="checkbox" id="chk-cast-cancel-move" checked />
+        </label>
+        <label class="check-row">
+          <span>冲刺打断正在进行的施法蓄力</span>
+          <input type="checkbox" id="chk-dash-cancel-cast" checked />
+        </label>
+      </div>
+      <div class="sub-card">
+        <div class="ctrl-label"><span>⚔️ 当前主手武器 (由装备决定)</span><span id="val-weapon" style="color:var(--gold);">👊 空手拳击</span></div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.4;">
+          主手未装备武器时默认<b>空手攻击</b>；穿戴任意主手武器后即切换对应攻速、模组与附魔蓄力技。
+        </div>
+        <div class="btn-grid-2">
+          <button class="btn active" id="btn-open-char-from-hero">🎒 打开角色纸娃娃</button>
+          <button class="btn" id="btn-open-spells-from-hero">🔮 打开5槽法术</button>
         </div>
       </div>
       <div class="sub-card">
@@ -939,10 +948,10 @@
     <span id="charge-bar-label">⚡ 普攻蓄力中... 0%</span>
     <div class="charge-track"><div id="charge-fill"></div></div>
   </div>
-  <div id="skill-desc">当前技能 [1] 疾风刃 · 定向风力发射器 — 按住左键向光标方向吹出强风</div>
+  <div id="skill-desc">法术槽 [1] · 按 1–5 切换已装备法术，点击顶部 🔮法术 自由配置与镶嵌属性石</div>
   <div id="skill-bar"></div>
   <div class="controls-hint">
-    WASD 移动 · 左键 施放/普攻(长按蓄力) · 右键 随时普攻/蓄力 · 1-6 技能类型 · 7,8,9,0,-,= 切换属性 · Z 切武器 · X 切附魔 · G 图鉴
+    WASD 移动 · 左键 蓄力施放已装备法术 (1–5切换) · 右键 武器/空手普攻与蓄力 · 顶部 🎒角色 穿戴武器护甲 · 🔮法术 镶嵌属性石
   </div>
 </div>
 
@@ -953,8 +962,8 @@
     <div id="joy-base"><div id="joy-knob"></div></div>
   </div>
   <div id="mob-quick-strip">
-    <button class="mob-mini-btn" id="mob-btn-weapon">⚔️ 武器</button>
-    <button class="mob-mini-btn" id="mob-btn-enchant">✨ 附魔</button>
+    <button class="mob-mini-btn" id="mob-btn-char">🎒 角色</button>
+    <button class="mob-mini-btn" id="mob-btn-spells">🔮 法术</button>
   </div>
   <div id="mobile-actions">
     <button class="mob-act-btn small" id="mob-btn-dash">💨<span>冲刺</span></button>
