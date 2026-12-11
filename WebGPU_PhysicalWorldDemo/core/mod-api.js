@@ -14,7 +14,7 @@
 
   // Strict 60 FPS Performance & Balance Safety Budgets (enforced on all AI/User Mods!)
   const SAFETY_BUDGETS = Object.freeze({
-    scaleMul:      { min: 0.80, max: 3.20 },
+    scaleMul:      { min: 0.70, max: 5.50 },
     dmgMul:        { min: 0.30, max: 4.00 },
     rangeMul:      { min: 0.50, max: 2.50 },
     blastMul:      { min: 0.50, max: 2.20 },
@@ -28,6 +28,7 @@
     skillDur:      { min: 1.0,  max: 12.0 },
     skillCd:       { min: 2.0,  max: 30.0 },
     maxPrimitives: 48,
+    maxVfxSteps:   5,
     maxOpsPerPack: 80,
   });
 
@@ -39,14 +40,16 @@
       'laserBeam', 'railBeam', 'pulseBeam', 'mechaBeam', 'slash',
       'lightningBolt', 'lightningArc', 'shockwave', 'frostNova', 'natureBloom', 'dashRing',
     ],
-    mechaSlots: ['legs', 'torso', 'core', 'back', 'arms'],
+    mechaSlots: ['frame', 'armor', 'engine', 'chassis', 'legs', 'torso', 'core', 'shoulder', 'back', 'arms'],
+    mechaTopologies: ['humanoid', 'tank', 'carrier'],
+    mechaScaleClasses: ['S', 'M', 'L', 'XL'],
     locomotionModes: ['human', 'dread', 'sentinel', 'hexapod', 'wheeled', 'tracked', 'hover'],
     torsoSkillIds: [
       'stealth', 'scan_pulse', 'aegis_field', 'arcane_surge', 'afterburner',
       'siege_anchor', 'dome_barrier', 'imperator_wrath', 'leviathan_rift',
     ],
     torsoMeshIds: [
-      'scout', 'scout_orb', 'standard', 'arcane', 'valkyrie',
+      'naked', 'scout', 'scout_orb', 'standard', 'arcane', 'valkyrie',
       'bastion', 'juggernaut', 'titan_cathedral', 'titan_leviathan',
     ],
     armHandRules: ['universal', 'left_only', 'right_only', 'two_handed'],
@@ -113,13 +116,15 @@
       chassisIds: WF.Mecha.parts.legs.map((x) => x.id),
       torsoIds: WF.Mecha.parts.torso.map((x) => x.id),
       coreIds: WF.Mecha.parts.core.map((x) => x.id),
+      shoulderIds: (WF.Mecha.parts.shoulder || []).map((x) => x.id),
       backIds: WF.Mecha.parts.back.map((x) => x.id),
       armIds: WF.Mecha.parts.arms.map((x) => x.id),
     } : {
       chassisIds: ['dread', 'sentinel', 'hexapod', 'wheeled', 'tracked', 'hover'],
       torsoIds: [...DEFAULT_ENUMS.torsoMeshIds],
       coreIds: ['plasma', 'arcane', 'cryo', 'void'],
-      backIds: ['wings', 'cathedral', 'silo', 'railcannon', 'voidshield', 'dronebay', 'micromis', 'pdlaser', 'magnet', 'radiator'],
+      shoulderIds: ['railcannon', 'silo', 'pdlaser', 'micromis', 'sh_mortar', 'sh_flak'],
+      backIds: ['wings', 'thruster', 'radiator', 'vls_bay', 'tesla_coil', 'chrono_pack', 'grav_gen', 'voidshield', 'dronebay', 'cathedral', 'magnet'],
       armIds: ['chainsword', 'laser', 'gatling', 'missile', 'claw', 'tesla', 'shield', 'volcano', '2h_chainaxe', '2h_flamer', '2h_railgun'],
     };
     const gemTiers = WF.Equipment?.GEM_TIERS
@@ -140,7 +145,10 @@
       customIcons: Array.from(customIcons.keys()),
       mecha: {
         ...mechaParts,
+        version: '2.0',
         slots: [...DEFAULT_ENUMS.mechaSlots],
+        topologies: [...DEFAULT_ENUMS.mechaTopologies],
+        scaleClasses: [...DEFAULT_ENUMS.mechaScaleClasses],
         locomotionModes: [...DEFAULT_ENUMS.locomotionModes],
         torsoSkillIds,
         torsoMeshIds: [...DEFAULT_ENUMS.torsoMeshIds],
@@ -272,15 +280,30 @@
         estParticleBudget += 16;
       } else if (op === 'registerVfxChain') {
         if (!d.id) errors.push({ path: `${p}.data.id`, code: 'ERR_MISSING_ID', message: 'registerVfxChain 必须提供 id' });
-        const baseKind = d.base || d.launch;
-        if (!baseKind || !caps.vfxKinds.includes(baseKind)) {
-          errors.push({ path: `${p}.data.base`, code: 'ERR_UNKNOWN_VFX', message: `未知基础特效原型 "${baseKind}"`, suggestion: `合法原型: ${caps.vfxKinds.join(', ')}` });
+        if (Array.isArray(d.steps)) {
+          if (d.steps.length === 0) {
+            errors.push({ path: `${p}.data.steps`, code: 'ERR_EMPTY_STEPS', message: 'registerVfxChain 的 steps 不能为空数组' });
+          } else if (d.steps.length > SAFETY_BUDGETS.maxVfxSteps) {
+            errors.push({ path: `${p}.data.steps`, code: 'ERR_BUDGET_LIMIT', message: `VFX 时间轴步数 ${d.steps.length} 超出 60 FPS 上限 (${SAFETY_BUDGETS.maxVfxSteps})`, suggestion: `精简至 <= ${SAFETY_BUDGETS.maxVfxSteps} 步` });
+          }
+          d.steps.forEach((st, si) => {
+            if (!st?.kind || !caps.vfxKinds.includes(st.kind)) {
+              errors.push({ path: `${p}.data.steps[${si}].kind`, code: 'ERR_UNKNOWN_VFX', message: `未知特效步原型 "${st?.kind}"`, suggestion: `合法原型: ${caps.vfxKinds.join(', ')}` });
+            }
+            if (st?.force !== undefined) checkRange(st.force, SAFETY_BUDGETS.impactForce, `${p}.data.steps[${si}].force`);
+          });
+          estParticleBudget += d.steps.length * 10;
+        } else {
+          const baseKind = d.base || d.launch;
+          if (!baseKind || !caps.vfxKinds.includes(baseKind)) {
+            errors.push({ path: `${p}.data.base`, code: 'ERR_UNKNOWN_VFX', message: `未知基础特效原型 "${baseKind}"`, suggestion: `合法原型: ${caps.vfxKinds.join(', ')}` });
+          }
+          if (d.onImpact?.count !== undefined) {
+            checkRange(d.onImpact.count, SAFETY_BUDGETS.subCount, `${p}.data.onImpact.count`);
+            estParticleBudget += (d.onImpact.count || 0) * 8;
+          }
+          estParticleBudget += 12;
         }
-        if (d.onImpact?.count !== undefined) {
-          checkRange(d.onImpact.count, SAFETY_BUDGETS.subCount, `${p}.data.onImpact.count`);
-          estParticleBudget += (d.onImpact.count || 0) * 8;
-        }
-        estParticleBudget += 12;
       } else if (op === 'setCharacterBase') {
         checkRange(d.moveSpeed, SAFETY_BUDGETS.moveSpeed, `${p}.data.moveSpeed`);
         checkRange(d.turnRate, SAFETY_BUDGETS.turnRate, `${p}.data.turnRate`);
@@ -462,15 +485,31 @@
         loadoutChanged = true;
         const L = WF.Mecha.loadout;
         if (patch.legs) L.legs = patch.legs;
-        if (patch.torso) L.torso = patch.torso;
+        if (patch.frame) { L.frame = patch.frame; L.customTorsoId = null; }
+        if (patch.armor) { L.armor = patch.armor; L.customTorsoId = null; }
+        if (patch.torso && !patch.frame && !patch.armor) {
+          L.torso = patch.torso;
+          L.customTorsoId = patch.torso;
+        }
         if (patch.core) L.core = patch.core;
-        if (patch.larmId) L.larmId = patch.larmId;
-        if (patch.rarmId) L.rarmId = patch.rarmId;
+        if (patch.larmId !== undefined) L.larmId = patch.larmId;
+        if (patch.rarmId !== undefined) L.rarmId = patch.rarmId;
         if (patch.twoHandId !== undefined) L.twoHandId = patch.twoHandId;
-        if (Array.isArray(patch.back)) L.back = [...patch.back];
+        if (patch.lshoulderId !== undefined) L.lshoulderId = patch.lshoulderId;
+        if (patch.rshoulderId !== undefined) L.rshoulderId = patch.rshoulderId;
+        if (patch.socketMap && typeof patch.socketMap === 'object') {
+          L.socketMap = Object.assign({}, patch.socketMap);
+          WF.Mecha.reconcileSocketsToFrame?.(false);
+        } else if (Array.isArray(patch.back)) {
+          L.socketMap = {};
+          WF.Mecha.syncBackList?.();
+          for (const bpId of patch.back) WF.Mecha.equipPart?.('back', bpId);
+        } else if (patch.frame) {
+          WF.Mecha.reconcileSocketsToFrame?.(false);
+        }
         WF.Character?.recompute?.();
         WF.EventBus?.emit('skills:updated');
-        WF.Mecha.registerPart('core', WF.Mecha.parts.core[0]);
+        WF.MechaUI?.render?.();
       },
       onCleanup(fn) {
         if (typeof fn === 'function') cleanups.push(fn);
@@ -538,17 +577,36 @@
   // ===================== Composite Declarative VFX Chain Builder (Pure Data!) =====================
   function installVfxChain(spec) {
     if (!WF.VfxEffects) return false;
-    const baseKind = spec.base || spec.launch || 'vlsMissile';
+    const steps = Array.isArray(spec.steps) && spec.steps.length > 0 ? spec.steps.slice(0, SAFETY_BUDGETS.maxVfxSteps) : null;
+    const baseKind = spec.base || spec.launch || steps?.[0]?.kind || 'vlsMissile';
     const baseDef = WF.VfxEffects.archetypes.get(baseKind);
     if (!baseDef) return false;
 
-    const customRgb = Array.isArray(spec.rgb) ? spec.rgb : null;
+    const customRgb = Array.isArray(spec.rgb) ? spec.rgb : (Array.isArray(steps?.[0]?.rgb) ? steps[0].rgb : null);
     const onImpact = spec.onImpact || null;
     const subCount = clampNum(onImpact?.count, SAFETY_BUDGETS.subCount, 4);
 
     WF.VfxEffects.register(spec.id, {
       update(ds, dt, ctx, idx) {
         if (customRgb && !ds._rgbPatched) { ds.rgb = customRgb; ds._rgbPatched = true; }
+        // Multi-step timeline chain emitter (steps[1..N] fire automatically at their delay timestamp!)
+        if (steps && steps.length > 1) {
+          ds._firedSteps = ds._firedSteps || new Set([0]);
+          for (let si = 1; si < steps.length; si++) {
+            const st = steps[si];
+            if (!ds._firedSteps.has(si) && (ds.age || 0) >= (st.delay || si * 0.15)) {
+              ds._firedSteps.add(si);
+              WF.VfxEffects.spawn({
+                kind: st.kind, x: ds.x, y: ds.y ?? (WF.terrainHeight(ds.x, ds.z) + 1.0), z: ds.z,
+                targetX: ds.targetX ?? ds.x, targetZ: ds.targetZ ?? ds.z,
+                radius: st.radius || 7.0, dmgScale: st.dmgScale || 1.8,
+                strength: (st.force || 18000) * 0.002,
+                rgb: Array.isArray(st.rgb) ? st.rgb : (ds.rgb || [1.0, 0.55, 0.2]),
+                age: 0, maxAge: 1.4, hitIds: new Set(),
+              });
+            }
+          }
+        }
         const alive = baseDef.update ? baseDef.update(ds, dt, ctx, idx) : (ds.age < ds.maxAge);
         if (alive === false && onImpact) {
           const ix = ds.x, iz = ds.z;
@@ -683,15 +741,28 @@
         const prev = JSON.parse(JSON.stringify(WF.Mecha.loadout));
         const L = WF.Mecha.loadout;
         if (d.legs) L.legs = d.legs;
-        if (d.torso) L.torso = d.torso;
+        if (d.frame) { L.frame = d.frame; L.customTorsoId = null; }
+        if (d.armor) { L.armor = d.armor; L.customTorsoId = null; }
+        if (d.torso && !d.frame && !d.armor) { L.torso = d.torso; L.customTorsoId = d.torso; }
         if (d.core) L.core = d.core;
-        if (d.larmId) L.larmId = d.larmId;
-        if (d.rarmId) L.rarmId = d.rarmId;
+        if (d.larmId !== undefined) L.larmId = d.larmId;
+        if (d.rarmId !== undefined) L.rarmId = d.rarmId;
         if (d.twoHandId !== undefined) L.twoHandId = d.twoHandId;
-        if (Array.isArray(d.back)) L.back = [...d.back];
+        if (d.lshoulderId !== undefined) L.lshoulderId = d.lshoulderId;
+        if (d.rshoulderId !== undefined) L.rshoulderId = d.rshoulderId;
+        if (d.socketMap && typeof d.socketMap === 'object') {
+          L.socketMap = Object.assign({}, d.socketMap);
+          WF.Mecha.reconcileSocketsToFrame?.(false);
+        } else if (Array.isArray(d.back)) {
+          L.socketMap = {};
+          WF.Mecha.syncBackList?.();
+          for (const bpId of d.back) WF.Mecha.equipPart?.('back', bpId);
+        } else if (d.frame) {
+          WF.Mecha.reconcileSocketsToFrame?.(false);
+        }
         WF.Character?.recompute?.();
         WF.EventBus?.emit('skills:updated');
-        WF.Mecha.registerPart('core', WF.Mecha.parts.core[0]); // triggers UI refresh cleanly
+        WF.MechaUI?.render?.();
         undoOps.push({ op: 'equipMechaLoadout', data: prev });
         applied++;
       } else if (op === 'registerVfxChain') {
@@ -846,9 +917,27 @@
         });
       }
     }
+    let powerSum = 0, powerCnt = 0;
+    for (const entry of ops) {
+      const d = entry.data || entry;
+      if (entry.op === 'upsertItem' && d?.stats) {
+        powerSum += 100 * (1 + (d.stats.dmgMul || 0) + (d.stats.forceMul || 0) * 0.6);
+        powerCnt++;
+      } else if (entry.op === 'registerMechaPart' && d?.dmgMul) {
+        powerSum += 100 * d.dmgMul;
+        powerCnt++;
+      } else if (entry.op === 'registerVfxChain' && Array.isArray(d?.steps)) {
+        const sDmg = d.steps.reduce((a, s) => a + (s.dmgScale || 1), 0);
+        powerSum += sDmg * 38;
+        powerCnt++;
+      }
+    }
+    const avgPowerScore = powerCnt > 0 ? Math.round(powerSum / powerCnt) : 100;
+
     return {
       protocol: PROTOCOL_VERSION,
       valid: validation.ok,
+      avgPowerScore,
       errors: validation.errors,
       warnings: validation.warnings,
       budgetReport: validation.budgetReport,
@@ -883,9 +972,37 @@
           reply({ ok: true, evaluation: evaluateMod(msg.pack || msg.ops) });
         } else if (msg.type === 'wf-mod:undo') {
           reply(undo());
+        } else if (msg.type === 'wf-mod:unload') {
+          reply(unloadMod(msg.modId));
+        } else if (msg.type === 'wf-mod:list-loaded') {
+          reply({ ok: true, loaded: getLoadedMods() });
         }
       };
     } catch (_) {}
+  }
+
+  // Optional SSE Live File-Watcher Bridge (connects automatically ONLY when served by mod-studio/bridge-server.mjs!)
+  let _sse = null;
+  function initSseBridge() {
+    if (!isBrowser || typeof EventSource === 'undefined' || _sse) return;
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+    // Probe lightweight health flag before opening EventSource so ordinary static servers stay 100% quiet!
+    fetch('/api/bridge-ping', { cache: 'no-store' }).then((r) => {
+      if (!r.ok) return;
+      _sse = new EventSource('/api/events');
+      _sse.addEventListener('mod-updated', (ev) => {
+        try {
+          const payload = JSON.parse(ev.data || '{}');
+          if (payload.pack) {
+            const res = applyModPack(payload.pack);
+            WF.EventBus?.emit('modapi:sseApplied', { modId: payload.modId, ok: res.ok });
+            console.info(`[ModBridge SSE] Hot-reloaded ${payload.modId || 'mod'} (${res.applied || 0} ops)`);
+          }
+        } catch (err) {
+          console.warn('[ModBridge SSE] parse/apply error:', err);
+        }
+      });
+    }).catch(() => {});
   }
 
   const ModAPI = {
@@ -916,7 +1033,8 @@
     WF.ModAPI = ModAPI;
     window.WF_MOD_API = ModAPI;
     initBridge();
-    console.info('[Core] core/mod-api.js loaded — Declarative WF.ModAPI, Static Validator, Undo Stack & BroadcastChannel Bridge active!');
+    initSseBridge();
+    console.info('[Core] core/mod-api.js loaded — Declarative WF.ModAPI, Static Validator, Undo Stack, BroadcastChannel & SSE Bridge active!');
   }
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = ModAPI;

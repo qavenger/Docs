@@ -412,9 +412,161 @@
   };
 
   WF.EventBus = EventBus;
+  // ===================== Universal UI Scroll-Preservation & Ergonomics Service =====================
+  // Solves the recurring "clicking inside a scrollable list jumps scroll back to 0" bug across ALL panels!
+  // Supports nested/double renders via active hold-depth tracking, both scrollTop & scrollLeft, and optional reset keys.
+  const _activeScrollHolds = new Map(); // rootEl -> { depth, snaps: Map<key, { top, left }> }
+  const UI = {
+    _keyOf(el, root, idx) {
+      if (el === root) return '__root__';
+      if (el.id) return '#' + el.id;
+      const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/).slice(0, 2).join('.') : '';
+      return `${el.tagName}:${cls}:${idx}`;
+    },
+    _collectScrollables(root) {
+      const list = [];
+      if (!root) return list;
+      // Include closest scrollable ancestor (e.g., .win-body or .console-dock) if root is an inner list
+      const anc = root.parentElement?.closest?.('.win-body, .console-dock, .ms-col');
+      if (anc) list.push({ key: '__anc__', el: anc });
+      list.push({ key: '__root__', el: root });
+      const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
+      for (let i = 0; i < all.length; i++) {
+        const el = all[i];
+        if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1 || el.scrollTop > 0 || el.scrollLeft > 0) {
+          list.push({ key: this._keyOf(el, root, i), el });
+        }
+      }
+      return list;
+    },
+    preserveScroll(rootOrId, fn, opts = {}) {
+      const root = typeof rootOrId === 'string' ? document.getElementById(rootOrId) : rootOrId;
+      if (!root || typeof fn !== 'function') return typeof fn === 'function' ? fn() : undefined;
+      const resetSet = new Set(opts.resetIds || []);
+      let hold = _activeScrollHolds.get(root);
+      if (!hold) {
+        const snaps = new Map();
+        for (const { key, el } of this._collectScrollables(root)) {
+          if (el.id && resetSet.has(el.id)) continue;
+          if (el.scrollTop > 0 || el.scrollLeft > 0) {
+            snaps.set(key, { top: el.scrollTop, left: el.scrollLeft });
+          }
+        }
+        hold = { depth: 0, snaps };
+        _activeScrollHolds.set(root, hold);
+      }
+      hold.depth++;
+      try {
+        return fn();
+      } finally {
+        hold.depth--;
+        if (hold.depth <= 0) {
+          _activeScrollHolds.delete(root);
+          const restoreNow = () => {
+            if (hold.snaps.size === 0) return;
+            const current = this._collectScrollables(root);
+            const byKey = new Map();
+            for (const item of current) byKey.set(item.key, item.el);
+            for (const [key, pos] of hold.snaps.entries()) {
+              let target = byKey.get(key);
+              if (!target && key.startsWith('#')) target = document.getElementById(key.slice(1));
+              if (!target) continue;
+              if (target.id && resetSet.has(target.id)) continue;
+              if (pos.top > 0) target.scrollTop = pos.top;
+              if (pos.left > 0) target.scrollLeft = pos.left;
+            }
+          };
+          restoreNow();
+          if (typeof requestAnimationFrame === 'function') requestAnimationFrame(restoreNow);
+        }
+      }
+    },
+    enableHorizontalWheel(el) {
+      if (!el || el._wfHWheelBound) return;
+      el._wfHWheelBound = true;
+      el.addEventListener('wheel', (e) => {
+        if (el.scrollWidth <= el.clientWidth + 1) return;
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          e.preventDefault();
+          e.stopPropagation();
+          el.scrollLeft += e.deltaY;
+        }
+      }, { passive: false });
+    },
+    // Unified Floating Rich Tactical Tooltip (viewport-clamped, zero truncation across Foundry & Mecha UI!)
+    _tipEl: null,
+    _ensureTooltip() {
+      if (this._tipEl) return this._tipEl;
+      if (!document.getElementById('wf-rich-tip-style')) {
+        const st = document.createElement('style');
+        st.id = 'wf-rich-tip-style';
+        st.textContent = `
+          #wf-rich-tooltip {
+            position: fixed; z-index: 9999; pointer-events: none; display: none;
+            width: max-content; min-width: 240px; max-width: min(360px, 90vw); padding: 10px 12px; border-radius: 10px;
+            background: rgba(8, 13, 24, 0.96);
+            border: 1.5px solid rgba(245, 185, 82, 0.65);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(86, 194, 255, 0.25) inset;
+            color: #e6f1ff; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11.5px; line-height: 1.5;
+          }
+          #wf-rich-tooltip .tt-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+          #wf-rich-tooltip .tt-title { font-size: 13px; font-weight: 800; color: #ffe4a8; }
+          #wf-rich-tooltip .tt-badge { font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 5px; white-space: nowrap; }
+          #wf-rich-tooltip .tt-stats { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+          #wf-rich-tooltip .tt-pill { font-size: 10.5px; padding: 2px 6px; border-radius: 5px; background: rgba(24, 36, 58, 0.92); border: 1px solid rgba(148, 178, 218, 0.28); color: #9de2ff; }
+          #wf-rich-tooltip .tt-desc { color: #d5e5fb; white-space: normal; word-break: break-word; }
+          #wf-rich-tooltip .tt-warn { margin-top: 5px; padding: 4px 7px; border-radius: 6px; background: rgba(255, 59, 92, 0.16); border: 1px solid rgba(255, 82, 119, 0.5); color: #ffb4c2; font-size: 10.5px; }
+        `;
+        document.head.appendChild(st);
+      }
+      const el = document.createElement('div');
+      el.id = 'wf-rich-tooltip';
+      document.body.appendChild(el);
+      this._tipEl = el;
+      return el;
+    },
+    showTooltip(html, anchorX, anchorY) {
+      if (!html) return;
+      const tip = this._ensureTooltip();
+      tip.innerHTML = html;
+      tip.style.left = '12px';
+      tip.style.top = '12px';
+      tip.style.display = 'block';
+      const w = tip.offsetWidth || 300;
+      const h = tip.offsetHeight || 110;
+      const vw = window.innerWidth, vh = window.innerHeight;
+      let left = anchorX + 14;
+      let top = anchorY - h - 14;
+      if (left + w > vw - 12) left = Math.max(12, Math.min(vw - w - 12, anchorX - w - 14));
+      if (top < 12) top = Math.min(vh - h - 12, anchorY + 18);
+      tip.style.left = `${Math.round(Math.max(12, Math.min(vw - w - 12, left)))}px`;
+      tip.style.top  = `${Math.round(Math.max(12, Math.min(vh - h - 12, top)))}px`;
+    },
+    hideTooltip() {
+      if (this._tipEl) this._tipEl.style.display = 'none';
+    },
+    bindTooltip(el, getHtmlFn) {
+      if (!el || typeof getHtmlFn !== 'function') return;
+      const onEnter = (e) => {
+        const html = getHtmlFn();
+        if (html) this.showTooltip(html, e.clientX, e.clientY);
+      };
+      const onMove = (e) => {
+        if (this._tipEl && this._tipEl.style.display === 'block') {
+          this.showTooltip(this._tipEl.innerHTML, e.clientX, e.clientY);
+        }
+      };
+      el.addEventListener('pointerenter', onEnter);
+      el.addEventListener('pointermove', onMove);
+      el.addEventListener('pointerleave', () => this.hideTooltip());
+      el.addEventListener('pointerdown', () => this.hideTooltip());
+    },
+  };
+
   WF.DataChannel = DataChannel;
   WF.Behaviors = Behaviors;
   WF.Services = Services;
   WF.Registry = Registry;
   WF.Manifest = Manifest;
+  WF.UI = UI;
 })();

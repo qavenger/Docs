@@ -385,25 +385,28 @@
         ds.targetX = ds.lockMob.x;
         ds.targetZ = ds.lockMob.z;
       }
-      const tGnd = WF.terrainHeight(ds.targetX, ds.targetZ) + 0.85;
+      const tGnd = WF.terrainHeight(ds.targetX, ds.targetZ) + 0.95;
+      const gndCur = WF.terrainHeight(ds.x, ds.z);
+      const dTgtPre = Math.hypot(ds.targetX - ds.x, ds.targetZ - ds.z);
       const ejectDur = ds.ejectDur || 0.11;
       if (ds.age < ejectDur) {
         // Phase 1: Crisp lateral pod-eject kick + brief ignition pause before motor roar!
-        ds.vy = (ds.vy || 3.5) - 5.0 * dt;
+        ds.vy = (ds.vy || 3.5) - 4.0 * dt;
       } else {
-        // Phase 2: Rocket motor burns -> accelerates smoothly with authentic corkscrew S-curve micro-weave toward target!
+        // Phase 2: Terrain-hugging cruise clearance (clears hills & ridges!) -> terminal dive into target!
+        const cruiseY = dTgtPre > 4.5 ? Math.max(tGnd, gndCur + 2.2) : tGnd;
         const dx = ds.targetX - ds.x;
-        const dy = tGnd - ds.y;
+        const dy = cruiseY - ds.y;
         const dz = ds.targetZ - ds.z;
         const d3 = Math.hypot(dx, dy, dz) || 1;
-        const spd = Math.min(ds.maxSpeed || 42.0, (ds.curSpeed || 18.0) + 48.0 * dt);
+        const spd = Math.min(ds.maxSpeed || 44.0, (ds.curSpeed || 18.0) + 52.0 * dt);
         ds.curSpeed = spd;
-        const weave = Math.sin(ds.age * 16.0 + (ds.weavePhase || 0)) * Math.min(1.0, d3 / 10.0) * 0.18;
+        const weave = Math.sin(ds.age * 16.0 + (ds.weavePhase || 0)) * Math.min(1.0, d3 / 10.0) * 0.16;
         const rx = -dz / d3, rz = dx / d3;
         const desVx = (dx / d3 + rx * weave) * spd;
-        const desVy = (dy / d3) * spd + Math.cos(ds.age * 14.0 + (ds.weavePhase || 0)) * Math.min(1.0, d3 / 12.0) * 2.2;
+        const desVy = (dy / d3) * spd + Math.cos(ds.age * 14.0 + (ds.weavePhase || 0)) * Math.min(1.0, d3 / 12.0) * 1.8;
         const desVz = (dz / d3 + rz * weave) * spd;
-        const steer = Math.min(1.0, dt * (ds.steerRate || 7.5));
+        const steer = Math.min(1.0, dt * (ds.steerRate || 9.0));
         ds.vx += (desVx - ds.vx) * steer;
         ds.vy += (desVy - ds.vy) * steer;
         ds.vz += (desVz - ds.vz) * steer;
@@ -412,7 +415,9 @@
       ds.y += ds.vy * dt;
       ds.z += ds.vz * dt;
       const gndNow = WF.terrainHeight(ds.x, ds.z);
-      if (ds.y < gndNow + 0.35 && ds.age < ejectDur + 0.08) ds.y = gndNow + 0.35;
+      const dTgt = Math.hypot(ds.targetX - ds.x, ds.targetZ - ds.z);
+      if (dTgt > 3.5 && ds.y < gndNow + 1.1) ds.y = gndNow + 1.1;
+      else if (ds.y < gndNow + 0.35 && ds.age < ejectDur + 0.08) ds.y = gndNow + 0.35;
 
       const hSpd = Math.hypot(ds.vx, ds.vz) || 0.001;
       ds.yaw = Math.atan2(ds.vx, ds.vz);
@@ -434,8 +439,7 @@
         dmg: ds.dmgScale || 1.4, attackType: 'fire', enchantId: 1,
         isCharged: true, piercing: false, hitIds: ds.hitIds || (ds.hitIds = new Set()),
       });
-      const dTgt = Math.hypot(ds.targetX - ds.x, ds.targetZ - ds.z);
-      const impacted = (segHit && segHit.hit) || ds.y <= gndNow + 0.45 || (ds.age > 0.25 && dTgt < 1.35) || ds.age >= ds.maxAge;
+      const impacted = (segHit && segHit.hit) || (dTgt <= 3.5 && ds.y <= gndNow + 0.45) || (ds.age > 0.25 && dTgt < 1.35) || ds.age >= ds.maxAge;
       if (impacted) {
         const ix = segHit?.hit ? segHit.hitX : ds.x;
         const iz = segHit?.hit ? segHit.hitZ : ds.z;

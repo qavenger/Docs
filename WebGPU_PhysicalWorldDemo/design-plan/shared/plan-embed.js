@@ -7,18 +7,33 @@
   }
 
   let lastH = 0;
-  function postHeight() {
+  let rafId = 0;
+  function measureContentHeight() {
+    // Measure ONLY the intrinsic content container (NEVER documentElement.scrollHeight,
+    // which stretches to the iframe viewport and causes an infinite +18px growth feedback loop!).
+    const wrap = document.querySelector('.mod-wrap');
+    if (wrap) {
+      const rect = wrap.getBoundingClientRect();
+      return Math.ceil(rect.height + Math.max(0, rect.top));
+    }
+    return document.body ? Math.ceil(document.body.offsetHeight) : 0;
+  }
+
+  function postHeightNow() {
+    rafId = 0;
     if (!inIframe) return;
-    const h = Math.max(
-      document.documentElement.scrollHeight,
-      document.body ? document.body.scrollHeight : 0
-    );
-    if (Math.abs(h - lastH) > 2) {
+    const h = measureContentHeight();
+    if (h > 50 && Math.abs(h - lastH) > 2) {
       lastH = h;
       try {
         window.parent.postMessage({ type: 'design-plan-height', height: h }, '*');
       } catch (_) {}
     }
+  }
+
+  function postHeight() {
+    if (!inIframe || rafId) return;
+    rafId = requestAnimationFrame(postHeightNow);
   }
 
   window.PlanEmbed = {
@@ -43,8 +58,9 @@
     window.addEventListener('resize', postHeight);
     if (typeof ResizeObserver !== 'undefined') {
       const ro = new ResizeObserver(postHeight);
-      ro.observe(document.documentElement);
-      if (document.body) ro.observe(document.body);
+      const wrap = document.querySelector('.mod-wrap');
+      if (wrap) ro.observe(wrap);
+      else if (document.body) ro.observe(document.body);
     }
     if (typeof MutationObserver !== 'undefined' && document.body) {
       const mo = new MutationObserver(postHeight);

@@ -207,6 +207,13 @@
   function renderUI() {
     const list = document.getElementById('stronghold-list');
     if (!list) return;
+    const win = document.getElementById('win-stronghold');
+    const run = () => _renderStrongholdInner(list);
+    if (win && WF.UI?.preserveScroll) WF.UI.preserveScroll(win, run);
+    else run();
+  }
+
+  function _renderStrongholdInner(list) {
     list.innerHTML = '';
     for (const b of BUILDINGS) {
       const nextCost = b.lv < b.maxLv ? b.costs[b.lv] : null;

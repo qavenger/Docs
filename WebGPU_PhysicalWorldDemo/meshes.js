@@ -87,6 +87,9 @@
   }
 
   function terrainHeight(x, z) {
+    if (WF.MechaFoundry?.isInFoundryMap?.()) {
+      return WF.MechaFoundry.getTerrainHeight(x, z);
+    }
     const b = evalBiomeWeights(x, z);
     // 0: Temperate Woodland rolling hills
     const h0 = Math.sin(x * 0.035) * Math.cos(z * 0.032) * 1.15

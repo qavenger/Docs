@@ -78,8 +78,12 @@
           </div>
           <div class="btn-grid-3">
             <button class="btn" id="btn-mod-rescan" title="重新扫描 mods/index.js 发现新安装的 Mod 目录">🔄 扫描 mods/</button>
+            <button class="btn fire" id="btn-mod-open-ide" title="在新标签页打开独立可视化 Mod Forge Studio IDE（实时热推送至当前游戏！）">🛠️ 可视化 IDE</button>
             <button class="btn" id="btn-mod-copy-caps" title="复制完整合法 Schema 给 Cindy/AI">🤖 AI Schema</button>
-            <button class="btn" id="btn-mod-toggle-dev" title="切换 F1 沙盒调试工具">🛠️ 沙盒 (F1)</button>
+          </div>
+          <div class="btn-grid-2" style="margin-top:2px;">
+            <button class="btn" id="btn-mod-toggle-dev" title="切换 F1 沙盒调试工具">🛠️ 开发者沙盒 (F1)</button>
+            <span id="mod-bridge-badge" style="font-size:10.5px;color:#7df2b0;display:flex;align-items:center;justify-content:center;background:rgba(10,18,28,0.85);border:1px solid rgba(78,245,176,0.28);border-radius:6px;">🟢 BroadcastChannel 就绪</span>
           </div>
           <div id="mod-status-banner" style="display:none;padding:6px 8px;border-radius:6px;font-size:11px;line-height:1.45;word-break:break-word;"></div>
         </div>
@@ -233,6 +237,12 @@
     }
 
     function renderAllLists() {
+      const run = () => _renderAllListsInner();
+      if (WF.UI?.preserveScroll) WF.UI.preserveScroll(win, run);
+      else run();
+    }
+
+    function _renderAllListsInner() {
       const loadedEl = win.querySelector('#mod-loaded-list');
       const loadedMods = WF.ModAPI?.getLoadedMods?.() || [];
       win.querySelector('#mod-loaded-count').textContent = `${loadedMods.length} 个`;
@@ -324,6 +334,18 @@
         host.showToast(msg);
       } catch (err) {
         setBanner(false, `❌ 目录加载失败: ${err.message}`);
+      }
+    });
+
+    win.querySelector('#btn-mod-open-ide')?.addEventListener('click', () => {
+      window.open('mod-studio/index.html', '_blank', 'noopener');
+      setBanner(true, '🛠️ 已在新标签页启动独立 Mod Forge Studio IDE（与当前游戏通过 BroadcastChannel 实时热连接）！');
+    });
+
+    WF.EventBus?.on('modapi:sseApplied', (ev) => {
+      if (ev?.ok) {
+        setBanner(true, `⚡ Bridge Server 热重载 Mod 成功：${ev.modId || 'mod'}`);
+        host.showToast?.(`⚡ Cindy/IDE 热推送 Mod 已生效：${ev.modId || 'mod'}`);
       }
     });
 

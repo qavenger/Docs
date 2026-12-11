@@ -156,11 +156,15 @@
 
   .console-win {
     pointer-events: auto;
-    background: rgba(13, 17, 25, 0.94); backdrop-filter: blur(14px);
+    background: rgba(13, 17, 25, 0.88); backdrop-filter: blur(12px);
     border: 1px solid var(--border-strong); border-radius: 12px;
-    box-shadow: 0 16px 42px rgba(0,0,0,0.65);
+    box-shadow: 0 16px 42px rgba(0,0,0,0.58);
     display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0;
   }
+  .console-win.dock-left { left: max(12px, env(safe-area-inset-left)) !important; right: auto !important; transform: none !important; }
+  .console-win.dock-right { right: max(12px, env(safe-area-inset-right)) !important; left: auto !important; transform: none !important; }
+  .console-win .win-head { cursor: grab; user-select: none; }
+  .console-win .win-head:active { cursor: grabbing; }
   .console-win.hidden { display: none; }
   .console-win.minimized .win-body { display: none; }
   .win-btn[data-win-min] { display: none; }
@@ -610,6 +614,7 @@
         <button class="btn fire" data-tp-biome="3" title="炽热熔岩">🌋熔岩</button>
         <button class="btn nature" data-tp-biome="4" title="热带雨林">🌴雨林</button>
       </div>
+      <button class="btn" id="btn-tp-foundry" style="background:linear-gradient(135deg,rgba(245,185,82,0.28),rgba(86,194,255,0.22));border-color:rgba(245,185,82,0.72);color:#fff5d6;font-weight:700;">🏭 进入「3D 机甲工厂」独立场景 (全 3D 交互组装)</button>
       <label class="check-row">
         <span>传送时携带 3D 物件</span>
         <input type="checkbox" id="chk-tp-carry" checked />
@@ -738,6 +743,39 @@
           <button class="btn" data-tod-set="12.0">☀️正午</button>
           <button class="btn" data-tod-set="17.85">🌇黄昏</button>
           <button class="btn" data-tod-set="0.0">🌙午夜</button>
+        </div>
+      </div>
+      <div class="sub-card" style="margin-top:3px;">
+        <div class="ctrl-label">
+          <span>🧊 局部 3D 风场精度 &amp; 算法 (防呆/回退)</span>
+          <span id="val-wind-perf" style="color:#4ef5b0;font-weight:700;">🟢 均衡3D</span>
+        </div>
+        <div style="font-size:10.5px;color:#9eb7d8;display:flex;justify-content:space-between;margin-bottom:3px;">
+          <span id="val-wind-span">覆盖 128×32×128m</span>
+          <span id="val-wind-cells">64×16×64 (65,536体素)</span>
+        </div>
+        <div class="btn-grid-3" style="margin-bottom:4px;">
+          <button class="btn" data-wgrid="48" title="48×12×48 (27,648体素) 省电/低配回退">48×12 省电</button>
+          <button class="btn active" data-wgrid="64" title="64×16×64 (65,536体素) 默认均衡3D">64×16 标准</button>
+          <button class="btn" data-wgrid="96" title="96×16×96 (147,456体素) 安全封顶上限，低帧自动回退">96×16 上限</button>
+        </div>
+        <div style="font-size:10.5px;color:#ffe4a8;margin-bottom:2px;">3D 流体算法（兼硬件性能回退阶梯）：</div>
+        <div class="btn-grid-3" style="margin-bottom:4px;">
+          <button class="btn" data-walgo="0" title="Algo 0: 1 Pass 半拉格朗日+3D浮力（极轻回退）">⚡ 半拉格朗日</button>
+          <button class="btn active" data-walgo="1" title="Algo 1: 3D 涡量增强 + 4步压力投影（真下洗扩散）">🌀 投影+涡量</button>
+          <button class="btn" data-walgo="2" title="Algo 2: MacCormack 二阶平流 + 涡量 + 6步投影（最高保真）">✨ MacCormack</button>
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>水平单格尺度 (Cell XZ)</span><span id="val-wind-cell">2.00 m/格</span></div>
+          <input type="range" id="rng-wind-cell" min="1.00" max="6.00" step="0.25" value="2.00" />
+        </div>
+        <div class="btn-grid-2" style="margin-top:3px;">
+          <button class="btn" id="btn-wind3d-debug" title="开启3D矢量箭头视图：金色=上升热流(+vy) · 青色=水平风 · 紫色=下洗压风(-vy) [快捷键 V]">🔬 3D风场Debug: 关</button>
+          <button class="btn active" id="btn-wind-auto" title="开启后：驾驶巨型机甲自动放大模拟范围">🤖 自动随体型: 开</button>
+        </div>
+        <div class="btn-grid-2" style="margin-top:3px;">
+          <button class="btn" id="btn-wind-reset" title="恢复默认 64×16×64 · 投影+涡量">↺ 恢复默认</button>
+          <span id="val-wind-algo-hint" style="font-size:10px;color:#8da2bd;display:flex;align-items:center;justify-content:center;">全局2D · 局部真3D</span>
         </div>
       </div>
     </div>
@@ -974,9 +1012,11 @@
 </div>
 
 <script src="core/registry.js"></script>
+<script src="core/mecha-v2.js"></script>
 <script src="core/mod-api.js"></script>
 <script src="core/foot-ik.js"></script>
 <script src="meshes.js"></script>
+<script src="meshes/mecha-shells.js"></script>
 <script src="shaders.js"></script>
 <script src="plugins/manifest.js"></script>
 <script src="app.js"></script>

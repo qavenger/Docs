@@ -99,7 +99,16 @@
             flightAlt: r.flightAlt || 0,
             isThrusterGlide: !!r.isThrusterGlide,
             onPlant: (foot, worldPos) => {
-              r.host?.emitBurst?.(worldPos[0], worldPos[1] + 0.18, worldPos[2], 0.50, 0.94, 1.0, 4, 3.4);
+              const isMacro = r.sc >= 5.0;
+              r.host?.emitBurst?.(worldPos[0], worldPos[1] + (isMacro ? 1.4 : 0.18), worldPos[2], 0.50, 0.94, 1.0, isMacro ? 14 : 4, isMacro ? 10.5 : 3.4);
+              if (isMacro && foot.idx % 3 === 0) {
+                r.host?.addCamShake?.(0.45);
+                r.host?.spawnDynamicVfx?.({
+                  kind: 'shockwave', elemId: 'ice', x: worldPos[0], z: worldPos[2], vx: 0, vz: 0,
+                  radius: 2.5, maxRadius: Math.min(38, 3.4 * r.sc), strength: 48, heat: 0, frost: 6.5, snow: 3.5,
+                  falloff: 0.72, cKind: 2, age: 0, maxAge: 0.68, rgb: [0.46, 0.94, 1.0],
+                });
+              }
             },
           });
           const hipSockets = [
@@ -140,32 +149,33 @@
         if (tailStingAnim > 0) tailStingAnim = Math.max(0, tailStingAnim - dt);
         if (trailCd > 0) trailCd = Math.max(0, trailCd - dt);
         if (ramCd > 0) ramCd = Math.max(0, ramCd - dt);
+        if (m.isAirborne || (m.flightAlt || 0) > 0.35) return;
         if (m.hSpd <= 0.65) return;
 
         if (trailCd <= 0) {
-          trailCd = 0.36;
-          const rad = 5.4 * Math.min(1.4, m.sc * 0.55);
+          trailCd = m.sc >= 5.0 ? 0.45 : 0.36;
+          const rad = m.sc >= 5.0 ? (3.6 * m.sc) : (5.4 * Math.min(1.4, m.sc * 0.55));
           const bx = m.hero.x - Math.sin(m.chYaw) * 0.85 * m.sc;
           const bz = m.hero.z - Math.cos(m.chYaw) * 0.85 * m.sc;
           m.host?.spawnDynamicVfx?.({
             kind: 'shockwave', elemId: 'ice', x: bx, z: bz, vx: 0, vz: 0,
-            radius: 1.0, maxRadius: rad, strength: 16, heat: 0, frost: 8.5, snow: 3.0,
-            falloff: 0.78, cKind: 2, age: 0, maxAge: 0.48, rgb: [0.46, 0.94, 1.0],
+            radius: Math.max(1.0, 0.25 * m.sc), maxRadius: rad, strength: m.sc >= 5.0 ? 44 : 16, heat: 0, frost: 8.5, snow: 4.0,
+            falloff: 0.74, cKind: 2, age: 0, maxAge: m.sc >= 5.0 ? 0.75 : 0.48, rgb: [0.46, 0.94, 1.0],
           });
-          // Shatter trees behind/under the scorpion with heavy physical ice-crush (dmgScale=5.2 -> fells full oaks into frost crystal logs!)
-          WF.DataChannel.pushAttack(bx, bz, rad * 0.72, Math.sin(m.chYaw), Math.cos(m.chYaw), -1.1, 5.2, 2);
-          WF.Services.combat.onPlayerAttack({ x: bx, z: bz, dirX: Math.sin(m.chYaw), dirZ: Math.cos(m.chYaw), radius: rad * 0.85, cosHalf: -1.1, dmg: 1.1, attackType: 'ice', enchantId: 2, isCharged: false, impactForce: 7500 });
-          m.host?.emitBurst?.(bx, WF.terrainHeight(bx, bz) + 0.4, bz, 0.46, 0.94, 1.0, 7, 4.0);
+          // Shatter trees behind/under the scorpion with heavy physical ice-crush!
+          WF.DataChannel.pushAttack(bx, bz, rad * 0.72, Math.sin(m.chYaw), Math.cos(m.chYaw), -1.1, 6.2, 2);
+          WF.Services.combat.onPlayerAttack({ x: bx, z: bz, dirX: Math.sin(m.chYaw), dirZ: Math.cos(m.chYaw), radius: rad * 0.85, cosHalf: -1.1, dmg: m.sc >= 5.0 ? 3.5 : 1.1, attackType: 'ice', enchantId: 2, isCharged: false, impactForce: m.sc >= 5.0 ? 42000 : 7500 });
+          m.host?.emitBurst?.(bx, WF.terrainHeight(bx, bz) + 0.4 * Math.min(4, m.sc * 0.35), bz, 0.46, 0.94, 1.0, m.sc >= 5.0 ? 18 : 7, m.sc >= 5.0 ? 9.0 : 4.0);
           m.coolHeat(4.0);
         }
-        if (m.hSpd >= 3.5 && ramCd <= 0) {
+        if (m.hSpd >= 2.5 && ramCd <= 0) {
           ramCd = 0.28;
           const rx = m.hero.x + Math.sin(m.chYaw) * 1.55 * m.sc;
           const rz = m.hero.z + Math.cos(m.chYaw) * 1.55 * m.sc;
-          const rad = 3.6 * Math.min(1.45, m.sc * 0.65);
-          WF.DataChannel.pushAttack(rx, rz, rad, Math.sin(m.chYaw), Math.cos(m.chYaw), 0.0, 6.0, 0);
-          WF.Services.physics.applyImpulse(rx, rz, rad, 19000, 0.50, 'radial');
-          WF.Services.combat.onPlayerAttack({ x: rx, z: rz, dirX: Math.sin(m.chYaw), dirZ: Math.cos(m.chYaw), radius: rad, cosHalf: 0.1, dmg: 2.2, attackType: 'ice', enchantId: 2, isCharged: false, impactForce: 19000 });
+          const rad = m.sc >= 5.0 ? (2.2 * m.sc) : (3.6 * Math.min(1.45, m.sc * 0.65));
+          WF.DataChannel.pushAttack(rx, rz, rad, Math.sin(m.chYaw), Math.cos(m.chYaw), 0.0, 8.0, 0);
+          WF.Services.physics.applyImpulse(rx, rz, rad, m.sc >= 5.0 ? 58000 : 19000, 0.50, 'radial');
+          WF.Services.combat.onPlayerAttack({ x: rx, z: rz, dirX: Math.sin(m.chYaw), dirZ: Math.cos(m.chYaw), radius: rad, cosHalf: 0.1, dmg: m.sc >= 5.0 ? 5.0 : 2.2, attackType: 'ice', enchantId: 2, isCharged: false, impactForce: m.sc >= 5.0 ? 58000 : 19000 });
         }
       },
 
@@ -182,56 +192,60 @@
       },
     });
 
-    // 2. Custom Boss Torso + Custom [5] Frost Bell Torso Skill
+    // 2. Custom 50m Wonder-Class Imperator Frost-Crown Torso + Macro 88m Frost Bell Torso Skill!
     ctx.registerTorsoSkill('mod:wtl:frost_bell', ({ hero, tx, tz, dynamicSkills, delayedActions, addCamShake, host }) => {
+      const scNow = WF.Mecha?.getScaleMul?.() || 11.2;
+      const isMacro = scNow >= 5.0;
+      const stormR = isMacro ? 88.0 : 22.0;
+      const ringDist = isMacro ? 26.0 : 6.0;
+      const spireSc = isMacro ? 4.4 : 1.25;
       dynamicSkills.push({
         kind: 'shockwave', elemId: 'ice', x: hero.x, z: hero.z, vx: 0, vz: 0,
-        radius: 2.0, maxRadius: 22.0, strength: 68, heat: 0, frost: 10.0, snow: 4.5,
-        falloff: 0.66, cKind: 2, age: 0, maxAge: 0.75, rgb: [0.46, 0.96, 1.0],
+        radius: isMacro ? 8.0 : 2.0, maxRadius: stormR, strength: isMacro ? 96 : 68, heat: 0, frost: 12.0, snow: 6.5,
+        falloff: 0.62, cKind: 2, age: 0, maxAge: isMacro ? 1.35 : 0.75, rgb: [0.46, 0.96, 1.0],
       });
-      WF.Services.physics.applyImpulse(hero.x, hero.z, 22.0, 42000, 0.72, 'radial');
-      // Ring of 4 erupting Frost Spires around the target!
+      WF.Services.physics.applyImpulse(hero.x, hero.z, stormR, isMacro ? 95000 : 42000, 0.72, 'radial');
       for (let k = 0; k < 4; k++) {
         const a = (k / 4) * Math.PI * 2 + (hero.yaw || 0);
-        const sx = tx + Math.cos(a) * 6.0, sz = tz + Math.sin(a) * 6.0;
+        const sx = tx + Math.cos(a) * ringDist, sz = tz + Math.sin(a) * ringDist;
         const spawnOne = () => WF.VfxEffects.spawn({
           kind: 'mod:wtl:frost_spire', elemId: 'ice', x: sx, y: WF.terrainHeight(sx, sz), z: sz,
-          radius: 7.5, impactForce: 30000, dmgScale: 3.6, scale: 1.25, age: 0, maxAge: 1.6, yaw: a,
+          radius: isMacro ? 22.0 : 7.5, impactForce: isMacro ? 75000 : 30000, dmgScale: isMacro ? 7.5 : 3.6, scale: spireSc, age: 0, maxAge: 2.2, yaw: a,
         });
         if (k === 0 || !delayedActions) spawnOne();
-        else delayedActions.push({ delay: k * 0.16, fn: spawnOne });
+        else delayedActions.push({ delay: k * 0.18, fn: spawnOne });
       }
-      addCamShake?.(0.42);
-      host?.showToast?.('🔔 冰霜审判圣钟敲响！四座 5.4m 冰山尖塔破土冻结战场！');
+      addCamShake?.(isMacro ? 0.95 : 0.42);
+      host?.showToast?.(isMacro ? '🔔 50米极寒圣钟震响！88m 暴风雪冲击波 + 四座 20m 冰山尖塔破土！' : '🔔 冰霜审判圣钟敲响！四座 5.4m 冰山尖塔破土冻结战场！');
     });
 
     ctx.registerMechaPart('torso', {
       id: 'mod_wtl_frost_crown',
-      name: '冰霜晶冕泰坦(独立Mod·Boss·8槽)',
+      name: '🏔️ 50m极寒帝皇泰坦(奇观Mod·8槽)',
       iconId: 'mod:wtl:icon_frost_crown',
       uiLayout: 'mod:wtl:frost_titan_ui',
-      tier: 'Boss巨型',
+      tier: '50m奇观级',
       meshId: 'mod:wtl:torso_frost_crown',
-      scaleMul: 2.95,
+      scaleMul: 11.2, // 4.50 local spire height × 11.2 = 50.4 meters tall (55.8m on Dreadnought legs)!
       armOff: 1.54,
       slots: 8,
-      mass: 9.8,
-      shield: 3100,
-      spdMul: 0.74,
+      mass: 1800,     // Authentic 1,800-ton Warlord/Imperator Titan tonnage!
+      shield: 18000,
+      spdMul: 0.78,
       allowSpell: true,
-      dmgMul: 1.92,
-      rangeMul: 1.60,
-      blastMul: 1.58,
-      heatCapMul: 1.85,
-      coolMul: 1.25,
+      dmgMul: 5.2,
+      rangeMul: 3.4,
+      blastMul: 3.2,
+      heatCapMul: 4.5,
+      coolMul: 1.45,
       skillId: 'mod:wtl:frost_bell',
       skillIcon: '🔔',
-      skillName: '冰霜圣钟',
-      skillDur: 5.5,
-      skillCd: 12.0,
+      skillName: '50m极寒圣钟',
+      skillDur: 6.5,
+      skillCd: 14.0,
       skillCol: '#56f0ff',
-      skillDesc: '[独立Mod技能] 22m 极寒圣钟震波 + 目标周围升起 4 座 5.4m 冰山尖塔！',
-      desc: '[独立Mod 2.95×Boss躯干] 原创三晶塔冰冕网格 + 专属 [5] 四塔冰霜圣钟',
+      skillDesc: '[50m奇观技] 88m 暴风雪震波横扫 384m 风场 + 升起四座 20m 极寒冰山！',
+      desc: '[50m奇观实验 · 1800吨 · 11.2×缩放] 带人类尺度教堂舷窗、自动扩展 384m×384m 宏观风场、超慢转向惯性与地震级步态！',
     });
 
     // 3. Custom Zero-Point Core
@@ -275,15 +289,16 @@
             const spread = (k - (cnt - 1) * 0.5) * 0.14;
             const ca = Math.cos(spread), sa = Math.sin(spread);
             const bx = a3.dirX * ca - a3.dirZ * sa, bz = a3.dirX * sa + a3.dirZ * ca;
-            const rangeL = Math.max(18, a3.hDist + 6) * f.rangeMul;
+            const rangeL = Math.max(f.sc >= 5 ? 65 : 18, a3.hDist + 10) * f.rangeMul;
+            const spearVis = (f.isCharged ? 1.35 : 1.0) * Math.max(1.0, f.sc * 0.28);
             WF.VfxEffects.spawn({
               kind: 'mod:wtl:cryo_spear', elemId: 'ice',
               x: mNow.x, y: mNow.y, z: mNow.z,
               vx: bx * spd, vy: a3.uy * spd, vz: bz * spd,
               targetX: mNow.x + bx * rangeL, targetZ: mNow.z + bz * rangeL,
               radius: 6.8 * f.blastMul, impactForce: 26000 * f.blastMul, dmgScale: f.dmg * 1.25,
-              visualScale: f.isCharged ? 1.35 : 1.0,
-              age: 0, maxAge: rangeL / spd + 0.15, yaw: Math.atan2(bx, bz), pitch: a3.pitch,
+              visualScale: spearVis,
+              age: 0, maxAge: rangeL / spd + 0.25, yaw: Math.atan2(bx, bz), pitch: a3.pitch,
             });
             f.host?.emitBurst?.(mNow.x, mNow.y, mNow.z, 0.52, 0.96, 1.0, 9, 5.0);
           };

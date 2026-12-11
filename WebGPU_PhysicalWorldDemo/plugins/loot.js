@@ -217,6 +217,8 @@
 
   function renderHudLabels(cam) {
     if (drops.length === 0 || !WF.Equipment) return;
+    // Keep macro-camera skies crystal-clean when piloting 50m+ Wonder-Class Colossi (3D loot beams remain visible!)
+    if (WF.Mecha?.isPiloting?.() && (WF.Mecha.getScaleMul?.() || 1) >= 5.0) return;
     if (!_hudCanvas) {
       _hudCanvas = document.getElementById('hud-overlay');
       _hudCtx = _hudCanvas ? _hudCanvas.getContext('2d') : null;
@@ -262,12 +264,14 @@
 
     const style = document.createElement('style');
     style.textContent = `
-      /* Spacious Centered Diablo Character & Spellbook Popover Modals */
+      /* Right-Side Docked Diablo Character & Spellbook Drawers (keeps 3D Hero completely visible!) */
       #win-equip, #win-spells {
         position: fixed;
-        top: calc(52px + env(safe-area-inset-top));
-        left: 50%; transform: translateX(-50%);
-        width: min(95vw, 720px);
+        top: calc(50px + env(safe-area-inset-top));
+        right: max(12px, env(safe-area-inset-right));
+        left: auto; transform: none;
+        width: min(46vw, 580px);
+        min-width: min(94vw, 370px);
         max-height: calc(100vh - 122px);
         z-index: 42;
       }
@@ -275,9 +279,9 @@
         overflow-y: auto; max-height: calc(100vh - 166px);
       }
       .diablo-char-layout {
-        display: grid; grid-template-columns: 310px 1fr; gap: 10px; align-items: start;
+        display: grid; grid-template-columns: 288px 1fr; gap: 9px; align-items: start;
       }
-      @media (max-width: 720px) {
+      @media (max-width: 1240px) {
         .diablo-char-layout { grid-template-columns: 1fr; }
       }
 
@@ -935,19 +939,24 @@
   function renderAffixFilterChips() {
     const wrap = document.getElementById('affix-filter-chips');
     if (!wrap || !WF.Affixes) return;
-    wrap.innerHTML = '';
-    for (const af of WF.Affixes.list()) {
-      const blocked = WF.Affixes.isBlocked(af.id);
-      const chip = document.createElement('button');
-      chip.className = 'affix-chip' + (blocked ? ' blocked' : '');
-      chip.textContent = `${blocked ? '🚫' : '✅'} ${af.label}`;
-      chip.title = blocked ? `已屏蔽（新掉落不会再出现此词条）· 点击恢复` : `生效中 [${(af.tags || []).join(',')}] · 点击屏蔽`;
-      chip.addEventListener('click', () => {
-        const nowBlocked = WF.Affixes.toggleBlockAffix(af.id);
-        _host?.showToast?.(nowBlocked ? `🚫 已屏蔽词条【${af.label}】，后续掉落不再出现` : `✅ 已恢复词条【${af.label}】`);
-      });
-      wrap.appendChild(chip);
-    }
+    const run = () => {
+      wrap.innerHTML = '';
+      for (const af of WF.Affixes.list()) {
+        const blocked = WF.Affixes.isBlocked(af.id);
+        const chip = document.createElement('button');
+        chip.className = 'affix-chip' + (blocked ? ' blocked' : '');
+        chip.textContent = `${blocked ? '🚫' : '✅'} ${af.label}`;
+        chip.title = blocked ? `已屏蔽（新掉落不会再出现此词条）· 点击恢复` : `生效中 [${(af.tags || []).join(',')}] · 点击屏蔽`;
+        chip.addEventListener('click', () => {
+          const nowBlocked = WF.Affixes.toggleBlockAffix(af.id);
+          _host?.showToast?.(nowBlocked ? `🚫 已屏蔽词条【${af.label}】，后续掉落不再出现` : `✅ 已恢复词条【${af.label}】`);
+        });
+        wrap.appendChild(chip);
+      }
+    };
+    const win = document.getElementById('win-equip');
+    if (win && WF.UI?.preserveScroll) WF.UI.preserveScroll(win, run);
+    else run();
   }
 
   function itemIcon(it) {
@@ -962,6 +971,13 @@
 
   function renderEquipUI() {
     if (!WF.Equipment) return;
+    const win = document.getElementById('win-equip');
+    const run = () => _renderEquipUIInner();
+    if (win && WF.UI?.preserveScroll) WF.UI.preserveScroll(win, run);
+    else run();
+  }
+
+  function _renderEquipUIInner() {
     const stage = document.getElementById('doll-stage');
     const bar   = document.getElementById('eq-stats-bar');
     const grid  = document.getElementById('bag-grid');
@@ -1708,6 +1724,13 @@
 
   function renderSpellUI() {
     if (!WF.Equipment || !WF.Skills) return;
+    const win = document.getElementById('win-spells');
+    const run = () => _renderSpellUIInner();
+    if (win && WF.UI?.preserveScroll) WF.UI.preserveScroll(win, run);
+    else run();
+  }
+
+  function _renderSpellUIInner() {
     const row = document.getElementById('spell-slots-row');
     const stoneGrid = document.getElementById('stone-bag-grid');
     const titleEl = document.getElementById('stone-bag-title');

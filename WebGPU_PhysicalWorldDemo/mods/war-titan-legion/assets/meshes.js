@@ -57,7 +57,7 @@
       return b.build();
     });
 
-    // 4. Original Boss-Scale Frost-Crown Titan Torso (Hex-Citadel + 3 Glowing Glacial Crown Spires)
+    // 4. Original 50m Wonder-Class Frost-Crown Imperator Torso (Hex-Citadel + Human-Scale Gothic Windows + Command Bridge + 3 Glacial Spires!)
     ctx.registerMesh('mod:wtl:torso_frost_crown', () => {
       const b = new MB();
       b.addFrustum(0, 1.38, 0, 1.16, 1.40, 1.24, 6, cobalt, iceArm, 0, 0, 0);
@@ -66,6 +66,22 @@
       for (const s of [-1, 1]) {
         b.addFrustum(s * 1.22, 2.48, -0.10, 0.38, 0.03, 1.42, 5, [0.28, 0.84, 1.0], white, 0, 0, 2.0);
         b.addLimb([s * 1.25, 2.20, 0.35], [0, 2.42, 1.28], 0.16, 0.12, 5, 0, 0, gold, cyan);
+        // Side bastion fortress towers with tiny human-scale glowing lancet windows!
+        b.addBox(s * 1.12, 2.02, -0.18, 0.44, 0.72, 0.56, cobalt);
+        for (const wy of [1.82, 2.02, 2.22]) {
+          b.addBox(s * 1.12, wy, 0.12, 0.08, 0.10, 0.04, gold, 0, 0, 2.0);
+          b.addBox(s * 1.35, wy, -0.18, 0.04, 0.10, 0.08, cyan, 0, 0, 2.0);
+        }
+      }
+      // Human-scale glowing gothic cathedral window strip along front hull (immediately conveys 50m skyscraper scale!)
+      for (const wx of [-0.62, -0.38, 0.38, 0.62]) {
+        b.addBox(wx, 1.72, 1.18, 0.07, 0.18, 0.04, [1.0, 0.86, 0.48], 0, 0, 2.0);
+        b.addBox(wx, 2.18, 1.22, 0.07, 0.16, 0.04, [1.0, 0.86, 0.48], 0, 0, 2.0);
+      }
+      // Command bridge observation deck & glowing beacon runway lights on top deck!
+      b.addBox(0, 2.74, 0.78, 0.74, 0.16, 0.34, [0.10, 0.14, 0.22]);
+      for (const bx of [-0.26, -0.13, 0, 0.13, 0.26]) {
+        b.addBox(bx, 2.75, 0.96, 0.07, 0.05, 0.03, [1.0, 0.84, 0.38], 0, 0, 2.0);
       }
       b.addIcoBlob(0, 2.02, 1.18, 0.46, 0.50, 0.24, cyan, 1.0, 2.0, 0.04, rng);
       b.addBox(0, 2.86, 0.62, 0.52, 0.16, 0.10, white, 0, 0, 2.0);

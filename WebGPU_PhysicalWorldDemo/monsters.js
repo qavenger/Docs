@@ -599,6 +599,7 @@
           maxHp: spec.hp,
           state: 'idle', // 'idle' | 'aggro' | 'return' | 'ragdoll'
           aggro: false,
+          combatTimer: 0,
           offScreenTimer: 0,
           walkPhase: rng() * 6.28,
           attackTimer: 0.7 + rng() * 0.8,
@@ -752,6 +753,7 @@
       m.hitFlash = 0.22;
       m.aggro = true;
       m.state = 'aggro';
+      m.combatTimer = 9.0;
       m.offScreenTimer = 0;
 
       const mKg = Math.max(40, m.mass || computeMonsterMassKg(m.spec, m.scale));
@@ -856,12 +858,13 @@
       }
     },
 
-    _damageMonster(m, dmg, srcX, srcZ, dirX, dirZ, style, impactForce = 420, liftRatio = 0.35) {
+    _damageMonster(m, dmg, srcX, srcZ, dirX, dirZ, style, impactForce = 420, liftRatio = 0.35, isDot = false) {
       if (m.state === 'ragdoll') return;
       m.hp -= dmg;
       m.hitFlash = 0.20;
       m.aggro = true;
       m.state = 'aggro';
+      m.combatTimer = Math.max(m.combatTimer || 0, isDot ? 3.5 : 9.0);
       m.offScreenTimer = 0;
 
       // ⚖️ Skill-Power & Mass-Driven Living Knockback:
@@ -1217,7 +1220,7 @@
         if (m.burnTimer > 0) {
           m.burnTimer -= dt;
           if (frameCounter % 20 === (m.uid % 20)) {
-            this._damageMonster(m, 16, m.x, m.z, 0, 0, 'fire');
+            this._damageMonster(m, 16, m.x, m.z, 0, 0, 'fire', 0, 0, true);
             if (m.state === 'ragdoll') continue;
           }
         }
@@ -1251,7 +1254,8 @@
           }
         }
 
-        // Strict Aggro (10m) & Off-Screen Leash Rules
+        // Combat-Aware Aggro & Long-Range Leash Rules (supports 40-75m missile & railgun engagements without false heal-reset!)
+        if ((m.combatTimer || 0) > 0) m.combatTimer = Math.max(0, m.combatTimer - dt);
         const dHero = Math.hypot(hero.x - m.x, hero.z - m.z);
         const vp = cam.viewProj;
         const cx_ = vp[0] * m.x + vp[4] * m.y + vp[8] * m.z + vp[12];
@@ -1263,11 +1267,16 @@
         if (heroStealthed) {
           if (m.aggro) { m.aggro = false; m.state = 'idle'; m.bossAct = 'none'; m.offScreenTimer = 0; }
         } else if (!m.aggro) {
-          if (dHero <= 10.0) { m.aggro = true; m.state = 'aggro'; m.offScreenTimer = 0; }
+          if (dHero <= 12.0) { m.aggro = true; m.state = 'aggro'; m.offScreenTimer = 0; }
         } else if (m.bossAct === 'none') {
-          if (!onScreen || dHero > 32.0) {
+          const inActiveCombat = (m.combatTimer || 0) > 0;
+          const leashDist = inActiveCombat ? 78.0 : 48.0;
+          const offLimit  = inActiveCombat ? 8.0  : 4.5;
+          if (dHero > leashDist) {
+            m.aggro = false; m.state = 'return'; m.combatTimer = 0; m.offScreenTimer = 0;
+          } else if (!onScreen && !inActiveCombat && dHero > 34.0) {
             m.offScreenTimer += dt;
-            if (m.offScreenTimer > 1.4 || dHero > 38.0) {
+            if (m.offScreenTimer > offLimit) {
               m.aggro = false; m.state = 'return'; m.offScreenTimer = 0;
             }
           } else {
@@ -1362,9 +1371,13 @@
           const dHome = Math.hypot(m.homeX - m.x, m.homeZ - m.z);
           if (dHome > 4.0) { moveX = (m.homeX - m.x) / dHome * 0.45; moveZ = (m.homeZ - m.z) / dHome * 0.45; }
           else if (Math.abs(wa) > 0.85) { moveX = Math.cos(m.uid + simTime * 0.3) * 0.3; moveZ = Math.sin(m.uid + simTime * 0.3) * 0.3; }
+          // Gentle out-of-combat passive regeneration ONLY when completely disengaged for >9s & far from hero!
+          if ((m.combatTimer || 0) <= 0 && (m.burnTimer || 0) <= 0 && dHero > 24.0 && m.hp < m.maxHp) {
+            m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.03 * dt);
+          }
         } else if (m.state === 'return') {
           const dHome = Math.hypot(m.homeX - m.x, m.homeZ - m.z);
-          if (dHome < 2.0) { m.state = 'idle'; m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.15); }
+          if (dHome < 2.0) { m.state = 'idle'; }
           else { moveX = (m.homeX - m.x) / dHome; moveZ = (m.homeZ - m.z) / dHome; }
         } else if (m.state === 'aggro') {
           const dirX = (hero.x - m.x) / Math.max(dHero, 0.01);

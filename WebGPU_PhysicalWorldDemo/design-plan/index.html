@@ -180,10 +180,10 @@ const MODULES = [
   {
     id: 'mecha',
     num: '05',
-    icon: '🤖',
-    label: '机甲拼装蓝图',
+    icon: '🏭',
+    label: '机甲2.0与工厂重构',
     file: 'modules/05-mecha-assembly.html',
-    desc: '6 底盘 × 4 躯干 × 多槽背部挂点 × 11 臂载武器拼装工坊、共鸣称号与 5 秒弹射自爆',
+    desc: '合并原 05/08：底盘+骨架(规模×形态)+动力源+独立轻重装甲、Besiege物理/重装机兵载重SP/金属疲劳断肢、IP尺寸标尺(50m中转站)与机甲工厂',
   },
   {
     id: 'combat',
@@ -199,7 +199,7 @@ const MODULES = [
     icon: '🛠️',
     label: '遗留剥离与Mod工具',
     file: 'modules/07-legacy-audit-mod-ide.html',
-    desc: '11 项遗留/冗余功能排查剥离方案、独立可视化 Mod Studio 蓝图与 Cindy 原生插件/Skill 双向集成架构',
+    desc: '11 项遗留/冗余功能剥离、独立可视化 Mod Forge Studio IDE、本地热重载桥与 Cindy 原生 Skill 集成（Phase A–D 全落地）',
   },
 ];
 
@@ -244,17 +244,22 @@ function selectModule(idx, updateHash) {
 
 frame.addEventListener('load', () => {
   frame.classList.remove('loading');
-  // Same-origin fallback height calculation (in addition to postMessage)
+  // Same-origin fallback height calculation (measure intrinsic .mod-wrap, NOT documentElement.scrollHeight!)
   try {
-    const h = frame.contentDocument?.documentElement?.scrollHeight;
-    if (h && h > 200) frame.style.height = (h + 18) + 'px';
+    const wrap = frame.contentDocument?.querySelector('.mod-wrap');
+    const h = wrap ? Math.ceil(wrap.getBoundingClientRect().height) : frame.contentDocument?.body?.offsetHeight;
+    if (h && h > 200) frame.style.height = (h + 24) + 'px';
   } catch (_) {}
 });
 
 window.addEventListener('message', (e) => {
   if (!e.data || typeof e.data !== 'object') return;
   if (e.data.type === 'design-plan-height' && typeof e.data.height === 'number') {
-    frame.style.height = Math.max(480, Math.ceil(e.data.height) + 18) + 'px';
+    const nextH = Math.max(480, Math.ceil(e.data.height) + 24);
+    const curH = parseInt(frame.style.height, 10) || 0;
+    if (Math.abs(nextH - curH) > 2) {
+      frame.style.height = nextH + 'px';
+    }
   } else if (e.data.type === 'design-plan-switch-tab' && e.data.tabId) {
     const found = MODULES.findIndex(m => m.id === e.data.tabId);
     if (found >= 0) selectModule(found, true);
@@ -283,9 +288,10 @@ function resolveInitialTab() {
     'sec-economy': 'economy',
     'sec-mecha-builder': 'mecha',
     'sec-combat-depth': 'combat',
+    'foundry': 'mecha',
   };
   let targetId = null;
-  if (hash.startsWith('tab=')) targetId = hash.slice(4);
+  if (hash.startsWith('tab=')) targetId = legacyMap[hash.slice(4)] || hash.slice(4);
   else if (legacyMap[hash]) targetId = legacyMap[hash];
   else {
     try { targetId = localStorage.getItem('wf_design_plan_tab'); } catch (_) {}

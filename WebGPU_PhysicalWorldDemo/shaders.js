@@ -13,7 +13,8 @@ struct SimUniforms {
   u5: vec4<f32>, // burnDuration, regrowDuration, freezeDuration, totalVegCapacity
   u6: vec4<f32>, // brushPosX, brushPosZ, brushRadius, brushAction (1=remove, 2=nature/rain, 3=healAll, 4=basicAttack, 5=meteorSmash)
   u7: vec4<f32>, // attackDirX, attackDirZ, attackCosHalf, attackTreeDmgScale
-  u8: vec4<f32>, // weatherMode (0=clear,1=rain,2=snow,3=freeze,4=burn), weatherAccum, attackEnchant (0=none,1=fire,2=ice,3=wind,4=nature), pad
+  u8: vec4<f32>, // weatherMode (0=clear,1=rain,2=snow,3=freeze,4=burn), weatherAccum, attackEnchant (0=none,1=fire,2=ice,3=wind,4=nature), pickupRad
+  u9: vec4<f32>, // gridY (12|16), cellY (2.0), windAlgo (0=SemiLag, 1=Proj+Vort, 2=MacCormack+Vort+Proj), vortEps
 };
 
 struct RenderUniforms {
@@ -23,15 +24,16 @@ struct RenderUniforms {
   camUp: vec4<f32>,
   camPos: vec4<f32>,
   sunDir: vec4<f32>,
-  flags: vec4<u32>,          // chunkVisLo, chunkVisHi, shadowEnabled, debugFlags (bit0=wind, bit1=chunks)
+  flags: vec4<u32>,          // chunkVisLo, chunkVisHi, shadowEnabled, debugFlags (bit0=wind, bit1=chunks, bits8..15=macroTerrainScale)
   cursorInfo: vec4<f32>,     // cursorX, cursorZ, cursorRadius, cursorMode
   cursorColor: vec4<f32>,    // r, g, b, alpha
-  extra: vec4<f32>,          // time, gridOriginX, gridOriginZ, gridSize
+  extra: vec4<f32>,          // time, gridOriginX, gridOriginZ, cellXZ
   weatherWeights: vec4<f32>, // smooth 0..1 weights: x=wet(rain/storm), y=snow, z=ice, w=burn
   sunColor: vec4<f32>,       // r, g, b (physical scaled sun/moon radiance), w = exposure
   skyAmbient: vec4<f32>,     // r, g, b (hemisphere sky zenith radiance), w = shadowMin (0.36 sunny -> 0.78 overcast)
   groundAmbient: vec4<f32>,  // r, g, b (hemisphere ground bounce radiance), w = lightningFlash (0..1.5)
   fogColor: vec4<f32>,       // r, g, b (atmospheric fog & clear horizon color), w = fogStrength
+  wind3D: vec4<f32>,         // gXZ (48|64|96), gY (12|16), cellXZ, cellY
 };
 
 // Physically-motivated ACES Filmic Tone Mapping + Eye-Adaptation Exposure Curve
@@ -192,6 +194,11 @@ fn evalGlobalWind(worldXZ: vec2<f32>, time: f32, dir: vec2<f32>, speed: f32, gus
 `;
 
   // ===================== 1. Compute Shader: Local Wind, Element & Snow Accumulation Field =====================
+  // ===================== 1. Compute Shaders: True 3D Terrain-Following Local Wind Fluid Suite =====================
+  // Strictly <= 8 storage buffers per stage (100% WebGPU core-spec compliant on every desktop/laptop/mobile GPU!):
+  //   Algo 0: 3D Semi-Lagrangian Advection + 3D Buoyancy + Ground Cushion (1 pass — ultra-light fallback)
+  //   Algo 1: 3D Semi-Lagrangian + 3D Vorticity Confinement + 4-iter Jacobi Pressure Projection (balanced default)
+  //   Algo 2: 3D MacCormack 2nd-Order BFECC Advection + 3D Vorticity + 6-iter Pressure Projection (high-end fidelity)
   const WIND_SIM_WGSL = COMMON_WGSL + /* wgsl */ `
 @group(0) @binding(0) var<uniform> sim: SimUniforms;
 @group(0) @binding(1) var<storage, read> windPrev: array<vec4<f32>>;
@@ -200,194 +207,506 @@ fn evalGlobalWind(worldXZ: vec2<f32>, time: f32, dir: vec2<f32>, speed: f32, gus
 @group(0) @binding(4) var<storage, read_write> fireSpreadBuf: array<atomic<u32>>;
 @group(0) @binding(5) var<storage, read> snowPrev: array<f32>;
 @group(0) @binding(6) var<storage, read_write> snowNext: array<f32>;
+@group(0) @binding(7) var<storage, read> liftPrev: array<vec4<f32>>;
+@group(0) @binding(8) var<storage, read_write> liftNext: array<vec4<f32>>;
 
-fn sampleSnowPrev(fx: f32, fz: f32, gSize: i32) -> f32 {
-  let maxF = f32(gSize - 1);
+fn idx3(x: i32, y: i32, z: i32, gXZ: i32) -> i32 {
+  return (y * gXZ + z) * gXZ + x;
+}
+
+fn sampleSnowPrev(fx: f32, fz: f32, gXZ: i32) -> f32 {
+  let maxF = f32(gXZ - 1);
   if (fx < 0.0 || fz < 0.0 || fx > maxF || fz > maxF) { return 0.0; }
   let x0 = i32(floor(fx));
   let z0 = i32(floor(fz));
-  let x1 = min(x0 + 1, gSize - 1);
-  let z1 = min(z0 + 1, gSize - 1);
+  let x1 = min(x0 + 1, gXZ - 1);
+  let z1 = min(z0 + 1, gXZ - 1);
   let tx = fx - f32(x0);
   let tz = fz - f32(z0);
   return mix(
-    mix(snowPrev[z0 * gSize + x0], snowPrev[z0 * gSize + x1], tx),
-    mix(snowPrev[z1 * gSize + x0], snowPrev[z1 * gSize + x1], tx),
+    mix(snowPrev[z0 * gXZ + x0], snowPrev[z0 * gXZ + x1], tx),
+    mix(snowPrev[z1 * gXZ + x0], snowPrev[z1 * gXZ + x1], tx),
     tz
   );
 }
 
-fn samplePrev(fx: f32, fz: f32, gSize: i32) -> vec4<f32> {
-  let maxF = f32(gSize - 1);
-  if (fx < 0.0 || fz < 0.0 || fx > maxF || fz > maxF) {
-    return vec4<f32>(0.0);
-  }
-  let x0 = i32(floor(fx));
-  let z0 = i32(floor(fz));
-  let x1 = min(x0 + 1, gSize - 1);
-  let z1 = min(z0 + 1, gSize - 1);
-  let tx = fx - f32(x0);
-  let tz = fz - f32(z0);
-  let c00 = windPrev[z0 * gSize + x0];
-  let c10 = windPrev[z0 * gSize + x1];
-  let c01 = windPrev[z1 * gSize + x0];
-  let c11 = windPrev[z1 * gSize + x1];
-  return mix(mix(c00, c10, tx), mix(c01, c11, tx), tz);
+fn trilinearWindPrev(fx: f32, fy: f32, fz: f32, gXZ: i32, gY: i32) -> vec4<f32> {
+  let maxXZ = f32(gXZ - 1);
+  if (fx < 0.0 || fz < 0.0 || fx > maxXZ || fz > maxXZ) { return vec4<f32>(0.0); }
+  let cy = clamp(fy, 0.0, f32(gY - 1));
+  let x0 = i32(floor(fx)); let y0 = i32(floor(cy)); let z0 = i32(floor(fz));
+  let x1 = min(x0 + 1, gXZ - 1); let y1 = min(y0 + 1, gY - 1); let z1 = min(z0 + 1, gXZ - 1);
+  let tx = fx - f32(x0); let ty = cy - f32(y0); let tz = fz - f32(z0);
+  let c000 = windPrev[idx3(x0, y0, z0, gXZ)]; let c100 = windPrev[idx3(x1, y0, z0, gXZ)];
+  let c010 = windPrev[idx3(x0, y1, z0, gXZ)]; let c110 = windPrev[idx3(x1, y1, z0, gXZ)];
+  let c001 = windPrev[idx3(x0, y0, z1, gXZ)]; let c101 = windPrev[idx3(x1, y0, z1, gXZ)];
+  let c011 = windPrev[idx3(x0, y1, z1, gXZ)]; let c111 = windPrev[idx3(x1, y1, z1, gXZ)];
+  return mix(mix(mix(c000, c100, tx), mix(c010, c110, tx), ty), mix(mix(c001, c101, tx), mix(c011, c111, tx), ty), tz);
 }
 
-@compute @workgroup_size(8, 8)
-fn cs_wind_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
-  let gSize = i32(sim.u2.z);
-  let ix = i32(gid.x);
-  let iz = i32(gid.y);
-  if (ix >= gSize || iz >= gSize) { return; }
+fn trilinearLiftPrev(fx: f32, fy: f32, fz: f32, gXZ: i32, gY: i32) -> f32 {
+  let maxXZ = f32(gXZ - 1);
+  if (fx < 0.0 || fz < 0.0 || fx > maxXZ || fz > maxXZ) { return 0.0; }
+  let cy = clamp(fy, 0.0, f32(gY - 1));
+  let x0 = i32(floor(fx)); let y0 = i32(floor(cy)); let z0 = i32(floor(fz));
+  let x1 = min(x0 + 1, gXZ - 1); let y1 = min(y0 + 1, gY - 1); let z1 = min(z0 + 1, gXZ - 1);
+  let tx = fx - f32(x0); let ty = cy - f32(y0); let tz = fz - f32(z0);
+  let c000 = liftPrev[idx3(x0, y0, z0, gXZ)].x; let c100 = liftPrev[idx3(x1, y0, z0, gXZ)].x;
+  let c010 = liftPrev[idx3(x0, y1, z0, gXZ)].x; let c110 = liftPrev[idx3(x1, y1, z0, gXZ)].x;
+  let c001 = liftPrev[idx3(x0, y0, z1, gXZ)].x; let c101 = liftPrev[idx3(x1, y0, z1, gXZ)].x;
+  let c011 = liftPrev[idx3(x0, y1, z1, gXZ)].x; let c111 = liftPrev[idx3(x1, y1, z1, gXZ)].x;
+  return mix(mix(mix(c000, c100, tx), mix(c010, c110, tx), ty), mix(mix(c001, c101, tx), mix(c011, c111, tx), ty), tz);
+}
 
-  let idx = iz * gSize + ix;
-  let dt = min(sim.u0.y, 0.033);
-  let cellSize = sim.u2.w;
-  let worldPos = vec2<f32>(
-    sim.u2.x + (f32(ix) + 0.5) * cellSize,
-    sim.u2.y + (f32(iz) + 0.5) * cellSize
+// Helper: shared damping + 3D thermal buoyancy + 3D height-aware emitters + ground snow/fire!
+fn applyWind3DForces(
+  ix: i32, iy: i32, iz: i32, gXZ: i32, gY: i32, dt: f32, cellXZ: f32, cellY: f32, algo: i32,
+  inVelXZ: vec2<f32>, inVelY: f32, inHeat: f32, inFrost: f32
+) {
+  let idx = idx3(ix, iy, iz, gXZ);
+  let worldXZ = vec2<f32>(
+    sim.u2.x + (f32(ix) + 0.5) * cellXZ,
+    sim.u2.y + (f32(iz) + 0.5) * cellXZ
   );
-
-  // Shift coordinates for sliding hero-centered local wind grid
+  let gndH = terrainHeight(worldXZ.x, worldXZ.y);
+  let worldY = gndH + (f32(iy) + 0.5) * cellY;
   let sx = f32(ix) + sim.u3.x;
   let sz = f32(iz) + sim.u3.y;
 
-  let cur = samplePrev(sx, sz, gSize);
-  let gWind = sim.u1.xy * sim.u1.z;
-  // Semi-Lagrangian advection (local velocity + fraction of global wind carries heat/frost/wakes downwind!)
-  let advVel = cur.xy * 0.42 + gWind * 0.28;
-  let backPos = vec2<f32>(sx, sz) - (advVel * dt) / cellSize;
-  let advected = samplePrev(backPos.x, backPos.y, gSize);
+  var velXZ = inVelXZ * exp(-dt * select(1.15, 1.48, algo == 0));
+  var velY  = inVelY  * exp(-dt * select(1.20, 1.55, algo == 0));
+  var heat  = inHeat  * exp(-dt * 0.85);
+  var frost = inFrost * exp(-dt * 0.68);
 
-  // 4-neighbor diffusion for smooth swirling propagation
-  let nL = samplePrev(sx - 1.0, sz, gSize);
-  let nR = samplePrev(sx + 1.0, sz, gSize);
-  let nD = samplePrev(sx, sz - 1.0, gSize);
-  let nU = samplePrev(sx, sz + 1.0, gSize);
-  let avg = (nL + nR + nD + nU) * 0.25;
+  // TRUE 3D THERMAL BUOYANCY (+Y updraft from fire/lava, -Y cold downdraft from frost!)
+  velY += (heat * 13.5 - frost * 5.8) * dt;
 
-  var vel = mix(advected.xy, avg.xy, min(0.24, dt * 5.8));
-  var heat = mix(advected.z, avg.z, min(0.26, dt * 5.5));
-  var frost = mix(advected.w, avg.w, min(0.22, dt * 4.2));
-  var snow = sampleSnowPrev(sx, sz, gSize);
-  let sAvg = (sampleSnowPrev(sx - 1.0, sz, gSize) + sampleSnowPrev(sx + 1.0, sz, gSize)
-            + sampleSnowPrev(sx, sz - 1.0, gSize) + sampleSnowPrev(sx, sz + 1.0, gSize)) * 0.25;
-  snow = mix(snow, sAvg, min(0.12, dt * 2.5));
+  var snow = 0.0;
+  if (iy == 0) {
+    let idx2D = iz * gXZ + ix;
+    snow = sampleSnowPrev(sx, sz, gXZ);
+    let sAvg = (sampleSnowPrev(sx - 1.0, sz, gXZ) + sampleSnowPrev(sx + 1.0, sz, gXZ)
+              + sampleSnowPrev(sx, sz - 1.0, gXZ) + sampleSnowPrev(sx, sz + 1.0, gXZ)) * 0.25;
+    snow = mix(snow, sAvg, min(0.12, dt * 2.5)) * exp(-dt * 0.025);
+    let wModeSim = i32(round(sim.u8.x));
+    if (wModeSim == 1 || wModeSim == 5) { snow = max(0.0, snow - dt * 0.35); }
+    if (wModeSim == 4) { snow = max(0.0, snow - dt * 0.45); }
 
-  // Natural damping / dissipation (snow lasts ~35s unless melted by fire or rain!)
-  vel *= exp(-dt * 1.55);
-  heat *= exp(-dt * 0.90);
-  frost *= exp(-dt * 0.70);
-  snow *= exp(-dt * 0.025);
-  let wModeSim = i32(round(sim.u8.x));
-  if (wModeSim == 1 || wModeSim == 5) { snow = max(0.0, snow - dt * 0.35); } // Rain / Thunderstorm washes away snow
-  if (wModeSim == 4) { snow = max(0.0, snow - dt * 0.45); } // Inferno melts snow
+    let spreadRaw = atomicExchange(&fireSpreadBuf[idx2D], 0u);
+    if (spreadRaw > 0u && sim.u3.w > 0.5) {
+      heat += min(2.6, f32(spreadRaw) * 0.008) * dt * 3.8;
+    }
 
-  // Add GPU-driven wildfire heat emitted by burning trees/bushes in this cell
-  let spreadRaw = atomicExchange(&fireSpreadBuf[idx], 0u);
-  if (spreadRaw > 0u && sim.u3.w > 0.5) {
-    let addedHeat = min(2.4, f32(spreadRaw) * 0.008) * dt * 3.6;
-    heat += addedHeat;
-  }
-
-  // Volcanic magma channels in Lava biome naturally radiate real thermal heat (producing upward thermal lift!)
-  let cellBiome = evalBiomeWeights(worldPos.x, worldPos.y);
-  if (cellBiome.w3 > 0.42) {
-    let cellH = terrainHeight(worldPos.x, worldPos.y);
-    if (cellH < -0.28) {
-      let lavaStrength = smoothstep(-0.28, -0.82, cellH) * cellBiome.w3;
-      heat += lavaStrength * dt * 1.45;
+    let cellBiome = evalBiomeWeights(worldXZ.x, worldXZ.y);
+    if (cellBiome.w3 > 0.42 && gndH < -0.28) {
+      let lavaStrength = smoothstep(-0.28, -0.82, gndH) * cellBiome.w3;
+      heat += lavaStrength * dt * 1.55;
     }
   }
 
-  // Inject Wind & Element Emitters (Hero wake, Skills 0-9, Interactive 3D Objects)
   let emCount = u32(sim.u3.z);
   for (var i = 0u; i < emCount; i = i + 1u) {
     let em = emitters[i];
     if (em.extra.x < 0.5) { continue; }
-    let toCell = worldPos - em.posRadius.xz;
-    let dist = length(toCell);
+    let toCellXZ = worldXZ - em.posRadius.xz;
+    let distXZ = length(toCellXZ);
     let rad = max(em.posRadius.w, 0.5);
-    if (dist > rad) { continue; }
+    if (distXZ > rad) { continue; }
 
-    let normD = dist / rad;
-    let falloff = pow(max(0.0, 1.0 - normD), max(0.5, em.elemParams.w));
     let eType = i32(round(em.dirStrength.w));
+    let emY = em.posRadius.y;
+    let vRad = select(max(4.5, rad * 0.65), max(16.0, rad * 1.35), eType == 1 || eType == 4);
+    let dyEm = abs(worldY - emY);
+    if (dyEm > vRad) { continue; }
+    let vFall = pow(max(0.0, 1.0 - dyEm / vRad), 0.75);
+
+    let normD = distXZ / rad;
+    let falloff = pow(max(0.0, 1.0 - normD), max(0.5, em.elemParams.w)) * vFall;
     let strength = em.dirStrength.z;
     var influence = falloff;
 
     if (eType == 0) {
-      // Type 0: Directional Wind Cone / Corridor
       let dir = normalize(em.dirStrength.xy + vec2<f32>(0.0001, 0.0));
-      let along = dot(toCell, dir);
-      let perp = abs(toCell.x * (-dir.y) + toCell.y * dir.x);
+      let along = dot(toCellXZ, dir);
+      let perp = abs(toCellXZ.x * (-dir.y) + toCellXZ.y * dir.x);
       let halfWidth = 2.0 + max(0.0, along) * em.elemParams.z;
       if (along < -1.2 || perp > halfWidth) { continue; }
       let sideFall = smoothstep(halfWidth, halfWidth * 0.22, perp);
       let lenFall = smoothstep(-1.2, 1.2, along) * smoothstep(rad, rad * 0.14, along);
-      influence = sideFall * lenFall;
-      vel += dir * strength * influence * dt * 2.8;
+      influence = sideFall * lenFall * vFall;
+      velXZ += dir * strength * influence * dt * 2.8;
+      velY  += (em.elemParams.x * 0.45) * influence * dt * 2.4;
     } else if (eType == 1) {
-      // Type 1: Vortex / Tornado Wind (strong tangential swirl + inward pull)
-      let dirOut = select(vec2<f32>(1.0, 0.0), toCell / dist, dist > 0.05);
+      let dirOut = select(vec2<f32>(1.0, 0.0), toCellXZ / distXZ, distXZ > 0.05);
       let tangent = vec2<f32>(-dirOut.y, dirOut.x);
-      let eyeProfile = smoothstep(0.0, 0.20, normD) * pow(max(0.0, 1.0 - normD), 0.78);
+      let eyeProfile = smoothstep(0.0, 0.20, normD) * pow(max(0.0, 1.0 - normD), 0.78) * vFall;
       let swirl = em.elemParams.z;
-      vel += (tangent * swirl - dirOut * 0.34) * strength * eyeProfile * dt * 3.2;
+      velXZ += (tangent * swirl - dirOut * 0.34) * strength * eyeProfile * dt * 3.2;
+      velY  += abs(strength) * (0.55 * (1.0 - normD * 0.65)) * vFall * dt * 2.8;
       influence = max(eyeProfile, falloff * 0.72);
     } else if (eType == 2) {
-      // Type 2: Point / Radial Wind (positive = blast outward, negative = implosion inward)
-      let dirOut = select(vec2<f32>(0.0, 0.0), toCell / dist, dist > 0.05);
-      vel += dirOut * strength * falloff * dt * 4.5;
+      let dirOut = select(vec2<f32>(0.0, 0.0), toCellXZ / distXZ, distXZ > 0.05);
+      velXZ += dirOut * strength * falloff * dt * 4.5;
+      let upSign = select(-0.35, 0.55, strength >= 0.0);
+      velY  += abs(strength) * upSign * falloff * dt * 2.8;
     } else if (eType == 3) {
-      // Type 3: Velocity-Following Wind (drag in object's velocity direction + parting wake)
       let objVel = em.dirStrength.xy;
       let spd = length(objVel);
       if (spd > 0.05) {
         let vDir = objVel / spd;
         let perpVec = vec2<f32>(-vDir.y, vDir.x);
-        let sideSign = sign(dot(toCell, perpVec));
+        let sideSign = sign(dot(toCellXZ, perpVec));
         let wakeDir = vDir * 0.65 + perpVec * sideSign * 0.90;
-        vel += wakeDir * (strength * min(spd, 34.0) * 0.16) * falloff * dt * 3.8;
+        velXZ += wakeDir * (strength * min(spd, 34.0) * 0.16) * falloff * dt * 3.8;
+        velY  += min(spd, 24.0) * 0.14 * falloff * dt * 2.2;
+      }
+    } else if (eType == 4) {
+      velY += strength * falloff * dt * 4.2;
+      if (algo == 0 && strength < 0.0 && iy <= 1) {
+        let dirOut = select(vec2<f32>(0.0, 0.0), toCellXZ / distXZ, distXZ > 0.05);
+        velXZ += dirOut * abs(strength) * 0.65 * falloff * dt * 3.6;
       }
     }
 
-    if (em.elemParams.x > 0.0) {
-      heat += em.elemParams.x * influence * dt * 2.6;
-    }
-    if (em.elemParams.y > 0.0) {
-      frost += em.elemParams.y * influence * dt * 2.8;
-    }
-    // em.extra.z carries Snow Accumulation Rate (covers ground & trees in snow WITHOUT freezing/locking trees!)
-    if (em.extra.z > 0.0) {
-      snow = min(1.0, snow + em.extra.z * influence * dt * 1.45);
-    }
-    // Water skills (cKind == 3.0 or 8.0) extinguish fire & wash snow smoothly
-    if (em.extra.y == 3.0 || em.extra.y == 8.0) {
-      heat = max(0.0, heat - influence * dt * 5.0);
-    }
+    if (em.elemParams.x > 0.0) { heat += em.elemParams.x * influence * dt * 2.6; }
+    if (em.elemParams.y > 0.0) { frost += em.elemParams.y * influence * dt * 2.8; }
+    if (iy == 0 && em.extra.z > 0.0) { snow = min(1.0, snow + em.extra.z * influence * dt * 1.45); }
+    if (em.extra.y == 3.0 || em.extra.y == 8.0) { heat = max(0.0, heat - influence * dt * 5.0); }
   }
 
-  // Heat and Frost cancel each other; heat melts local snow!
   let cancel = min(heat, frost);
-  heat -= cancel;
-  frost -= cancel;
-  if (heat > 0.12) {
-    snow = max(0.0, snow - heat * dt * 1.4);
+  heat -= cancel; frost -= cancel;
+  if (iy == 0 && heat > 0.12) { snow = max(0.0, snow - heat * dt * 1.4); }
+  if (iy == 0 && velY < 0.0 && algo == 0) { velY *= -0.15; }
+  if (iy == gY - 1 && velY > 0.0) { velY *= 0.25; }
+
+  let v3 = vec3<f32>(velXZ.x, velY, velXZ.y);
+  let spd3 = length(v3);
+  if (spd3 > 68.0) {
+    let sc = 68.0 / spd3;
+    velXZ *= sc; velY *= sc;
   }
 
-  // Soft clamp for rock-solid numerical stability
-  let spdNow = length(vel);
-  if (spdNow > 68.0) {
-    vel = vel * (68.0 / spdNow);
-  }
-  heat = min(heat, 5.0);
-  frost = min(frost, 5.0);
+  windNext[idx] = vec4<f32>(velXZ.x, velXZ.y, min(heat, 5.0), min(frost, 5.0));
+  liftNext[idx] = vec4<f32>(velY, 0.0, 0.0, 0.0);
+  if (iy == 0) { snowNext[iz * gXZ + ix] = clamp(snow, 0.0, 1.0); }
+}
 
-  windNext[idx] = vec4<f32>(vel.x, vel.y, heat, frost);
-  snowNext[idx] = clamp(snow, 0.0, 1.0);
+// Algo 0 & 1 Main Pass: 3D Semi-Lagrangian Advection + 6-Neighbor Diffusion + Forces (8 storage buffers!)
+@compute @workgroup_size(4, 4, 4)
+fn cs_wind_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let gXZ = i32(sim.u2.z);
+  let gY  = i32(sim.u9.x);
+  let ix = i32(gid.x); let iy = i32(gid.y); let iz = i32(gid.z);
+  if (ix >= gXZ || iy >= gY || iz >= gXZ) { return; }
+
+  let dt = min(sim.u0.y, 0.033);
+  let cellXZ = sim.u2.w;
+  let cellY  = sim.u9.y;
+  let algo   = i32(round(sim.u9.z));
+
+  let sx = f32(ix) + sim.u3.x;
+  let sy = f32(iy);
+  let sz = f32(iz) + sim.u3.y;
+
+  let curW = trilinearWindPrev(sx, sy, sz, gXZ, gY);
+  let curVy = trilinearLiftPrev(sx, sy, sz, gXZ, gY);
+  let gWind = sim.u1.xy * sim.u1.z;
+  let advXZ = curW.xy * 0.55 + gWind * 0.25;
+  let bx = sx - (advXZ.x * dt) / cellXZ;
+  let by = sy - (curVy * 0.65 * dt) / cellY;
+  let bz = sz - (advXZ.y * dt) / cellXZ;
+
+  let advW  = trilinearWindPrev(bx, by, bz, gXZ, gY);
+  let advVy = trilinearLiftPrev(bx, by, bz, gXZ, gY);
+
+  // Fast 6-neighbor direct voxel reads (6 loads instead of 48 trilinear loads -> ~7x lower memory bandwidth!)
+  let cix = clamp(i32(round(sx)), 0, gXZ - 1);
+  let ciz = clamp(i32(round(sz)), 0, gXZ - 1);
+  let xm = max(0, cix - 1); let xp = min(gXZ - 1, cix + 1);
+  let ym = max(0, iy  - 1); let yp = min(gY  - 1, iy  + 1);
+  let zm = max(0, ciz - 1); let zp = min(gXZ - 1, ciz + 1);
+  let avgW = (
+    windPrev[idx3(xm, iy, ciz, gXZ)] + windPrev[idx3(xp, iy, ciz, gXZ)] +
+    windPrev[idx3(cix, ym, ciz, gXZ)] + windPrev[idx3(cix, yp, ciz, gXZ)] +
+    windPrev[idx3(cix, iy, zm, gXZ)] + windPrev[idx3(cix, iy, zp, gXZ)]
+  ) / 6.0;
+  let avgVy = (
+    liftPrev[idx3(xm, iy, ciz, gXZ)].x + liftPrev[idx3(xp, iy, ciz, gXZ)].x +
+    liftPrev[idx3(cix, ym, ciz, gXZ)].x + liftPrev[idx3(cix, yp, ciz, gXZ)].x +
+    liftPrev[idx3(cix, iy, zm, gXZ)].x + liftPrev[idx3(cix, iy, zp, gXZ)].x
+  ) / 6.0;
+
+  let diffVelK = select(min(0.14, dt * 3.4), min(0.24, dt * 5.6), algo == 0);
+  let velXZ = mix(advW.xy, avgW.xy, diffVelK);
+  let velY  = mix(advVy, avgVy, diffVelK);
+  let heat  = mix(advW.z, avgW.z, min(0.24, dt * 5.0));
+  let frost = mix(advW.w, avgW.w, min(0.20, dt * 4.0));
+
+  applyWind3DForces(ix, iy, iz, gXZ, gY, dt, cellXZ, cellY, algo, velXZ, velY, heat, frost);
+}
+
+// Algo 2 Forces Pass: reads MacCormack-advected windNext/liftNext IN-PLACE & injects buoyancy/emitters/snow (6 storage buffers!)
+@compute @workgroup_size(4, 4, 4)
+fn cs_wind3d_forces_inplace(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let gXZ = i32(sim.u2.z);
+  let gY  = i32(sim.u9.x);
+  let ix = i32(gid.x); let iy = i32(gid.y); let iz = i32(gid.z);
+  if (ix >= gXZ || iy >= gY || iz >= gXZ) { return; }
+
+  let idx = idx3(ix, iy, iz, gXZ);
+  let dt = min(sim.u0.y, 0.033);
+  let curW = windNext[idx];
+  let curVy = liftNext[idx].x;
+  applyWind3DForces(ix, iy, iz, gXZ, gY, dt, sim.u2.w, sim.u9.y, 2, curW.xy, curVy, curW.z, curW.w);
+}
+
+// Pass 2 (Algo 1 & 2): 3D Curl / Vorticity Confinement + 3D Divergence Computation (4 storage buffers!)
+@compute @workgroup_size(4, 4, 4)
+fn cs_wind3d_vort_div(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let gXZ = i32(sim.u2.z);
+  let gY  = i32(sim.u9.x);
+  let ix = i32(gid.x); let iy = i32(gid.y); let iz = i32(gid.z);
+  if (ix >= gXZ || iy >= gY || iz >= gXZ) { return; }
+
+  let dt = min(sim.u0.y, 0.033);
+  let epsVort = sim.u9.w;
+  let xm = max(0, ix - 1); let xp = min(gXZ - 1, ix + 1);
+  let ym = max(0, iy - 1); let yp = min(gY  - 1, iy + 1);
+  let zm = max(0, iz - 1); let zp = min(gXZ - 1, iz + 1);
+
+  let wL = windPrev[idx3(xm, iy, iz, gXZ)]; let wR = windPrev[idx3(xp, iy, iz, gXZ)];
+  let wD = windPrev[idx3(ix, ym, iz, gXZ)]; let wU = windPrev[idx3(ix, yp, iz, gXZ)];
+  let wB = windPrev[idx3(ix, iy, zm, gXZ)]; let wF = windPrev[idx3(ix, iy, zp, gXZ)];
+  let vL = liftPrev[idx3(xm, iy, iz, gXZ)].x; let vR = liftPrev[idx3(xp, iy, iz, gXZ)].x;
+  let vD = liftPrev[idx3(ix, ym, iz, gXZ)].x; let vU = liftPrev[idx3(ix, yp, iz, gXZ)].x;
+  let vB = liftPrev[idx3(ix, iy, zm, gXZ)].x; let vF = liftPrev[idx3(ix, iy, zp, gXZ)].x;
+
+  let omega = vec3<f32>(
+    0.5 * ((wU.y - wD.y) - (vF - vB)),
+    0.5 * ((wF.x - wB.x) - (wR.y - wL.y)),
+    0.5 * ((vR - vL)     - (wU.x - wD.x))
+  );
+  let oMag = length(omega);
+
+  let idx = idx3(ix, iy, iz, gXZ);
+  var curW = windPrev[idx];
+  var curVy = liftPrev[idx].x;
+  if (oMag > 0.15 && epsVort > 0.001) {
+    let gX = length(vec3<f32>(wR.x, vR, wR.y)) - length(vec3<f32>(wL.x, vL, wL.y));
+    let gY_ = length(vec3<f32>(wU.x, vU, wU.y)) - length(vec3<f32>(wD.x, vD, wD.y));
+    let gZ = length(vec3<f32>(wF.x, vF, wF.y)) - length(vec3<f32>(wB.x, vB, wB.y));
+    let gN = vec3<f32>(gX, gY_, gZ);
+    let gLen = length(gN);
+    if (gLen > 0.05) {
+      let fVort = cross(gN / gLen, omega) * epsVort * dt;
+      curW.x += fVort.x;
+      curVy  += fVort.y;
+      curW.y += fVort.z;
+    }
+  }
+
+  let vBelow = select(vD, -curVy, iy == 0);
+  let div3 = 0.5 * ((wR.x - wL.x) + (vU - vBelow) + (wF.y - wB.y));
+
+  windNext[idx] = curW;
+  liftNext[idx] = vec4<f32>(curVy, 0.0, div3, oMag);
+}
+
+// Pass 3 (Algo 1 & 2): 3D Jacobi Poisson Pressure Solver (2 storage buffers!)
+@compute @workgroup_size(4, 4, 4)
+fn cs_wind3d_pressure(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let gXZ = i32(sim.u2.z);
+  let gY  = i32(sim.u9.x);
+  let ix = i32(gid.x); let iy = i32(gid.y); let iz = i32(gid.z);
+  if (ix >= gXZ || iy >= gY || iz >= gXZ) { return; }
+
+  let idx = idx3(ix, iy, iz, gXZ);
+  let cur = liftPrev[idx];
+  let xm = max(0, ix - 1); let xp = min(gXZ - 1, ix + 1);
+  let ym = max(0, iy - 1); let yp = min(gY  - 1, iy + 1);
+  let zm = max(0, iz - 1); let zp = min(gXZ - 1, iz + 1);
+
+  let pL = liftPrev[idx3(xm, iy, iz, gXZ)].y;
+  let pR = liftPrev[idx3(xp, iy, iz, gXZ)].y;
+  let pD = select(liftPrev[idx3(ix, ym, iz, gXZ)].y, cur.y, iy == 0);
+  let pU = select(liftPrev[idx3(ix, yp, iz, gXZ)].y, 0.0,   iy == gY - 1);
+  let pB = liftPrev[idx3(ix, iy, zm, gXZ)].y;
+  let pF = liftPrev[idx3(ix, iy, zp, gXZ)].y;
+
+  let pNew = (pL + pR + pD + pU + pB + pF - cur.z) / 6.0;
+  liftNext[idx] = vec4<f32>(cur.x, pNew, cur.z, cur.w);
+}
+
+// Pass 4 (Algo 1 & 2): Subtract 3D Pressure Gradient -> Divergence-Free 3D Flow (4 storage buffers!)
+@compute @workgroup_size(4, 4, 4)
+fn cs_wind3d_project(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let gXZ = i32(sim.u2.z);
+  let gY  = i32(sim.u9.x);
+  let ix = i32(gid.x); let iy = i32(gid.y); let iz = i32(gid.z);
+  if (ix >= gXZ || iy >= gY || iz >= gXZ) { return; }
+
+  let idx = idx3(ix, iy, iz, gXZ);
+  var curW = windPrev[idx];
+  let curL = liftPrev[idx];
+  let xm = max(0, ix - 1); let xp = min(gXZ - 1, ix + 1);
+  let ym = max(0, iy - 1); let yp = min(gY  - 1, iy + 1);
+  let zm = max(0, iz - 1); let zp = min(gXZ - 1, iz + 1);
+
+  let pL = liftPrev[idx3(xm, iy, iz, gXZ)].y;
+  let pR = liftPrev[idx3(xp, iy, iz, gXZ)].y;
+  let pD = select(liftPrev[idx3(ix, ym, iz, gXZ)].y, curL.y, iy == 0);
+  let pU = select(liftPrev[idx3(ix, yp, iz, gXZ)].y, 0.0,    iy == gY - 1);
+  let pB = liftPrev[idx3(ix, iy, zm, gXZ)].y;
+  let pF = liftPrev[idx3(ix, iy, zp, gXZ)].y;
+
+  curW.x -= 0.5 * (pR - pL);
+  curW.y -= 0.5 * (pF - pB);
+  var vy = curL.x - 0.5 * (pU - pD);
+  if (iy == 0 && vy < 0.0) { vy = 0.0; }
+
+  let v3 = vec3<f32>(curW.x, vy, curW.y);
+  let spd3 = length(v3);
+  if (spd3 > 68.0) {
+    let sc = 68.0 / spd3;
+    curW.x *= sc; curW.y *= sc; vy *= sc;
+  }
+
+  windNext[idx] = curW;
+  liftNext[idx] = vec4<f32>(vy, curL.y, curL.z, curL.w);
+}
+`;
+
+  // Separate compact MacCormack 2nd-Order BFECC Advection Module (strictly 4 & 6 storage buffers!)
+  const WIND_MC_WGSL = COMMON_WGSL + /* wgsl */ `
+@group(0) @binding(0) var<uniform> sim: SimUniforms;
+@group(0) @binding(1) var<storage, read> windSrc: array<vec4<f32>>;
+@group(0) @binding(2) var<storage, read> liftSrc: array<vec4<f32>>;
+@group(0) @binding(3) var<storage, read_write> windDst: array<vec4<f32>>;
+@group(0) @binding(4) var<storage, read_write> liftDst: array<vec4<f32>>;
+@group(0) @binding(5) var<storage, read> windHat: array<vec4<f32>>;
+@group(0) @binding(6) var<storage, read> liftHat: array<vec4<f32>>;
+
+fn idx3m(x: i32, y: i32, z: i32, gXZ: i32) -> i32 {
+  return (y * gXZ + z) * gXZ + x;
+}
+fn sampleSrcW(fx: f32, fy: f32, fz: f32, gXZ: i32, gY: i32) -> vec4<f32> {
+  let maxXZ = f32(gXZ - 1);
+  if (fx < 0.0 || fz < 0.0 || fx > maxXZ || fz > maxXZ) { return vec4<f32>(0.0); }
+  let cy = clamp(fy, 0.0, f32(gY - 1));
+  let x0 = i32(floor(fx)); let y0 = i32(floor(cy)); let z0 = i32(floor(fz));
+  let x1 = min(x0 + 1, gXZ - 1); let y1 = min(y0 + 1, gY - 1); let z1 = min(z0 + 1, gXZ - 1);
+  let tx = fx - f32(x0); let ty = cy - f32(y0); let tz = fz - f32(z0);
+  let c000 = windSrc[idx3m(x0, y0, z0, gXZ)]; let c100 = windSrc[idx3m(x1, y0, z0, gXZ)];
+  let c010 = windSrc[idx3m(x0, y1, z0, gXZ)]; let c110 = windSrc[idx3m(x1, y1, z0, gXZ)];
+  let c001 = windSrc[idx3m(x0, y0, z1, gXZ)]; let c101 = windSrc[idx3m(x1, y0, z1, gXZ)];
+  let c011 = windSrc[idx3m(x0, y1, z1, gXZ)]; let c111 = windSrc[idx3m(x1, y1, z1, gXZ)];
+  return mix(mix(mix(c000, c100, tx), mix(c010, c110, tx), ty), mix(mix(c001, c101, tx), mix(c011, c111, tx), ty), tz);
+}
+fn sampleSrcL(fx: f32, fy: f32, fz: f32, gXZ: i32, gY: i32) -> f32 {
+  let maxXZ = f32(gXZ - 1);
+  if (fx < 0.0 || fz < 0.0 || fx > maxXZ || fz > maxXZ) { return 0.0; }
+  let cy = clamp(fy, 0.0, f32(gY - 1));
+  let x0 = i32(floor(fx)); let y0 = i32(floor(cy)); let z0 = i32(floor(fz));
+  let x1 = min(x0 + 1, gXZ - 1); let y1 = min(y0 + 1, gY - 1); let z1 = min(z0 + 1, gXZ - 1);
+  let tx = fx - f32(x0); let ty = cy - f32(y0); let tz = fz - f32(z0);
+  let c000 = liftSrc[idx3m(x0, y0, z0, gXZ)].x; let c100 = liftSrc[idx3m(x1, y0, z0, gXZ)].x;
+  let c010 = liftSrc[idx3m(x0, y1, z0, gXZ)].x; let c110 = liftSrc[idx3m(x1, y1, z0, gXZ)].x;
+  let c001 = liftSrc[idx3m(x0, y0, z1, gXZ)].x; let c101 = liftSrc[idx3m(x1, y0, z1, gXZ)].x;
+  let c011 = liftSrc[idx3m(x0, y1, z1, gXZ)].x; let c111 = liftSrc[idx3m(x1, y1, z1, gXZ)].x;
+  return mix(mix(mix(c000, c100, tx), mix(c010, c110, tx), ty), mix(mix(c001, c101, tx), mix(c011, c111, tx), ty), tz);
+}
+fn sampleHatW(fx: f32, fy: f32, fz: f32, gXZ: i32, gY: i32) -> vec4<f32> {
+  let maxXZ = f32(gXZ - 1);
+  if (fx < 0.0 || fz < 0.0 || fx > maxXZ || fz > maxXZ) { return vec4<f32>(0.0); }
+  let cy = clamp(fy, 0.0, f32(gY - 1));
+  let x0 = i32(floor(fx)); let y0 = i32(floor(cy)); let z0 = i32(floor(fz));
+  let x1 = min(x0 + 1, gXZ - 1); let y1 = min(y0 + 1, gY - 1); let z1 = min(z0 + 1, gXZ - 1);
+  let tx = fx - f32(x0); let ty = cy - f32(y0); let tz = fz - f32(z0);
+  let c000 = windHat[idx3m(x0, y0, z0, gXZ)]; let c100 = windHat[idx3m(x1, y0, z0, gXZ)];
+  let c010 = windHat[idx3m(x0, y1, z0, gXZ)]; let c110 = windHat[idx3m(x1, y1, z0, gXZ)];
+  let c001 = windHat[idx3m(x0, y0, z1, gXZ)]; let c101 = windHat[idx3m(x1, y0, z1, gXZ)];
+  let c011 = windHat[idx3m(x0, y1, z1, gXZ)]; let c111 = windHat[idx3m(x1, y1, z1, gXZ)];
+  return mix(mix(mix(c000, c100, tx), mix(c010, c110, tx), ty), mix(mix(c001, c101, tx), mix(c011, c111, tx), ty), tz);
+}
+fn sampleHatL(fx: f32, fy: f32, fz: f32, gXZ: i32, gY: i32) -> f32 {
+  let maxXZ = f32(gXZ - 1);
+  if (fx < 0.0 || fz < 0.0 || fx > maxXZ || fz > maxXZ) { return 0.0; }
+  let cy = clamp(fy, 0.0, f32(gY - 1));
+  let x0 = i32(floor(fx)); let y0 = i32(floor(cy)); let z0 = i32(floor(fz));
+  let x1 = min(x0 + 1, gXZ - 1); let y1 = min(y0 + 1, gY - 1); let z1 = min(z0 + 1, gXZ - 1);
+  let tx = fx - f32(x0); let ty = cy - f32(y0); let tz = fz - f32(z0);
+  let c000 = liftHat[idx3m(x0, y0, z0, gXZ)].x; let c100 = liftHat[idx3m(x1, y0, z0, gXZ)].x;
+  let c010 = liftHat[idx3m(x0, y1, z0, gXZ)].x; let c110 = liftHat[idx3m(x1, y1, z0, gXZ)].x;
+  let c001 = liftHat[idx3m(x0, y0, z1, gXZ)].x; let c101 = liftHat[idx3m(x1, y0, z1, gXZ)].x;
+  let c011 = liftHat[idx3m(x0, y1, z1, gXZ)].x; let c111 = liftHat[idx3m(x1, y1, z1, gXZ)].x;
+  return mix(mix(mix(c000, c100, tx), mix(c010, c110, tx), ty), mix(mix(c001, c101, tx), mix(c011, c111, tx), ty), tz);
+}
+
+// MacCormack Step 1 (4 storage buffers): Forward Semi-Lagrangian into Aux
+@compute @workgroup_size(4, 4, 4)
+fn cs_mc_fwd(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let gXZ = i32(sim.u2.z); let gY = i32(sim.u9.x);
+  let ix = i32(gid.x); let iy = i32(gid.y); let iz = i32(gid.z);
+  if (ix >= gXZ || iy >= gY || iz >= gXZ) { return; }
+  let dt = min(sim.u0.y, 0.033);
+  let sx = f32(ix) + sim.u3.x; let sy = f32(iy); let sz = f32(iz) + sim.u3.y;
+  let curW = sampleSrcW(sx, sy, sz, gXZ, gY);
+  let curVy = sampleSrcL(sx, sy, sz, gXZ, gY);
+  let advXZ = curW.xy * 0.55 + sim.u1.xy * sim.u1.z * 0.25;
+  let bx = sx - (advXZ.x * dt) / sim.u2.w;
+  let by = sy - (curVy * 0.65 * dt) / sim.u9.y;
+  let bz = sz - (advXZ.y * dt) / sim.u2.w;
+  let idx = idx3m(ix, iy, iz, gXZ);
+  windDst[idx] = sampleSrcW(bx, by, bz, gXZ, gY);
+  liftDst[idx] = vec4<f32>(sampleSrcL(bx, by, bz, gXZ, gY), 0.0, 0.0, 0.0);
+}
+
+// MacCormack Step 2 (6 storage buffers): Backward Error Correction + BFECC Min/Max Clamp into B!
+@compute @workgroup_size(4, 4, 4)
+fn cs_mc_corr(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let gXZ = i32(sim.u2.z); let gY = i32(sim.u9.x);
+  let ix = i32(gid.x); let iy = i32(gid.y); let iz = i32(gid.z);
+  if (ix >= gXZ || iy >= gY || iz >= gXZ) { return; }
+  let dt = min(sim.u0.y, 0.033);
+  let sx = f32(ix) + sim.u3.x; let sy = f32(iy); let sz = f32(iz) + sim.u3.y;
+  let curW = sampleSrcW(sx, sy, sz, gXZ, gY);
+  let curVy = sampleSrcL(sx, sy, sz, gXZ, gY);
+  let advXZ = curW.xy * 0.55 + sim.u1.xy * sim.u1.z * 0.25;
+  let bx = sx - (advXZ.x * dt) / sim.u2.w;
+  let by = sy - (curVy * 0.65 * dt) / sim.u9.y;
+  let bz = sz - (advXZ.y * dt) / sim.u2.w;
+  let fwdX = f32(ix) + (advXZ.x * dt) / sim.u2.w;
+  let fwdY = f32(iy) + (curVy * 0.65 * dt) / sim.u9.y;
+  let fwdZ = f32(iz) + (advXZ.y * dt) / sim.u2.w;
+
+  let idx = idx3m(ix, iy, iz, gXZ);
+  let hatW = windHat[idx]; let hatVy = liftHat[idx].x;
+  let corrW  = hatW  + 0.5 * (curW  - sampleHatW(fwdX, fwdY, fwdZ, gXZ, gY));
+  let corrVy = hatVy + 0.5 * (curVy - sampleHatL(fwdX, fwdY, fwdZ, gXZ, gY));
+
+  // Fast direct 6-neighbor BFECC clamp (6 loads instead of 48 trilinear loads!)
+  let bix = clamp(i32(round(bx)), 0, gXZ - 1);
+  let biy = clamp(i32(round(by)), 0, gY  - 1);
+  let biz = clamp(i32(round(bz)), 0, gXZ - 1);
+  let xm = max(0, bix - 1); let xp = min(gXZ - 1, bix + 1);
+  let ym = max(0, biy - 1); let yp = min(gY  - 1, biy + 1);
+  let zm = max(0, biz - 1); let zp = min(gXZ - 1, biz + 1);
+
+  let nL = windSrc[idx3m(xm, biy, biz, gXZ)]; let nR = windSrc[idx3m(xp, biy, biz, gXZ)];
+  let nD = windSrc[idx3m(bix, ym, biz, gXZ)]; let nU = windSrc[idx3m(bix, yp, biz, gXZ)];
+  let nB = windSrc[idx3m(bix, biy, zm, gXZ)]; let nF = windSrc[idx3m(bix, biy, zp, gXZ)];
+  let loW = min(hatW, min(min(nL, nR), min(min(nD, nU), min(nB, nF))));
+  let hiW = max(hatW, max(max(nL, nR), max(max(nD, nU), max(nB, nF))));
+
+  let vL = liftSrc[idx3m(xm, biy, biz, gXZ)].x; let vR = liftSrc[idx3m(xp, biy, biz, gXZ)].x;
+  let vD = liftSrc[idx3m(bix, ym, biz, gXZ)].x; let vU = liftSrc[idx3m(bix, yp, biz, gXZ)].x;
+  let vB = liftSrc[idx3m(bix, biy, zm, gXZ)].x; let vF = liftSrc[idx3m(bix, biy, zp, gXZ)].x;
+  let loV = min(hatVy, min(min(vL, vR), min(min(vD, vU), min(vB, vF))));
+  let hiV = max(hatVy, max(max(vL, vR), max(max(vD, vU), max(vB, vF))));
+
+  windDst[idx] = clamp(corrW, loW, hiW);
+  liftDst[idx] = vec4<f32>(clamp(corrVy, loV, hiV), 0.0, 0.0, 0.0);
 }
 `;
 
@@ -492,10 +811,12 @@ fn sampleWindField(worldXZ: vec2<f32>) -> vec4<f32> {
   let tx = local.x - f32(x0);
   let tz = local.y - f32(z0);
   let gs = i32(gSize);
-  let c00 = windField[z0 * gs + x0];
-  let c10 = windField[z0 * gs + x0 + 1];
-  let c01 = windField[(z0 + 1) * gs + x0];
-  let c11 = windField[(z0 + 1) * gs + x0 + 1];
+  let layerOff = gs * gs;
+  // Blend ground layer (iy=0) and canopy layer (iy=1) so trees feel both ground downwash & canopy gusts!
+  let c00 = mix(windField[z0 * gs + x0], windField[layerOff + z0 * gs + x0], 0.35);
+  let c10 = mix(windField[z0 * gs + x0 + 1], windField[layerOff + z0 * gs + x0 + 1], 0.35);
+  let c01 = mix(windField[(z0 + 1) * gs + x0], windField[layerOff + (z0 + 1) * gs + x0], 0.35);
+  let c11 = mix(windField[(z0 + 1) * gs + x0 + 1], windField[layerOff + (z0 + 1) * gs + x0 + 1], 0.35);
   return mix(mix(c00, c10, tx), mix(c01, c11, tx), tz);
 }
 
@@ -1062,23 +1383,46 @@ fn cs_veg_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 `;
 
-  // ===================== 3. Compute Shader: GPU Airborne Dust & Elemental Particles =====================
+  // ===================== 3. Compute Shader: GPU Airborne Dust & Elemental Particles (True 3D Wind + Lift!) =====================
   const PARTICLE_SIM_WGSL = COMMON_WGSL + /* wgsl */ `
 @group(0) @binding(0) var<uniform> sim: SimUniforms;
 @group(0) @binding(1) var<storage, read> windField: array<vec4<f32>>;
 @group(0) @binding(2) var<storage, read> emitters: array<WindEmitter>;
 @group(0) @binding(3) var<storage, read_write> particles: array<Particle>;
+@group(0) @binding(4) var<storage, read> liftField: array<vec4<f32>>;
 
-fn sampleWind(worldXZ: vec2<f32>) -> vec4<f32> {
+fn sampleWind3D(worldPos: vec3<f32>) -> vec4<f32> {
   let gSize = sim.u2.z;
-  let local = (worldXZ - sim.u2.xy) / sim.u2.w - vec2<f32>(0.5, 0.5);
+  let local = (worldPos.xz - sim.u2.xy) / sim.u2.w - vec2<f32>(0.5, 0.5);
   if (local.x < 0.0 || local.y < 0.0 || local.x >= gSize - 1.0 || local.y >= gSize - 1.0) {
     return vec4<f32>(0.0);
   }
   let x0 = i32(floor(local.x));
   let z0 = i32(floor(local.y));
   let gs = i32(gSize);
-  return windField[z0 * gs + x0];
+  let gY = max(1, i32(sim.u9.x));
+  let relY = max(0.0, worldPos.y - terrainHeight(worldPos.x, worldPos.z));
+  let iy = clamp(i32(floor(relY / max(0.5, sim.u9.y))), 0, gY - 1);
+  return windField[(iy * gs + z0) * gs + x0];
+}
+
+fn sampleLift3D(worldPos: vec3<f32>) -> f32 {
+  let gSize = sim.u2.z;
+  let local = (worldPos.xz - sim.u2.xy) / sim.u2.w - vec2<f32>(0.5, 0.5);
+  if (local.x < 0.0 || local.y < 0.0 || local.x >= gSize - 1.0 || local.y >= gSize - 1.0) {
+    return 0.0;
+  }
+  let x0 = i32(floor(local.x));
+  let z0 = i32(floor(local.y));
+  let gs = i32(gSize);
+  let gY = max(1, i32(sim.u9.x));
+  let relY = max(0.0, worldPos.y - terrainHeight(worldPos.x, worldPos.z));
+  let iy = clamp(i32(floor(relY / max(0.5, sim.u9.y))), 0, gY - 1);
+  return liftField[(iy * gs + z0) * gs + x0].x;
+}
+
+fn sampleWind(worldXZ: vec2<f32>) -> vec4<f32> {
+  return sampleWind3D(vec3<f32>(worldXZ.x, terrainHeight(worldXZ.x, worldXZ.y) + 0.5, worldXZ.y));
 }
 
 fn pcgHash(input: u32) -> u32 {
@@ -1126,13 +1470,14 @@ fn cs_particle_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
     } else {
       life -= dt;
       let gWind = evalGlobalWind(pos.xz, time, sim.u1.xy, sim.u1.z, sim.u1.w);
-      let lf = sampleWind(pos.xz);
+      let lf = sampleWind3D(pos);
+      let lfVy = sampleLift3D(pos);
       let totalW = gWind * 0.72 + lf.xy * 1.25;
       let localSpd = length(lf.xy);
 
-      // Gravity + Wind horizontal acceleration + Local Wind blow-away lift + Fire Thermal Heat Lift!
-      let windLift = max(0.0, localSpd - 6.5) * 1.35;
-      let thermalLift = lf.z * 11.5; // Fire heat creates strong upward buoyant lift!
+      // True 3D vertical wind lift/downwash (lfVy) + aerodynamic turbulence + thermal buoyancy!
+      let windLift = lfVy * 2.25 + max(0.0, localSpd - 8.5) * 0.65;
+      let thermalLift = lf.z * 5.5;
       vel.y += (-14.5 + windLift + thermalLift) * dt;
 
       let dragK = select(2.6, 3.8, kind < 4.5); // Grass blades are lighter & catch wind faster than wood chips!
@@ -1436,18 +1781,19 @@ fn cs_particle_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
       }
     } else if (size > 0.001) {
       let gWind = evalGlobalWind(pos.xz, time, sim.u1.xy, sim.u1.z, sim.u1.w);
-      let lf = sampleWind(pos.xz);
+      let lf = sampleWind3D(pos);
+      let lfVy = sampleLift3D(pos);
       let totalW = gWind * 0.65 + lf.xy * 1.15;
       vel.x = mix(vel.x, totalW.x * 0.82, min(1.0, dt * 4.5));
       vel.z = mix(vel.z, totalW.y * 0.82, min(1.0, dt * 4.5));
       if (kind == 1.0) {
-        vel.y += 1.2 * dt; // Fire buoyancy
+        vel.y = mix(vel.y, max(2.0, lfVy * 1.15 + 1.8), min(1.0, dt * 3.5)); // True 3D thermal updraft!
       } else if (kind == 2.0) {
-        vel.y -= 0.7 * dt; // Snow drift downward
+        vel.y = mix(vel.y, lfVy * 0.85 - 1.2, min(1.0, dt * 3.0)); // Snow catches 3D updrafts/downwash!
       } else if (kind == 6.0) {
         vel.y = min(vel.y, -16.0); // Falling raindrop streak!
       } else {
-        vel.y *= exp(-dt * 2.5); // Wind streaks stay sleek & horizontal!
+        vel.y = mix(vel.y, lfVy * 0.95, min(1.0, dt * 4.0)); // True 3D wind streaks follow vy!
       }
       pos += vel * dt;
       if (life < 0.25) {
@@ -1475,12 +1821,13 @@ fn cs_particle_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
 
 fn sampleSnowVeg(worldXZ: vec2<f32>) -> f32 {
   let gOrigin = ren.extra.yz;
-  let gSize = ren.extra.w;
-  let local = (worldXZ - gOrigin) - vec2<f32>(0.5, 0.5);
+  let cellSize = max(0.25, ren.wind3D.z);
+  let gs = max(32, i32(ren.wind3D.x));
+  let gSize = f32(gs);
+  let local = (worldXZ - gOrigin) / cellSize - vec2<f32>(0.5, 0.5);
   if (local.x < 0.0 || local.y < 0.0 || local.x >= gSize - 1.0 || local.y >= gSize - 1.0) { return 0.0; }
   let x0 = i32(floor(local.x));
   let z0 = i32(floor(local.y));
-  let gs = i32(gSize);
   return snowField[z0 * gs + x0];
 }
 
@@ -1735,7 +2082,7 @@ fn fs_veg_main(in: VertOut) -> @location(0) vec4<f32> {
   let inShadowBounds = in.shadowCoord.x >= 0.0 && in.shadowCoord.x <= 1.0
                     && in.shadowCoord.y >= 0.0 && in.shadowCoord.y <= 1.0
                     && in.shadowCoord.z >= 0.0 && in.shadowCoord.z <= 1.0;
-  let shadow = select(1.0, mix(ren.skyAmbient.w, 1.0, rawShadow), ren.flags.z != 0u && inShadowBounds);
+  let shadow = select(1.0, mix(ren.skyAmbient.w, 1.0, rawShadow), (ren.flags.z & 1u) != 0u && inShadowBounds);
 
   let N = normalize(in.worldNormal);
   let L = normalize(ren.sunDir.xyz);
@@ -1811,7 +2158,9 @@ fn fs_veg_main(in: VertOut) -> @location(0) vec4<f32> {
 
   // Dynamic atmospheric distance fog + ACES Filmic Exposure Curve
   let dist = length(ren.camPos.xyz - in.worldPos);
-  let fog = smoothstep(46.0, 142.0, dist);
+  let macroT = f32(max(1u, (ren.flags.w >> 8u) & 255u));
+  let fSc = select(1.0, macroT * 1.55, macroT > 1.05);
+  let fog = smoothstep(46.0 * fSc, 142.0 * fSc, dist);
   col = mix(col, ren.fogColor.rgb, fog * ren.fogColor.w);
   col = acesToneMap(col, ren.sunColor.w);
 
@@ -1840,14 +2189,15 @@ fn vs_veg_shadow(v: VertIn, @builtin(instance_index) instIdx: u32) -> @builtin(p
 
 fn sampleSnowTerrain(worldXZ: vec2<f32>) -> f32 {
   let gOrigin = ren.extra.yz;
-  let gSize = ren.extra.w;
-  let local = (worldXZ - gOrigin) - vec2<f32>(0.5, 0.5);
+  let cellSize = max(0.25, ren.wind3D.z);
+  let gs = max(32, i32(ren.wind3D.x));
+  let gSize = f32(gs);
+  let local = (worldXZ - gOrigin) / cellSize - vec2<f32>(0.5, 0.5);
   if (local.x < 0.0 || local.y < 0.0 || local.x >= gSize - 1.0 || local.y >= gSize - 1.0) { return 0.0; }
   let x0 = i32(floor(local.x));
   let z0 = i32(floor(local.y));
   let tx = local.x - f32(x0);
   let tz = local.y - f32(z0);
-  let gs = i32(gSize);
   return mix(
     mix(snowField[z0 * gs + x0], snowField[z0 * gs + x0 + 1], tx),
     mix(snowField[(z0 + 1) * gs + x0], snowField[(z0 + 1) * gs + x0 + 1], tx),
@@ -1872,8 +2222,10 @@ struct VertOut {
 
 fn sampleWindTerrain(worldXZ: vec2<f32>) -> vec4<f32> {
   let gOrigin = ren.extra.yz;
-  let gSize = ren.extra.w;
-  let local = (worldXZ - gOrigin) - vec2<f32>(0.5, 0.5);
+  let cellSize = max(0.25, ren.wind3D.z);
+  let gs = max(32, i32(ren.wind3D.x));
+  let gSize = f32(gs);
+  let local = (worldXZ - gOrigin) / cellSize - vec2<f32>(0.5, 0.5);
   if (local.x < 0.0 || local.y < 0.0 || local.x >= gSize - 1.0 || local.y >= gSize - 1.0) {
     return vec4<f32>(0.0);
   }
@@ -1881,7 +2233,6 @@ fn sampleWindTerrain(worldXZ: vec2<f32>) -> vec4<f32> {
   let z0 = i32(floor(local.y));
   let tx = local.x - f32(x0);
   let tz = local.y - f32(z0);
-  let gs = i32(gSize);
   let c00 = windField[z0 * gs + x0];
   let c10 = windField[z0 * gs + x0 + 1];
   let c01 = windField[(z0 + 1) * gs + x0];
@@ -1919,16 +2270,17 @@ fn fbmTerrain(p: vec2<f32>) -> f32 {
 @vertex
 fn vs_terrain(v: VertIn) -> VertOut {
   var out: VertOut;
-  // Terrain origin snapped to 1.5m world lattice (stored in camRight.w, camUp.w)
+  // Terrain origin snapped to (1.5 * tSc) world lattice; dynamically stretches from 240m -> 720m for 50m Wonder-Class camera!
   let org = vec2<f32>(ren.camRight.w, ren.camUp.w);
-  let wx = org.x + v.pos.x;
-  let wz = org.y + v.pos.z;
+  let tSc = f32(max(1u, (ren.flags.w >> 8u) & 255u));
+  let wx = org.x + v.pos.x * tSc;
+  let wz = org.y + v.pos.z * tSc;
   let worldP = vec3<f32>(wx, terrainHeight(wx, wz), wz);
 
   // Reconstruct the triangle's 3 world corners for exact faceted LowPoly flat normal & centroid color!
-  let ax = org.x + v.normal.x; let az = org.y + v.normal.y;
-  let bx = org.x + v.normal.z; let bz = org.y + v.color.x;
-  let cx = org.x + v.color.y;  let cz = org.y + v.color.z;
+  let ax = org.x + v.normal.x * tSc; let az = org.y + v.normal.y * tSc;
+  let bx = org.x + v.normal.z * tSc; let bz = org.y + v.color.x * tSc;
+  let cx = org.x + v.color.y * tSc;  let cz = org.y + v.color.z * tSc;
   let pA = vec3<f32>(ax, terrainHeight(ax, az), az);
   let pB = vec3<f32>(bx, terrainHeight(bx, bz), bz);
   let pC = vec3<f32>(cx, terrainHeight(cx, cz), cz);
@@ -1991,7 +2343,7 @@ fn fs_terrain(in: VertOut) -> @location(0) vec4<f32> {
   let inShadowBounds = in.shadowCoord.x >= 0.0 && in.shadowCoord.x <= 1.0
                     && in.shadowCoord.y >= 0.0 && in.shadowCoord.y <= 1.0
                     && in.shadowCoord.z >= 0.0 && in.shadowCoord.z <= 1.0;
-  let shadow = select(1.0, mix(ren.skyAmbient.w, 1.0, rawShadow), ren.flags.z != 0u && inShadowBounds);
+  let shadow = select(1.0, mix(ren.skyAmbient.w, 1.0, rawShadow), (ren.flags.z & 1u) != 0u && inShadowBounds);
 
   let N = normalize(in.worldNormal);
   let L = normalize(ren.sunDir.xyz);
@@ -2080,20 +2432,22 @@ fn fs_terrain(in: VertOut) -> @location(0) vec4<f32> {
 
   let debugFlags = ren.flags.w;
   let gOrigin = ren.extra.yz;
-  let gSize = ren.extra.w;
+  let cellSize = max(0.25, ren.wind3D.z);
+  let gSizeF = max(32.0, ren.wind3D.x);
+  let gSpan = gSizeF * cellSize;
   let relGrid = in.worldPos.xz - gOrigin;
-  let inWindBox = relGrid.x >= 0.0 && relGrid.y >= 0.0 && relGrid.x <= gSize && relGrid.y <= gSize;
+  let inWindBox = relGrid.x >= 0.0 && relGrid.y >= 0.0 && relGrid.x <= gSpan && relGrid.y <= gSpan;
 
-  // Optional Wind Field Overlay (V): animated flow chevrons + speed tint + 128m boundary
+  // Optional Wind Field Overlay (V): animated flow chevrons + speed tint + adaptive 128m..384m boundary
   if ((debugFlags & 1u) != 0u && inWindBox) {
     let wSpd = length(lf.xy);
     let heatCol = mix(vec3<f32>(0.08, 0.45, 0.95), vec3<f32>(0.15, 0.98, 0.68), clamp(wSpd / 12.0, 0.0, 1.0));
     let hotCol = mix(heatCol, vec3<f32>(1.0, 0.38, 0.15), clamp((wSpd - 12.0) / 16.0, 0.0, 1.0));
     col = mix(col, hotCol, clamp(wSpd * 0.032, 0.0, 0.58));
 
-    // Procedural animated directional flow ticks on a 3m grid
+    // Procedural animated directional flow ticks scaled cleanly with windCellSize
     if (wSpd > 0.8) {
-      let cell = fract(in.worldPos.xz / 3.0) - vec2<f32>(0.5);
+      let cell = fract(in.worldPos.xz / (3.0 * cellSize)) - vec2<f32>(0.5);
       let wDir = lf.xy / wSpd;
       let along = dot(cell, wDir);
       let perp = abs(cell.x * (-wDir.y) + cell.y * wDir.x);
@@ -2102,9 +2456,9 @@ fn fs_terrain(in: VertOut) -> @location(0) vec4<f32> {
       col += vec3<f32>(0.65, 0.95, 1.0) * arrowMask * min(0.75, wSpd * 0.05);
     }
 
-    // Crisp cyan border of the 128m x 128m local wind simulation domain
-    let edgeDist = min(min(relGrid.x, gSize - relGrid.x), min(relGrid.y, gSize - relGrid.y));
-    if (edgeDist < 0.65) {
+    // Crisp cyan border of the active local wind simulation domain
+    let edgeDist = min(min(relGrid.x, gSpan - relGrid.x), min(relGrid.y, gSpan - relGrid.y));
+    if (edgeDist < 0.65 * cellSize) {
       col = mix(col, vec3<f32>(0.25, 0.95, 1.0), 0.9);
     }
   }
@@ -2131,10 +2485,10 @@ fn fs_terrain(in: VertOut) -> @location(0) vec4<f32> {
     if (border < 0.014) {
       col = select(vec3<f32>(0.85, 0.35, 0.25), vec3<f32>(0.35, 1.0, 0.55), isVis);
     }
-    // Also outline the 128m Local Wind Box in bright cyan to show it exceeds camera frustum!
+    // Also outline the active Local Wind Box in bright cyan to show it covers camera frustum!
     if (inWindBox) {
-      let edgeDist = min(min(relGrid.x, gSize - relGrid.x), min(relGrid.y, gSize - relGrid.y));
-      if (edgeDist < 0.65) {
+      let edgeDist = min(min(relGrid.x, gSpan - relGrid.x), min(relGrid.y, gSpan - relGrid.y));
+      if (edgeDist < 0.65 * cellSize) {
         col = vec3<f32>(0.20, 0.92, 1.0);
       }
     }
@@ -2152,7 +2506,9 @@ fn fs_terrain(in: VertOut) -> @location(0) vec4<f32> {
 
   // Dynamic Distance Fog + ACES Filmic Exposure Curve
   let dist = length(ren.camPos.xyz - in.worldPos);
-  let fog = smoothstep(46.0, 142.0, dist);
+  let macroT = f32(max(1u, (ren.flags.w >> 8u) & 255u));
+  let fSc = select(1.0, macroT * 1.55, macroT > 1.05);
+  let fog = smoothstep(46.0 * fSc, 142.0 * fSc, dist);
   col = mix(col, ren.fogColor.rgb, fog * ren.fogColor.w);
   col = acesToneMap(col, ren.sunColor.w);
 
@@ -2384,6 +2740,7 @@ fn fs_particle(in: VertOut) -> @location(0) vec4<f32> {
 @group(0) @binding(3) var<storage, read_write> fireSpreadBuf: array<atomic<u32>>;
 @group(0) @binding(4) var<storage, read_write> particles: array<Particle>;
 @group(0) @binding(5) var<storage, read_write> statsBuf: array<atomic<u32>>;
+@group(0) @binding(6) var<storage, read> liftField: array<vec4<f32>>;
 
 fn logPcg(input: u32) -> f32 {
   var st = input * 747796405u + 2891336453u;
@@ -2391,10 +2748,10 @@ fn logPcg(input: u32) -> f32 {
   return f32((w >> 22u) ^ w) / 4294967295.0;
 }
 
-fn sampleWindLog(worldXZ: vec2<f32>) -> vec4<f32> {
+fn sampleWindLog3D(worldPos: vec3<f32>) -> vec4<f32> {
   let gSize = sim.u2.z;
   let cellSize = sim.u2.w;
-  let local = (worldXZ - sim.u2.xy) / cellSize - vec2<f32>(0.5, 0.5);
+  let local = (worldPos.xz - sim.u2.xy) / cellSize - vec2<f32>(0.5, 0.5);
   if (local.x < 0.0 || local.y < 0.0 || local.x >= gSize - 1.0 || local.y >= gSize - 1.0) {
     return vec4<f32>(0.0);
   }
@@ -2403,11 +2760,31 @@ fn sampleWindLog(worldXZ: vec2<f32>) -> vec4<f32> {
   let tx = local.x - f32(x0);
   let tz = local.y - f32(z0);
   let gs = i32(gSize);
-  let c00 = windField[z0 * gs + x0];
-  let c10 = windField[z0 * gs + x0 + 1];
-  let c01 = windField[(z0 + 1) * gs + x0];
-  let c11 = windField[(z0 + 1) * gs + x0 + 1];
+  let gY = max(1, i32(sim.u9.x));
+  let relY = max(0.0, worldPos.y - terrainHeight(worldPos.x, worldPos.z));
+  let iy = clamp(i32(floor(relY / max(0.5, sim.u9.y))), 0, gY - 1);
+  let yOff = iy * gs * gs;
+  let c00 = windField[yOff + z0 * gs + x0];
+  let c10 = windField[yOff + z0 * gs + x0 + 1];
+  let c01 = windField[yOff + (z0 + 1) * gs + x0];
+  let c11 = windField[yOff + (z0 + 1) * gs + x0 + 1];
   return mix(mix(c00, c10, tx), mix(c01, c11, tx), tz);
+}
+
+fn sampleLiftLog3D(worldPos: vec3<f32>) -> f32 {
+  let gSize = sim.u2.z;
+  let cellSize = sim.u2.w;
+  let local = (worldPos.xz - sim.u2.xy) / cellSize - vec2<f32>(0.5, 0.5);
+  if (local.x < 0.0 || local.y < 0.0 || local.x >= gSize - 1.0 || local.y >= gSize - 1.0) {
+    return 0.0;
+  }
+  let x0 = i32(floor(local.x));
+  let z0 = i32(floor(local.y));
+  let gs = i32(gSize);
+  let gY = max(1, i32(sim.u9.x));
+  let relY = max(0.0, worldPos.y - terrainHeight(worldPos.x, worldPos.z));
+  let iy = clamp(i32(floor(relY / max(0.5, sim.u9.y))), 0, gY - 1);
+  return liftField[(iy * gs + z0) * gs + x0].x;
 }
 
 fn terrainSlopeXZ(x: f32, z: f32) -> vec2<f32> {
@@ -2497,10 +2874,14 @@ fn cs_log_sim(@builtin(global_invocation_id) gid: vec3<u32>) {
     return;
   }
 
-  // Sample Global Wind + Local Wind & Element Field (Heat / Frost) + Global Weather!
+  // Sample Global Wind + True 3D Local Wind & Lift Field (vx, vy, vz, heat, frost) + Global Weather!
   let gWind = evalGlobalWind(pos.xz, time, sim.u1.xy, sim.u1.z, sim.u1.w);
-  let lf = sampleWindLog(pos.xz);
+  let lf = sampleWindLog3D(pos);
+  let lfVy = sampleLiftLog3D(pos);
   let localSpd = length(lf.xy);
+  if (abs(lfVy) > 2.2) {
+    vel.y += lfVy * 0.42 * dt; // True 3D updrafts lift rolling logs; jet downwash presses them down!
+  }
   let wMode = i32(round(sim.u8.x));
   let isRain = (wMode == 1 || wMode == 5);
   var heat = lf.z + select(0.0, 0.55, wMode == 4);
@@ -2773,7 +3154,7 @@ fn fs_log_main(in: VertOut) -> @location(0) vec4<f32> {
   let inShadowBounds = in.shadowCoord.x >= 0.0 && in.shadowCoord.x <= 1.0
                     && in.shadowCoord.y >= 0.0 && in.shadowCoord.y <= 1.0
                     && in.shadowCoord.z >= 0.0 && in.shadowCoord.z <= 1.0;
-  let shadow = select(1.0, mix(ren.skyAmbient.w, 1.0, rawShadow), ren.flags.z != 0u && inShadowBounds);
+  let shadow = select(1.0, mix(ren.skyAmbient.w, 1.0, rawShadow), (ren.flags.z & 1u) != 0u && inShadowBounds);
 
   let N = normalize(in.worldNormal);
   let L = normalize(ren.sunDir.xyz);
@@ -2815,7 +3196,9 @@ fn fs_log_main(in: VertOut) -> @location(0) vec4<f32> {
   }
 
   let dist = length(ren.camPos.xyz - in.worldPos);
-  let fog = smoothstep(46.0, 142.0, dist);
+  let macroT = f32(max(1u, (ren.flags.w >> 8u) & 255u));
+  let fSc = select(1.0, macroT * 1.55, macroT > 1.05);
+  let fog = smoothstep(46.0 * fSc, 142.0 * fSc, dist);
   col = mix(col, ren.fogColor.rgb, fog * ren.fogColor.w);
   col = acesToneMap(col, ren.sunColor.w);
   return vec4<f32>(col, 1.0);
@@ -2882,8 +3265,125 @@ fn cs_veg_cull(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 `;
 
+  // ===================== 10. GPU-Instanced 3D Local Wind Vector Arrow Debug Visualizer =====================
+  // Renders live 3D directional arrows across the terrain-following 3D voxel volume!
+  // Color coding: Gold/Orange = +vy thermal/vortex updraft | Cyan/Mint = horizontal wind | Violet/Blue = -vy jet downwash | Red = fierce gust!
+  const WIND3D_DEBUG_WGSL = COMMON_WGSL + /* wgsl */ `
+@group(0) @binding(0) var<uniform> ren: RenderUniforms;
+@group(0) @binding(1) var<storage, read> windField: array<vec4<f32>>;
+@group(0) @binding(2) var<storage, read> liftField: array<vec4<f32>>;
+
+struct ArrowOut {
+  @builtin(position) clipPos: vec4<f32>,
+  @location(0) col: vec4<f32>,
+};
+
+// Procedural 9-vertex crisp 3D double-finned arrow pointing along +Z (0..1) — zero vertex buffer needed!
+fn arrowLocalVert(vid: u32) -> vec3<f32> {
+  switch (vid) {
+    // Horizontal diamond blade (shaft + arrowhead)
+    case 0u: { return vec3<f32>(-0.07, 0.0, 0.00); }
+    case 1u: { return vec3<f32>( 0.07, 0.0, 0.00); }
+    case 2u: { return vec3<f32>( 0.00, 0.0, 0.68); }
+    case 3u: { return vec3<f32>(-0.22, 0.0, 0.60); }
+    case 4u: { return vec3<f32>( 0.22, 0.0, 0.60); }
+    case 5u: { return vec3<f32>( 0.00, 0.0, 1.00); }
+    // Vertical fin for unmistakable 3D pitch readability from top-down camera!
+    case 6u: { return vec3<f32>( 0.0, -0.07, 0.00); }
+    case 7u: { return vec3<f32>( 0.0,  0.07, 0.00); }
+    case 8u: { return vec3<f32>( 0.0,  0.00, 0.68); }
+    case 9u: { return vec3<f32>( 0.0, -0.22, 0.60); }
+    case 10u:{ return vec3<f32>( 0.0,  0.22, 0.60); }
+    default: { return vec3<f32>( 0.0,  0.00, 1.00); }
+  }
+}
+
+@vertex
+fn vs_wind3d_debug(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -> ArrowOut {
+  var out: ArrowOut;
+  let gXZ = max(32u, u32(ren.wind3D.x));
+  let gY  = max(8u,  u32(ren.wind3D.y));
+  let cellXZ = max(0.5, ren.wind3D.z);
+  let cellY  = max(0.5, ren.wind3D.w);
+
+  // Sample every 2nd voxel in X, Y, Z (e.g. 32x8x32 = 8,192 crisp 3D probes on 64x16x64!)
+  let strideXZ = 2u;
+  let strideY  = 2u;
+  let pXZ = gXZ / strideXZ;
+  let pY  = gY  / strideY;
+  if (iid >= pXZ * pY * pXZ) {
+    out.clipPos = vec4<f32>(2.0, 2.0, 2.0, 1.0);
+    out.col = vec4<f32>(0.0);
+    return out;
+  }
+
+  let px = iid % pXZ;
+  let rem = iid / pXZ;
+  let pz = rem % pXZ;
+  let py = rem / pXZ;
+
+  let ix = px * strideXZ;
+  let iy = py * strideY;
+  let iz = pz * strideXZ;
+  let idx = (iy * gXZ + iz) * gXZ + ix;
+
+  let w = windField[idx];
+  let l = liftField[idx];
+  let vel = vec3<f32>(w.x, l.x, w.y);
+  let spd = length(vel);
+
+  // Cull quiet voxels cleanly so only active 3D wind/updraft/downwash structures draw!
+  if (spd < 1.1) {
+    out.clipPos = vec4<f32>(2.0, 2.0, 2.0, 1.0);
+    out.col = vec4<f32>(0.0);
+    return out;
+  }
+
+  let wx = ren.extra.y + (f32(ix) + 0.5) * cellXZ;
+  let wz = ren.extra.z + (f32(iz) + 0.5) * cellXZ;
+  let wy = terrainHeight(wx, wz) + (f32(iy) + 0.5) * cellY;
+  let origin = vec3<f32>(wx, wy, wz);
+
+  let fwd = vel / spd;
+  let refUp = select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(1.0, 0.0, 0.0), abs(fwd.y) > 0.92);
+  let right = normalize(cross(refUp, fwd));
+  let up = cross(fwd, right);
+
+  let lenScale = clamp(0.75 + spd * 0.14, 0.85, 3.6) * max(1.0, cellXZ * 0.55);
+  let lv = arrowLocalVert(vid);
+  let worldPos = origin + (right * lv.x + up * lv.y + fwd * lv.z) * lenScale;
+
+  // Color code by vertical lift ratio & speed!
+  let liftFrac = clamp(fwd.y, -1.0, 1.0);
+  var c = mix(vec3<f32>(0.22, 0.86, 1.0), vec3<f32>(0.32, 1.0, 0.68), clamp(spd / 16.0, 0.0, 1.0));
+  if (liftFrac > 0.12) {
+    // Updraft (+vy): Bright Gold -> Blazing Orange!
+    c = mix(c, vec3<f32>(1.0, 0.72, 0.16), smoothstep(0.12, 0.72, liftFrac));
+  } else if (liftFrac < -0.12) {
+    // Downwash (-vy): Deep Electric Violet / Cobalt!
+    c = mix(c, vec3<f32>(0.68, 0.34, 1.0), smoothstep(0.12, 0.72, -liftFrac));
+  }
+  if (spd > 24.0) {
+    c = mix(c, vec3<f32>(1.0, 0.28, 0.24), clamp((spd - 24.0) / 22.0, 0.0, 0.85));
+  }
+  let tipBright = select(0.82, 1.18, vid == 5u || vid == 11u);
+  let alpha = clamp(0.35 + spd * 0.045, 0.35, 0.92);
+
+  out.clipPos = ren.viewProj * vec4<f32>(worldPos, 1.0);
+  out.col = vec4<f32>(c * tipBright, alpha);
+  return out;
+}
+
+@fragment
+fn fs_wind3d_debug(in: ArrowOut) -> @location(0) vec4<f32> {
+  return in.col;
+}
+`;
+
   WF.Shaders = {
     WIND_SIM_WGSL,
+    WIND_MC_WGSL,
+    WIND3D_DEBUG_WGSL,
     VEG_SIM_WGSL,
     VEG_CULL_WGSL,
     PARTICLE_SIM_WGSL,

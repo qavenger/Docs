@@ -290,8 +290,10 @@
       const safeDt = clamp(dt, 0.0001, 0.05);
 
       // Weight & Froude-number similarity scaling:
-      // Humans (~75kg, sc=1.0) have heaviness=0 (snappy); Boss Titans (13.6t, sc=2.88) have heaviness~1.45 (massive, slow, thunderous strides!)
-      const heaviness = clamp((massKg - 1200) / 8500, 0, 1.55);
+      // Humans (~75kg) -> 0; Boss Titans (13.6t) -> ~1.45; 50m Wonder-Class Colossi (1800t) -> ~2.25 (1.6-2.0s monumental strides!)
+      const baseHeavy = clamp((massKg - 1200) / 8500, 0, 1.55);
+      const colossusExtra = massKg > 40000 ? clamp(Math.log10(massKg / 40000) * 0.42, 0, 0.75) : 0;
+      const heaviness = baseHeavy + colossusExtra;
       const scalePow = Math.pow(Math.max(1.0, sc), 0.65);
       const weightDurMul = scalePow * (1.0 + heaviness * 0.56);
 
@@ -399,8 +401,8 @@
       const pauseSpanFrac = heaviness > 0.12 ? (syncGroup ? 0.08 : 0.12) : 0.04; // p = pauseSpanFrac * F
       const swingSpanFrac = 1.94 - 2.0 * pauseSpanFrac;                           // s + 2p = 1.94 * F -> B_max ≈ 0.94 * F!
       const kinematicSwing = speed > 0.6 ? ((swingSpanFrac * F) / speed) : froudeDur;
-      const dynDur = clamp(Math.min(froudeDur * 1.25, kinematicSwing), 0.13, Math.max(0.85, stepDurBase * weightDurMul * 1.35));
-      const maxSafePause = speed > 0.6 ? clamp((pauseSpanFrac * F) / speed, 0, heaviness * 0.14) : (heaviness * 0.14);
+      const dynDur = clamp(Math.min(froudeDur * 1.25, kinematicSwing), 0.13, Math.max(0.85, Math.min(2.4, stepDurBase * weightDurMul * 1.35)));
+      const maxSafePause = speed > 0.6 ? clamp((pauseSpanFrac * F) / speed, 0, Math.min(0.38, heaviness * 0.16)) : Math.min(0.32, heaviness * 0.14);
 
       // Compute live hip home & bold forward landing target for every foot
       for (const f of feet) {

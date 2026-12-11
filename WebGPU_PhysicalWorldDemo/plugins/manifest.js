@@ -17,6 +17,7 @@
     'plugins/resources.js',
     'plugins/stronghold.js',
     'plugins/mecha.js',
+    'plugins/mecha-foundry.js',
     'plugins/mecha-ui.js',
     'plugins/world-events.js',
     'plugins/elem-reactions.js',

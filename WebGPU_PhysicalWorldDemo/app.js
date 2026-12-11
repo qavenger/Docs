@@ -147,10 +147,12 @@
     return mod;
   }
 
-  let smWindSim, smVegSim, smVegCull, smParticleSim, smLogSim, smVegRender, smLogRender, smTerrain, smProp, smParticleRender;
+  let smWindSim, smWindMc, smWind3DDebug, smVegSim, smVegCull, smParticleSim, smLogSim, smVegRender, smLogRender, smTerrain, smProp, smParticleRender;
   try {
-    [smWindSim, smVegSim, smVegCull, smParticleSim, smLogSim, smVegRender, smLogRender, smTerrain, smProp, smParticleRender] = await Promise.all([
+    [smWindSim, smWindMc, smWind3DDebug, smVegSim, smVegCull, smParticleSim, smLogSim, smVegRender, smLogRender, smTerrain, smProp, smParticleRender] = await Promise.all([
       compileShader('wind_sim', WF.Shaders.WIND_SIM_WGSL),
+      compileShader('wind_mc', WF.Shaders.WIND_MC_WGSL),
+      compileShader('wind3d_debug', WF.Shaders.WIND3D_DEBUG_WGSL),
       compileShader('veg_sim', WF.Shaders.VEG_SIM_WGSL),
       compileShader('veg_cull', WF.Shaders.VEG_CULL_WGSL),
       compileShader('particle_sim', WF.Shaders.PARTICLE_SIM_WGSL),
@@ -220,38 +222,55 @@
 
   // ===================== Simulation & Render GPU Buffers =====================
   const simUniformBuf = device.createBuffer({
-    size: 144, // 9 x vec4<f32>
+    size: 160, // 10 x vec4<f32> (u0..u9 including 3D wind gY/cellY/algo/vortEps!)
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const renderUniformBuf = device.createBuffer({
-    size: 336, // 84 floats: viewProj, lightViewProj, cam, sunDir, flags, cursor, extra, weatherWeights, sunColor, skyAmbient, groundAmbient, fogColor
+    size: 352, // 88 floats: + wind3D (gXZ, gY, cellXZ, cellY)
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
 
-  // Ping-pong Local Wind & Element Field (128x128 vec4<f32> = 262,144 bytes)
-  const windFieldByteSize = C.WIND_GRID * C.WIND_GRID * 16;
-  const windFieldA = device.createBuffer({
-    size: windFieldByteSize,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  });
-  const windFieldB = device.createBuffer({
-    size: windFieldByteSize,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  });
-  const fireSpreadBuf = device.createBuffer({
-    size: C.WIND_GRID * C.WIND_GRID * 4,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  });
-  // Ping-pong Local Snow Accumulation Field (128x128 f32 = 65,536 bytes — separates Snow from Ice Freeze!)
-  const snowFieldByteSize = C.WIND_GRID * C.WIND_GRID * 4;
-  const snowFieldA = device.createBuffer({
-    size: snowFieldByteSize,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  });
-  const snowFieldB = device.createBuffer({
-    size: snowFieldByteSize,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  });
+  // True 3D Terrain-Following Local Wind & Element Field — pre-allocated to hard-capped MAX 96x16x96 = 147,456 voxels (~14.1 MB VRAM)!
+  // Safe whitelisted 3D tiers: 48x12x48 (27.6k) | 64x16x64 (65.5k default) | 96x16x96 (147.4k max cap)
+  const MAX_3D_XZ = 96;
+  const MAX_3D_Y  = 16;
+  const MAX_3D_VOXELS = MAX_3D_XZ * MAX_3D_Y * MAX_3D_XZ;
+  const WIND_3D_PRESETS = {
+    48: { gXZ: 48, gY: 12 },
+    64: { gXZ: 64, gY: 16 },
+    96: { gXZ: 96, gY: 16 },
+  };
+  const WIND_GRID_WHITELIST = [48, 64, 96];
+  const WIND_MIN_CELL = 1.00;
+  const WIND_MAX_CELL = 6.00;
+  const WIND_MIN_SPAN = 96.0;
+  const WIND_MAX_SPAN = 384.0;
+  const windFieldByteSize = MAX_3D_VOXELS * 16;
+  const windFieldA = device.createBuffer({ size: windFieldByteSize, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const windFieldB = device.createBuffer({ size: windFieldByteSize, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const windLiftA  = device.createBuffer({ size: windFieldByteSize, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const windLiftB  = device.createBuffer({ size: windFieldByteSize, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const windAuxField = device.createBuffer({ size: windFieldByteSize, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const windAuxLift  = device.createBuffer({ size: windFieldByteSize, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  // 2D Ground Surface Buffers (Fire Spread + Snow Accumulation at iy=0, max 96x96 = 36 KB each!)
+  const fireSpreadBuf = device.createBuffer({ size: MAX_3D_XZ * MAX_3D_XZ * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const snowFieldByteSize = MAX_3D_XZ * MAX_3D_XZ * 4;
+  const snowFieldA = device.createBuffer({ size: snowFieldByteSize, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const snowFieldB = device.createBuffer({ size: snowFieldByteSize, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const windZeroCPU = new Float32Array(MAX_3D_VOXELS * 4);
+  const snowZeroCPU = new Float32Array(MAX_3D_XZ * MAX_3D_XZ);
+  const fireZeroCPU = new Uint32Array(MAX_3D_XZ * MAX_3D_XZ);
+  function clearLocalWindBuffers() {
+    device.queue.writeBuffer(windFieldA, 0, windZeroCPU);
+    device.queue.writeBuffer(windFieldB, 0, windZeroCPU);
+    device.queue.writeBuffer(windLiftA,  0, windZeroCPU);
+    device.queue.writeBuffer(windLiftB,  0, windZeroCPU);
+    device.queue.writeBuffer(windAuxField, 0, windZeroCPU);
+    device.queue.writeBuffer(windAuxLift,  0, windZeroCPU);
+    device.queue.writeBuffer(snowFieldA, 0, snowZeroCPU);
+    device.queue.writeBuffer(snowFieldB, 0, snowZeroCPU);
+    device.queue.writeBuffer(fireSpreadBuf, 0, fireZeroCPU);
+  }
 
   // Wind Emitter Storage Buffer
   const emitterBuf = device.createBuffer({
@@ -415,11 +434,30 @@
     ],
   };
 
-  // Compute Pipelines
-  const windSimPipe = device.createComputePipeline({
-    layout: 'auto',
-    compute: { module: smWindSim, entryPoint: 'cs_wind_sim' },
+  // Shared explicit BindGroupLayout (strictly 8 storage buffers — 100% WebGPU Core Spec compliant on all GPUs!)
+  const wind3DBGL = device.createBindGroupLayout({
+    entries: [
+      { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
+      { binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+      { binding: 3, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
+      { binding: 4, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+      { binding: 5, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
+      { binding: 6, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+      { binding: 7, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
+      { binding: 8, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+    ],
   });
+  const wind3DPipeLayout = device.createPipelineLayout({ bindGroupLayouts: [wind3DBGL] });
+
+  // Compute Pipelines (3D Wind Fluid Suite: Advect, ForcesInplace, MacCormack Fwd+Corr, Vorticity+Div, Pressure, Projection)
+  const windSimPipe       = device.createComputePipeline({ layout: wind3DPipeLayout, compute: { module: smWindSim, entryPoint: 'cs_wind_sim' } });
+  const windForcesPipe    = device.createComputePipeline({ layout: wind3DPipeLayout, compute: { module: smWindSim, entryPoint: 'cs_wind3d_forces_inplace' } });
+  const windVortDivPipe   = device.createComputePipeline({ layout: wind3DPipeLayout, compute: { module: smWindSim, entryPoint: 'cs_wind3d_vort_div' } });
+  const windPressurePipe  = device.createComputePipeline({ layout: wind3DPipeLayout, compute: { module: smWindSim, entryPoint: 'cs_wind3d_pressure' } });
+  const windProjectPipe   = device.createComputePipeline({ layout: wind3DPipeLayout, compute: { module: smWindSim, entryPoint: 'cs_wind3d_project' } });
+  const windMcFwdPipe     = device.createComputePipeline({ layout: 'auto', compute: { module: smWindMc, entryPoint: 'cs_mc_fwd' } });
+  const windMcCorrPipe    = device.createComputePipeline({ layout: 'auto', compute: { module: smWindMc, entryPoint: 'cs_mc_corr' } });
   const vegSimPipe = device.createComputePipeline({
     layout: 'auto',
     compute: { module: smVegSim, entryPoint: 'cs_veg_sim' },
@@ -555,29 +593,102 @@
     multisample: { count: SAMPLE_COUNT },
   });
 
-  // Pre-create Ping-Pong Bind Groups (zero per-frame allocations!)
-  const windSimBG_AB = device.createBindGroup({
-    layout: windSimPipe.getBindGroupLayout(0),
+  const wind3DDebugPipe = device.createRenderPipeline({
+    layout: 'auto',
+    vertex: { module: smWind3DDebug, entryPoint: 'vs_wind3d_debug' },
+    fragment: {
+      module: smWind3DDebug,
+      entryPoint: 'fs_wind3d_debug',
+      targets: [{
+        format: canvasFormat,
+        blend: {
+          color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+          alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+        },
+      }],
+    },
+    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'less' },
+    multisample: { count: SAMPLE_COUNT },
+  });
+
+  // Pre-create Ping-Pong Bind Groups (zero per-frame allocations, strictly <= 8 storage buffers!)
+  const makeWind3DBG = (wPrev, wNext, sPrev, sNext, lPrev, lNext) => device.createBindGroup({
+    layout: wind3DBGL,
+    entries: [
+      { binding: 0, resource: { buffer: simUniformBuf } },
+      { binding: 1, resource: { buffer: wPrev } },
+      { binding: 2, resource: { buffer: wNext } },
+      { binding: 3, resource: { buffer: emitterBuf } },
+      { binding: 4, resource: { buffer: fireSpreadBuf } },
+      { binding: 5, resource: { buffer: sPrev } },
+      { binding: 6, resource: { buffer: sNext } },
+      { binding: 7, resource: { buffer: lPrev } },
+      { binding: 8, resource: { buffer: lNext } },
+    ],
+  });
+  const windSimBG_AB = makeWind3DBG(windFieldA, windFieldB, snowFieldA, snowFieldB, windLiftA, windLiftB);
+  const windSimBG_BA = makeWind3DBG(windFieldB, windFieldA, snowFieldB, snowFieldA, windLiftB, windLiftA);
+  // Dedicated MacCormack BindGroups (4 & 6 storage buffers!)
+  const windMcFwdBG_A = device.createBindGroup({
+    layout: windMcFwdPipe.getBindGroupLayout(0),
     entries: [
       { binding: 0, resource: { buffer: simUniformBuf } },
       { binding: 1, resource: { buffer: windFieldA } },
-      { binding: 2, resource: { buffer: windFieldB } },
-      { binding: 3, resource: { buffer: emitterBuf } },
-      { binding: 4, resource: { buffer: fireSpreadBuf } },
-      { binding: 5, resource: { buffer: snowFieldA } },
-      { binding: 6, resource: { buffer: snowFieldB } },
+      { binding: 2, resource: { buffer: windLiftA } },
+      { binding: 3, resource: { buffer: windAuxField } },
+      { binding: 4, resource: { buffer: windAuxLift } },
     ],
   });
-  const windSimBG_BA = device.createBindGroup({
-    layout: windSimPipe.getBindGroupLayout(0),
+  const windMcFwdBG_B = device.createBindGroup({
+    layout: windMcFwdPipe.getBindGroupLayout(0),
     entries: [
       { binding: 0, resource: { buffer: simUniformBuf } },
       { binding: 1, resource: { buffer: windFieldB } },
-      { binding: 2, resource: { buffer: windFieldA } },
-      { binding: 3, resource: { buffer: emitterBuf } },
-      { binding: 4, resource: { buffer: fireSpreadBuf } },
-      { binding: 5, resource: { buffer: snowFieldB } },
-      { binding: 6, resource: { buffer: snowFieldA } },
+      { binding: 2, resource: { buffer: windLiftB } },
+      { binding: 3, resource: { buffer: windAuxField } },
+      { binding: 4, resource: { buffer: windAuxLift } },
+    ],
+  });
+  const windMcCorrBG_AB = device.createBindGroup({
+    layout: windMcCorrPipe.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: { buffer: simUniformBuf } },
+      { binding: 1, resource: { buffer: windFieldA } },
+      { binding: 2, resource: { buffer: windLiftA } },
+      { binding: 3, resource: { buffer: windFieldB } },
+      { binding: 4, resource: { buffer: windLiftB } },
+      { binding: 5, resource: { buffer: windAuxField } },
+      { binding: 6, resource: { buffer: windAuxLift } },
+    ],
+  });
+  const windMcCorrBG_BA = device.createBindGroup({
+    layout: windMcCorrPipe.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: { buffer: simUniformBuf } },
+      { binding: 1, resource: { buffer: windFieldB } },
+      { binding: 2, resource: { buffer: windLiftB } },
+      { binding: 3, resource: { buffer: windFieldA } },
+      { binding: 4, resource: { buffer: windLiftA } },
+      { binding: 5, resource: { buffer: windAuxField } },
+      { binding: 6, resource: { buffer: windAuxLift } },
+    ],
+  });
+
+  const wind3DDebugBG_A = device.createBindGroup({
+    layout: wind3DDebugPipe.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: { buffer: renderUniformBuf } },
+      { binding: 1, resource: { buffer: windFieldA } },
+      { binding: 2, resource: { buffer: windLiftA } },
+    ],
+  });
+  const wind3DDebugBG_B = device.createBindGroup({
+    layout: wind3DDebugPipe.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: { buffer: renderUniformBuf } },
+      { binding: 1, resource: { buffer: windFieldB } },
+      { binding: 2, resource: { buffer: windLiftB } },
     ],
   });
 
@@ -630,6 +741,7 @@
       { binding: 3, resource: { buffer: fireSpreadBuf } },
       { binding: 4, resource: { buffer: particleBuf } },
       { binding: 5, resource: { buffer: statsBuf } },
+      { binding: 6, resource: { buffer: windLiftA } },
     ],
   });
   const logSimBG_B = device.createBindGroup({
@@ -641,6 +753,7 @@
       { binding: 3, resource: { buffer: fireSpreadBuf } },
       { binding: 4, resource: { buffer: particleBuf } },
       { binding: 5, resource: { buffer: statsBuf } },
+      { binding: 6, resource: { buffer: windLiftB } },
     ],
   });
 
@@ -668,6 +781,7 @@
       { binding: 1, resource: { buffer: windFieldA } },
       { binding: 2, resource: { buffer: emitterBuf } },
       { binding: 3, resource: { buffer: particleBuf } },
+      { binding: 4, resource: { buffer: windLiftA } },
     ],
   });
   const particleSimBG_B = device.createBindGroup({
@@ -677,6 +791,7 @@
       { binding: 1, resource: { buffer: windFieldB } },
       { binding: 2, resource: { buffer: emitterBuf } },
       { binding: 3, resource: { buffer: particleBuf } },
+      { binding: 4, resource: { buffer: windLiftB } },
     ],
   });
 
@@ -850,12 +965,7 @@
     }
 
     // Clear wind & snow fields cleanly
-    const zeros = new Float32Array(C.WIND_GRID * C.WIND_GRID * 4);
-    const snowZeros = new Float32Array(C.WIND_GRID * C.WIND_GRID);
-    device.queue.writeBuffer(windFieldA, 0, zeros);
-    device.queue.writeBuffer(windFieldB, 0, zeros);
-    device.queue.writeBuffer(snowFieldA, 0, snowZeros);
-    device.queue.writeBuffer(snowFieldB, 0, snowZeros);
+    clearLocalWindBuffers();
     document.getElementById('stat-total').textContent = totalVegCount.toLocaleString();
     document.getElementById('stat-unloaded').textContent = unloadedChunkTotal.toLocaleString();
   }
@@ -864,24 +974,25 @@
   // Automatic streaming:
   // 1) Immediately UNLOAD any old chunks farther than CHUNK_UNLOAD_RADIUS from hero!
   // 2) Progressively LOAD up to `maxLoadPerFrame` missing chunks inside CHUNK_LOAD_RADIUS!
-  function streamInfiniteChunks(focusX, focusZ, maxLoadPerFrame = 2) {
+  function streamInfiniteChunks(focusX, focusZ, maxLoadPerFrame = 2, loadRad = CHUNK_LOAD_RADIUS) {
     const centerCX = Math.floor(focusX / C.CHUNK_SIZE);
     const centerCZ = Math.floor(focusZ / C.CHUNK_SIZE);
+    const unloadRad = Math.max(CHUNK_UNLOAD_RADIUS, loadRad + 1);
     let changed = false;
 
     // Step 1: Evict / unload all far old chunks automatically so GPU stays lean and never lags
     for (let sid = 0; sid < C.CHUNK_COUNT; sid++) {
       const b = chunkBounds[sid];
       if (!b) continue;
-      if (Math.abs(b.cx - centerCX) > CHUNK_UNLOAD_RADIUS || Math.abs(b.cz - centerCZ) > CHUNK_UNLOAD_RADIUS) {
+      if (Math.abs(b.cx - centerCX) > unloadRad || Math.abs(b.cz - centerCZ) > unloadRad) {
         unloadChunkSlot(sid);
         changed = true;
       }
     }
 
-    // Step 2: Load nearest missing chunks inside CHUNK_LOAD_RADIUS first
+    // Step 2: Load nearest missing chunks inside loadRad first
     let loaded = 0;
-    for (let ring = 0; ring <= CHUNK_LOAD_RADIUS && loaded < maxLoadPerFrame; ring++) {
+    for (let ring = 0; ring <= loadRad && loaded < maxLoadPerFrame; ring++) {
       for (let dz = -ring; dz <= ring && loaded < maxLoadPerFrame; dz++) {
         for (let dx = -ring; dx <= ring && loaded < maxLoadPerFrame; dx++) {
           if (Math.max(Math.abs(dx), Math.abs(dz)) !== ring) continue;
@@ -1026,6 +1137,7 @@
     },
   };
   let mechaCamZoomMul = 1.0;
+  let uiCamOffsetX = 0.0;
 
   const CHARGE_EFFECT_META = {
     whirlwind:     { name: '360° 飓风旋风斩', icon: '🌪️', rgb: [1.0, 0.86, 0.35], hex: '#ffdb58' },
@@ -1051,9 +1163,142 @@
     up: [0, 1, 0],
   };
 
-  // Sliding Local Wind Grid Origin (integer-snapped so zero jitter)
-  let gridOriginX = -C.WIND_GRID / 2;
-  let gridOriginZ = -C.WIND_GRID / 2;
+  // Sliding True-3D Local Wind Grid Origin (Terrain-Following X × Y × Z, integer-snapped so zero jitter!)
+  const WIND_ALGO_NAMES = ['半拉格朗日 (1Pass·省电)', '3D投影+涡量 (7Pass·标准)', 'MacCormack二阶 (10Pass·高精)'];
+  let activeWindGrid = 64;              // Safe whitelisted 3D XZ tiers: 48 | 64 | 96
+  let activeWindY    = 16;              // Paired vertical layers: 12 (for 48) | 16 (for 64/96)
+  let windCellSize   = 2.00;            // Horizontal cell XZ in meters [1.00 .. 6.00], span clamped [96m .. 384m]
+  let windCellY      = 2.00;            // Vertical cell Y in meters (16 × 2.0m = 32m vertical flight & updraft volume!)
+  let windAlgo       = 1;               // 0 = Semi-Lag (fallback), 1 = Projection+Vorticity (default), 2 = MacCormack 2nd-Order
+  let windAutoScale  = true;            // Automatically adapts horizontal span to Mecha scale when enabled!
+  let manualWindCellSize = 2.00;
+  let lowFpsGuardSec = 0;               // Auto-fallback: Algo 2->1->0 first, then Grid 96->64->48 if FPS < 24 for 3.5s!
+  let gridOriginX = -activeWindGrid * windCellSize * 0.5;
+  let gridOriginZ = -activeWindGrid * windCellSize * 0.5;
+
+  function syncLocalWindUI() {
+    const spanXZ = Math.round(activeWindGrid * windCellSize);
+    const spanY  = Math.round(activeWindY * windCellY);
+    const voxels = activeWindGrid * activeWindY * activeWindGrid;
+    const costScore = (voxels / 65536) * (windAlgo === 0 ? 0.45 : windAlgo === 1 ? 1.0 : 1.55);
+    const perfInfo = costScore <= 0.65
+      ? { txt: '🟢 极轻省电', col: '#4ef5b0' }
+      : costScore <= 1.25
+      ? { txt: '🟢 均衡3D', col: '#4ef5b0' }
+      : costScore <= 2.35
+      ? { txt: '🟡 高精细腻', col: '#ffd859' }
+      : { txt: '🟠 重载(安全上限)', col: '#ff9642' };
+    const elPerf = document.getElementById('val-wind-perf');
+    if (elPerf) { elPerf.textContent = perfInfo.txt; elPerf.style.color = perfInfo.col; }
+    const elSpan = document.getElementById('val-wind-span');
+    if (elSpan) elSpan.textContent = `覆盖 ${spanXZ}×${spanY}×${spanXZ}m`;
+    const elCells = document.getElementById('val-wind-cells');
+    if (elCells) elCells.textContent = `${activeWindGrid}×${activeWindY}×${activeWindGrid} (${voxels.toLocaleString()}体素)`;
+    const elCell = document.getElementById('val-wind-cell');
+    if (elCell) elCell.textContent = `${windCellSize.toFixed(2)} m/格`;
+    const rngCell = document.getElementById('rng-wind-cell');
+    if (rngCell) rngCell.value = windCellSize.toFixed(2);
+    const btnAuto = document.getElementById('btn-wind-auto');
+    if (btnAuto) {
+      btnAuto.classList.toggle('active', windAutoScale);
+      btnAuto.textContent = windAutoScale ? '🤖 自动随体型: 开' : '🔧 手动锁定: 开';
+    }
+    const btnDbg = document.getElementById('btn-wind3d-debug');
+    if (btnDbg) {
+      btnDbg.classList.toggle('active', !!state.showWindOverlay);
+      btnDbg.textContent = state.showWindOverlay ? '🔬 3D风场Debug: 开' : '🔬 3D风场Debug: 关';
+    }
+    document.querySelectorAll('[data-wgrid]').forEach((b) => {
+      b.classList.toggle('active', parseInt(b.dataset.wgrid, 10) === activeWindGrid);
+    });
+    document.querySelectorAll('[data-walgo]').forEach((b) => {
+      b.classList.toggle('active', parseInt(b.dataset.walgo, 10) === windAlgo);
+    });
+  }
+
+  function applyLocalWindConfig({ gridN, cellSize, algo, autoScale, debug, silent = false } = {}) {
+    let clampedMsg = null;
+    let nextGrid = activeWindGrid;
+    let nextY = activeWindY;
+    if (gridN !== undefined) {
+      const num = Number(gridN);
+      if (!Number.isFinite(num)) return getLocalWindConfig();
+      // Snap strictly to safe 4-aligned 3D whitelist [48, 64, 96] — prevents GPU memory/compute explosion!
+      let best = WIND_GRID_WHITELIST[0], bestD = Infinity;
+      for (const w of WIND_GRID_WHITELIST) {
+        const d = Math.abs(num - w);
+        if (d < bestD) { bestD = d; best = w; }
+      }
+      if (num > MAX_3D_XZ) clampedMsg = `🛡️ 防呆上限：3D 局部风场最高锁定 ${MAX_3D_XZ}×${MAX_3D_Y}×${MAX_3D_XZ}（防止 GPU 算力爆炸）`;
+      nextGrid = best;
+      nextY = WIND_3D_PRESETS[best]?.gY || 16;
+    }
+    if (algo !== undefined) {
+      const a = Math.round(Number(algo));
+      if (Number.isFinite(a)) windAlgo = Math.max(0, Math.min(2, a));
+    }
+    if (autoScale !== undefined) windAutoScale = !!autoScale;
+    if (debug !== undefined) {
+      state.showWindOverlay = !!debug;
+      btnWindOv?.classList.toggle('on', state.showWindOverlay);
+    }
+
+    let nextCell = cellSize !== undefined ? Number(cellSize) : (windAutoScale ? windCellSize : manualWindCellSize);
+    if (!Number.isFinite(nextCell)) nextCell = windCellSize;
+    nextCell = Math.round(Math.max(WIND_MIN_CELL, Math.min(WIND_MAX_CELL, nextCell)) * 4) / 4;
+
+    // Enforce total domain span safety bounds [96m .. 384m]
+    const rawSpan = nextGrid * nextCell;
+    if (rawSpan > WIND_MAX_SPAN) {
+      nextCell = Math.floor((WIND_MAX_SPAN / nextGrid) * 4) / 4;
+      clampedMsg = `🛡️ 防呆限幅：3D 风场域最大 ${WIND_MAX_SPAN}m×${WIND_MAX_SPAN}m，单格尺度已自动调整为 ${nextCell.toFixed(2)}m`;
+    } else if (rawSpan < WIND_MIN_SPAN) {
+      nextCell = Math.ceil((WIND_MIN_SPAN / nextGrid) * 4) / 4;
+      clampedMsg = `🛡️ 防呆限幅：3D 风场域最小 ${WIND_MIN_SPAN}m×${WIND_MIN_SPAN}m，单格尺度已自动调整为 ${nextCell.toFixed(2)}m`;
+    }
+
+    const changed = nextGrid !== activeWindGrid || nextY !== activeWindY || Math.abs(nextCell - windCellSize) > 0.001;
+    activeWindGrid = nextGrid;
+    activeWindY = nextY;
+    windCellSize = nextCell;
+    if (cellSize !== undefined && !windAutoScale) manualWindCellSize = nextCell;
+    if (changed) {
+      const span = activeWindGrid * windCellSize;
+      gridOriginX = Math.floor((cam.focusX - span * 0.5) / windCellSize) * windCellSize;
+      gridOriginZ = Math.floor((cam.focusZ - span * 0.5) / windCellSize) * windCellSize;
+      clearLocalWindBuffers();
+      lowFpsGuardSec = 0;
+    }
+    syncLocalWindUI();
+    if (!silent && clampedMsg) showToast(clampedMsg);
+    return getLocalWindConfig();
+  }
+
+  function getLocalWindConfig() {
+    return {
+      is3D: true,
+      gridN: activeWindGrid,
+      gridY: activeWindY,
+      cellSize: windCellSize,
+      cellY: windCellY,
+      algo: windAlgo,
+      algoName: WIND_ALGO_NAMES[windAlgo],
+      spanMeters: Math.round(activeWindGrid * windCellSize),
+      heightMeters: Math.round(activeWindY * windCellY),
+      totalVoxels: activeWindGrid * activeWindY * activeWindGrid,
+      autoScale: windAutoScale,
+      debugView: !!state.showWindOverlay,
+      limits: { whitelist: WIND_GRID_WHITELIST, minCell: WIND_MIN_CELL, maxCell: WIND_MAX_CELL, minSpan: WIND_MIN_SPAN, maxSpan: WIND_MAX_SPAN },
+    };
+  }
+  WF.WindConfig = {
+    get: getLocalWindConfig,
+    set: (opts) => applyLocalWindConfig(opts),
+    reset: () => {
+      manualWindCellSize = 2.00;
+      return applyLocalWindConfig({ gridN: 64, cellSize: 2.00, algo: 1, autoScale: true, silent: true });
+    },
+  };
   let pingPong = 0;
 
   // Dynamic Skill Emitters / VFX instances (backed by modular plugins/vfx-effects.js registry!)
@@ -2113,6 +2358,7 @@
   function toggleWindOverlay() {
     state.showWindOverlay = !state.showWindOverlay;
     btnWindOv.classList.toggle('on', state.showWindOverlay);
+    syncLocalWindUI();
   }
   function toggleChunkOverlay() {
     state.showChunkOverlay = !state.showChunkOverlay;
@@ -2192,12 +2438,69 @@
     }
   }
 
+  function attachWindowDockAndDrag(win) {
+    if (!win || win._wfDockDragBound) return;
+    win._wfDockDragBound = true;
+    const isFixedModal = !win.closest('.console-dock');
+    if (!isFixedModal) return;
+
+    // 1. Add one-click Left/Right Side-Dock Flip button (⇄) right next to Close (×)
+    const actions = win.querySelector('.win-actions');
+    if (actions && !actions.querySelector('.wf-dock-flip')) {
+      const flipBtn = document.createElement('button');
+      flipBtn.type = 'button';
+      flipBtn.className = 'win-btn wf-dock-flip';
+      flipBtn.textContent = '⇄';
+      flipBtn.title = '切换左 / 右侧停靠（避免遮挡 3D 角色预览）';
+      flipBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const rect = win.getBoundingClientRect();
+        const currentlyRight = (rect.left + rect.width * 0.5) >= (window.innerWidth * 0.5);
+        win.style.top = '';
+        win.style.left = '';
+        win.style.right = '';
+        win.style.transform = 'none';
+        win.classList.toggle('dock-left', currentlyRight);
+        win.classList.toggle('dock-right', !currentlyRight);
+      });
+      actions.insertBefore(flipBtn, actions.firstChild);
+    }
+
+    // 2. Free Drag-by-Header so user can position any window anywhere on screen!
+    const head = win.querySelector('.win-head');
+    if (head) {
+      let drag = null;
+      head.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button, input, select, a')) return;
+        const rect = win.getBoundingClientRect();
+        drag = { dx: e.clientX - rect.left, dy: e.clientY - rect.top };
+        win.classList.remove('dock-left', 'dock-right');
+        win.style.left = `${rect.left}px`;
+        win.style.top = `${rect.top}px`;
+        win.style.right = 'auto';
+        win.style.transform = 'none';
+        head.setPointerCapture?.(e.pointerId);
+      });
+      head.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        const nx = Math.max(8, Math.min(window.innerWidth - 140, e.clientX - drag.dx));
+        const ny = Math.max(46, Math.min(window.innerHeight - 60, e.clientY - drag.dy));
+        win.style.left = `${nx}px`;
+        win.style.top = `${ny}px`;
+      });
+      const endDrag = () => { drag = null; };
+      head.addEventListener('pointerup', endDrag);
+      head.addEventListener('pointercancel', endDrag);
+    }
+  }
+
   function registerConsoleWin(winId, pillLabel) {
     const win = document.getElementById(winId);
     if (!win) return;
-    // Start plugin window cleanly closed as a floating popover!
+    // Start plugin window cleanly closed as a side-docked drawer!
     win.classList.add('hidden');
     win.classList.remove('minimized');
+    attachWindowDockAndDrag(win);
     const hidB = win.querySelector(`[data-win-hide="${winId}"]`);
     hidB?.addEventListener('click', (e) => { e.stopPropagation(); hideConsole(winId); });
 
@@ -2244,6 +2547,8 @@
     addCamShake: (v) => { camShake = Math.max(camShake, v); },
     dataChannel: WF.DataChannel,
     services: WF.Services,
+    hero,
+    teleportHero: (tx, tz) => teleportHero(tx, tz),
     getHeroPos: () => ({ x: hero.x, y: WF.terrainHeight(hero.x, hero.z), z: hero.z, yaw: hero.yaw }),
     // Lets Colossal Boss footsteps, bull-charges, leap-slams & Elite attacks physically smash trees via ActionChannel!
     smashEnvironment: (x, z, radius, dirX = 0, dirZ = 1, dmg = 3.5, enchant = 0) => {
@@ -2380,6 +2685,42 @@
     rngWindGust.value  = state.windGust;
   }
 
+  // ===================== Local 3D Wind Field Precision, Algorithm Fallback & Debug Controls =====================
+  document.querySelectorAll('[data-wgrid]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const g = parseInt(btn.dataset.wgrid, 10);
+      const res = applyLocalWindConfig({ gridN: g });
+      showToast(`🧊 局部 3D 风场网格已切至 ${res.gridN}×${res.gridY}×${res.gridN} · 覆盖 ${res.spanMeters}×${res.heightMeters}×${res.spanMeters}m`);
+    });
+  });
+  document.querySelectorAll('[data-walgo]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const a = parseInt(btn.dataset.walgo, 10);
+      const res = applyLocalWindConfig({ algo: a });
+      showToast(`🧪 3D 风场算法已切至：${res.algoName}`);
+    });
+  });
+  document.getElementById('rng-wind-cell')?.addEventListener('input', (e) => {
+    const c = parseFloat(e.target.value);
+    windAutoScale = false;
+    manualWindCellSize = c;
+    applyLocalWindConfig({ cellSize: c, autoScale: false });
+  });
+  document.getElementById('btn-wind3d-debug')?.addEventListener('click', () => {
+    toggleWindOverlay();
+    showToast(state.showWindOverlay ? '🔬 3D 风场矢量箭头 Debug 视图已开启（金=上升热流 · 青=水平风 · 紫=下洗压风）' : '🔬 3D 风场 Debug 视图已关闭');
+  });
+  document.getElementById('btn-wind-auto')?.addEventListener('click', () => {
+    const nextAuto = !windAutoScale;
+    applyLocalWindConfig({ autoScale: nextAuto, silent: true });
+    showToast(nextAuto ? '🤖 局部 3D 风场尺度已切换为「自动随体型适配」' : '🔧 局部 3D 风场尺度已切换为「手动锁定」');
+  });
+  document.getElementById('btn-wind-reset')?.addEventListener('click', () => {
+    WF.WindConfig.reset();
+    showToast('↺ 局部 3D 风场已恢复默认 (64×16×64 · 投影+涡量 · 自动随体型)');
+  });
+  syncLocalWindUI();
+
   let compassDragging = false;
   function updateCompassFromEvent(e) {
     const rect = compassCanvas.getBoundingClientRect();
@@ -2433,6 +2774,13 @@
   }
 
   function refreshObjectUI() {
+    const run = () => _refreshObjectUIInner();
+    const winObj = document.getElementById('win-objects');
+    if (winObj && WF.UI?.preserveScroll) WF.UI.preserveScroll(winObj, run);
+    else run();
+  }
+
+  function _refreshObjectUIInner() {
     document.getElementById('obj-count-lbl').textContent = `${interactiveObjects.length} 个`;
     objListEl.innerHTML = '';
     const icons = { fan: '🌀', vortex: '🔮', fire: '🔥', frost: '❄️', orb: '⚪', crate: '🪵', metalcrate: '⚙️' };
@@ -2583,8 +2931,9 @@
     dynamicSkills.length = 0;
 
     // Snap local wind domain immediately to new coordinate
-    gridOriginX = Math.floor(tx - C.WIND_GRID * 0.5);
-    gridOriginZ = Math.floor(tz - C.WIND_GRID * 0.5);
+    const tSpan = activeWindGrid * windCellSize;
+    gridOriginX = Math.floor((tx - tSpan * 0.5) / windCellSize) * windCellSize;
+    gridOriginZ = Math.floor((tz - tSpan * 0.5) / windCellSize) * windCellSize;
 
     // Unload old distant chunks & load new 5x5 neighborhood around destination
     const cx = Math.floor(tx / C.CHUNK_SIZE);
@@ -2637,6 +2986,10 @@
       teleportHero(pos.x, pos.z);
       showToast(`${info.icon} 已传送至【${info.name}】(${pos.x}, ${pos.z})`);
     });
+  });
+
+  document.getElementById('btn-tp-foundry')?.addEventListener('click', () => {
+    WF.MechaFoundry?.teleportToFoundry?.();
   });
 
   document.getElementById('btn-summon-objs').addEventListener('click', () => {
@@ -2956,6 +3309,7 @@
 
   // `mousedown` fires reliably even for the 2nd chorded mouse button while the 1st is still held!
   canvas.addEventListener('mousedown', (e) => {
+    if (WF.MechaFoundry?.isInHangarScene?.()) return;
     if (!WF.Mecha?.isPiloting?.()) return;
     updatePointerNDC(e);
     if (e.button === 0 && (state.mode === 'skill' || state.mode === 'attack')) pressMechaHand('left');
@@ -2979,6 +3333,7 @@
   });
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (WF.MechaFoundry?.isInHangarScene?.()) return;
     if (e.pointerType === 'touch') {
       activeCanvasTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (activeCanvasTouches.size === 2) {
@@ -3129,6 +3484,7 @@
   canvas.addEventListener('pointercancel', handleCanvasPointerEnd);
 
   canvas.addEventListener('wheel', (e) => {
+    if (WF.MechaFoundry?.isInHangarScene?.()) return;
     e.preventDefault();
     state.zoom = Math.max(0.65, Math.min(2.4, state.zoom + (e.deltaY > 0 ? 0.08 : -0.08)));
     rngZoom.value = state.zoom;
@@ -3169,11 +3525,12 @@
   let simTime = 0;
   let lastFrameTs = performance.now();
   let fpsAccum = 0, fpsFrames = 0, fpsDisplayTimer = 0;
+  let windSampleSec = 0, lastSparseFrame = null;
   let readbackPending = false;
   let frameCounter = 0;
 
-  const simUniformData = new Float32Array(36);
-  const renderUniformBufCPU = new ArrayBuffer(336);
+  const simUniformData = new Float32Array(40);
+  const renderUniformBufCPU = new ArrayBuffer(352);
   const renderUFloat = new Float32Array(renderUniformBufCPU);
   const renderUUint  = new Uint32Array(renderUniformBufCPU);
   const emitterArray = new Float32Array(C.MAX_EMITTERS * 16);
@@ -3192,6 +3549,23 @@
     fpsAccum += rawDt;
     fpsFrames++;
     fpsDisplayTimer += rawDt;
+    let sparseFrame = null;
+    if (document.hidden || !document.hasFocus()) {
+      lowFpsGuardSec = 0;
+      windSampleSec = 0;
+    } else if (rawDt <= 0.25) {
+      windSampleSec += Math.max(0, rawDt);
+    } else if (windAlgo > 0 || activeWindGrid > 48) {
+      // Some hosts throttle an occluded view to 1 Hz while still reporting it as focused.
+      // For sparse callbacks, count only intervals where the previous render occupied at least half the gap.
+      const start = performance.now();
+      if (lastSparseFrame) {
+        const busySec = ((lastSparseFrame.end ?? start) - lastSparseFrame.start) / 1000;
+        if (busySec >= rawDt * 0.5) windSampleSec += Math.min(rawDt, busySec);
+      }
+      sparseFrame = { start, end: null };
+    }
+    lastSparseFrame = sparseFrame;
     if (fpsDisplayTimer >= 0.35) {
       const avgMs = (fpsAccum / fpsFrames) * 1000;
       const fps = Math.round(1000 / Math.max(avgMs, 0.1));
@@ -3199,15 +3573,41 @@
       fpsEl.textContent = `${fps} FPS`;
       fpsEl.className = 'fps-badge' + (fps < 40 ? ' bad' : fps < 56 ? ' warn' : '');
       document.getElementById('stat-ms').textContent = avgMs.toFixed(1);
-      fpsAccum = 0; fpsFrames = 0; fpsDisplayTimer = 0;
+      WF.MechaFoundry?.updateFrameTiming?.(fps, avgMs);
+      // Dynamic FPS Fallback Ladder: if sustained <24 FPS for 3.5s, step down Algorithm (2->1->0) first, then 3D Grid (96->64->48)!
+      if ((windAlgo > 0 || activeWindGrid > 48) && fps < 24 && simTime > 4.0) {
+        lowFpsGuardSec += windSampleSec;
+        if (lowFpsGuardSec >= 3.5) {
+          lowFpsGuardSec = 0;
+          if (windAlgo > 0) {
+            const nextA = windAlgo - 1;
+            applyLocalWindConfig({ algo: nextA, silent: true });
+            showToast(`🛡️ 性能回退触发：帧率偏低，3D 风场算法已自动降级为「${WIND_ALGO_NAMES[nextA]}」`);
+          } else {
+            const nextG = activeWindGrid === 96 ? 64 : 48;
+            applyLocalWindConfig({ gridN: nextG, silent: true });
+            showToast(`🛡️ 性能回退触发：3D 风场网格已自动降至 ${nextG}×${WIND_3D_PRESETS[nextG].gY}×${nextG}`);
+          }
+        }
+      } else {
+        lowFpsGuardSec = Math.max(0, lowFpsGuardSec - fpsDisplayTimer * 0.5);
+      }
+      fpsAccum = 0; fpsFrames = 0; fpsDisplayTimer = 0; windSampleSec = 0;
     }
 
-    // 1. Layer 1: Collect Pure Hardware InputIntent (Keyboard / Mouse / Mobile Virtual Controls)
-    let moveX = joyInput.x, moveZ = joyInput.z;
-    if (keys['w'] || keys['arrowup'])    moveZ -= 1;
-    if (keys['s'] || keys['arrowdown'])  moveZ += 1;
-    if (keys['a'] || keys['arrowleft'])  moveX -= 1;
-    if (keys['d'] || keys['arrowright']) moveX += 1;
+    // Unified 3D Mecha Foundry & Proving Ground Map flags
+    const inFoundryMap = !!WF.MechaFoundry?.isInFoundryMap?.();
+    const foundryCamOverride = inFoundryMap && !!WF.MechaFoundry?.isCameraOverridden?.();
+
+    // 1. Layer 1: Collect Pure Hardware InputIntent (frozen cleanly during Gantry Hoist/Assembly/Deploy!)
+    let moveX = foundryCamOverride ? 0 : joyInput.x;
+    let moveZ = foundryCamOverride ? 0 : joyInput.z;
+    if (!foundryCamOverride) {
+      if (keys['w'] || keys['arrowup'])    moveZ -= 1;
+      if (keys['s'] || keys['arrowdown'])  moveZ += 1;
+      if (keys['a'] || keys['arrowleft'])  moveX -= 1;
+      if (keys['d'] || keys['arrowright']) moveX += 1;
+    }
     let mLen = Math.hypot(moveX, moveZ);
     if (mLen > 1.0) { moveX /= mLen; moveZ /= mLen; mLen = 1.0; }
 
@@ -3259,34 +3659,77 @@
     const heroY = WF.terrainHeight(hero.x, hero.z);
     const heroSpeed = Math.hypot(hero.vx, hero.vz);
 
-    // 2. Smooth Diablo-4 Top-Down Camera Following Hero (automatically frames Boss-Scale War-Titans heroically!)
-    const targetCamMul = WF.Mecha?.isPiloting?.()
-      ? Math.max(1.0, 0.78 + (WF.Mecha.getScaleMul?.() || 1.44) * 0.25)
-      : 1.0;
-    mechaCamZoomMul += (targetCamMul - mechaCamZoomMul) * Math.min(1, dt * 3.5);
+    // 2. Smooth Adaptive Top-Down Camera (Mecha 2.0 Calibrated Scale Ladder: S 3.6m -> M 6.5m -> L 11.5m -> XL 19.5m!)
+    const activeSc = WF.Mecha?.isPiloting?.() ? (WF.Mecha.getScaleMul?.() || 1.62) : 1.0;
+    const targetCamMul = !WF.Mecha?.isPiloting?.()
+      ? 1.0
+      : activeSc >= 4.2
+      ? Math.min(3.55, 1.02 + activeSc * 0.24)
+      : Math.max(1.02, 0.80 + activeSc * 0.29);
+    mechaCamZoomMul += (targetCamMul - mechaCamZoomMul) * Math.min(1, dt * 3.0);
     cam.focusX += (hero.x - cam.focusX) * Math.min(1, dt * 8.5);
     cam.focusZ += (hero.z - cam.focusZ) * Math.min(1, dt * 8.5);
-    // Stream newly entered chunks seamlessly as the hero explores the infinite world!
-    streamInfiniteChunks(cam.focusX, cam.focusZ, 2);
-    const focusY = WF.terrainHeight(cam.focusX, cam.focusZ) + (WF.Mecha?.isPiloting?.() ? 0.8 * (WF.Mecha.getScaleMul?.() || 1.44) : 0.8);
-    const camHeight = 26.5 * state.zoom * mechaCamZoomMul;
-    const camBack   = 21.5 * state.zoom * mechaCamZoomMul;
+    // Stream newly entered chunks seamlessly (auto-expands to 7x7 = 210m ring for XL Titan / macro camera!)
+    const dynLoadRad = mechaCamZoomMul > 1.95 ? 3 : CHUNK_LOAD_RADIUS;
+    if (!inFoundryMap) {
+      streamInfiniteChunks(cam.focusX, cam.focusZ, dynLoadRad > 2 ? 4 : 2, dynLoadRad);
+    }
+    const focusYOff = !WF.Mecha?.isPiloting?.() ? 0.8 : (activeSc >= 3.5 ? 1.45 * activeSc : 0.88 * activeSc);
+    const focusY = WF.terrainHeight(cam.focusX, cam.focusZ) + focusYOff;
+    // Lower camera pitch (~51° -> ~43°) for towering L/XL Titans so their colossal silhouette fills the screen heroically!
+    const macroPitchBackBoost = mechaCamZoomMul > 1.85 ? (1.0 + Math.min(0.42, (mechaCamZoomMul - 1.85) * 0.28)) : 1.0;
+    const camHeight = 26.5 * state.zoom * mechaCamZoomMul * (mechaCamZoomMul > 1.85 ? 0.88 : 1.0);
+    const camBack   = 21.5 * state.zoom * mechaCamZoomMul * macroPitchBackBoost;
+    const aspect = canvas.width / Math.max(1, canvas.height);
+
+    // Smart AAA Hangar Framing: when a side panel is open on desktop, smoothly pan the 3D camera so Hero stays unobstructed!
+    let targetUiOffX = 0.0;
+    if (!foundryCamOverride && !document.body.classList.contains('mobile-ui') && window.innerWidth >= 780) {
+      const openWins = document.querySelectorAll('.console-win:not(.hidden)');
+      let rightOcc = 0, leftOcc = 0;
+      for (const w of openWins) {
+        const r = w.getBoundingClientRect();
+        if (r.width < 120 || r.height < 80) continue;
+        const cx = r.left + r.width * 0.5;
+        if (cx >= window.innerWidth * 0.5) rightOcc = Math.max(rightOcc, window.innerWidth - r.left);
+        else leftOcc = Math.max(leftOcc, r.right);
+      }
+      const netPx = rightOcc - leftOcc;
+      if (Math.abs(netPx) > 40) {
+        const camDist = Math.hypot(camHeight, camBack);
+        const halfViewW = camDist * Math.tan((21 * Math.PI) / 180) * aspect;
+        const frac = Math.max(-0.46, Math.min(0.46, netPx / Math.max(1, window.innerWidth)));
+        targetUiOffX = frac * halfViewW;
+      }
+    }
+    uiCamOffsetX += (targetUiOffX - uiCamOffsetX) * Math.min(1, dt * 7.5);
+
     if (camShake > 0) camShake = Math.max(0, camShake - dt * 2.4);
     if (heroHitFlash > 0) heroHitFlash = Math.max(0, heroHitFlash - dt);
     const shX = camShake > 0 ? (Math.random() - 0.5) * camShake : 0;
     const shZ = camShake > 0 ? (Math.random() - 0.5) * camShake : 0;
-    const camPos = [cam.focusX + shX, focusY + camHeight, cam.focusZ + camBack + shZ];
-    const target = [cam.focusX + shX * 0.5, focusY, cam.focusZ + shZ * 0.5];
-    cam.pos = camPos;
 
-    const aspect = canvas.width / Math.max(1, canvas.height);
-    const proj = M.mat4Perspective((42 * Math.PI) / 180, aspect, 1.0, 260.0);
-    const view = M.mat4LookAt(camPos, target, [0, 1, 0]);
-    cam.viewProj = M.mat4Mul(proj, view);
-    cam.invViewProj = M.mat4Invert(cam.viewProj);
-    // Extract camera basis for GPU billboard particles
-    cam.right = [view[0], view[4], view[8]];
-    cam.up    = [view[1], view[5], view[9]];
+    if (foundryCamOverride) {
+      const hCam = WF.MechaFoundry.computeCamera(dt, aspect, M);
+      cam.pos = hCam.pos;
+      cam.viewProj = hCam.viewProj;
+      cam.invViewProj = M.mat4Invert(cam.viewProj);
+      cam.right = hCam.right;
+      cam.up = hCam.up;
+      cam.focusX = hCam.target[0];
+      cam.focusZ = hCam.target[2];
+    } else {
+      const camPos = [cam.focusX + uiCamOffsetX + shX, focusY + camHeight, cam.focusZ + camBack + shZ];
+      const target = [cam.focusX + uiCamOffsetX + shX * 0.5, focusY, cam.focusZ + shZ * 0.5];
+      cam.pos = camPos;
+      const camFar = Math.max(260.0, 220.0 * mechaCamZoomMul);
+      const proj = M.mat4Perspective((42 * Math.PI) / 180, aspect, 1.0, camFar);
+      const view = M.mat4LookAt(camPos, target, [0, 1, 0]);
+      cam.viewProj = M.mat4Mul(proj, view);
+      cam.invViewProj = M.mat4Invert(cam.viewProj);
+      cam.right = [view[0], view[4], view[8]];
+      cam.up    = [view[1], view[5], view[9]];
+    }
 
     updateCursorWorld();
 
@@ -3467,13 +3910,27 @@
       }
     }
 
-    // 3. Sliding 128m x 128m Local Wind Domain centered on Hero (integer-snapped)
-    const targetOriginX = Math.floor(cam.focusX - C.WIND_GRID * 0.5);
-    const targetOriginZ = Math.floor(cam.focusZ - C.WIND_GRID * 0.5);
-    const gridShiftX = targetOriginX - gridOriginX;
-    const gridShiftZ = targetOriginZ - gridOriginZ;
-    gridOriginX = targetOriginX;
-    gridOriginZ = targetOriginZ;
+    // 3. Adaptive / User-Tunable Local Wind Domain (safe whitelisted gridN × clamped cellSize, span [64m .. 512m]!)
+    const macroTerrainScale = activeSc >= 8.0 ? 3 : activeSc >= 4.0 ? 2 : 1;
+    let gridShiftX = 0, gridShiftZ = 0;
+    if (windAutoScale) {
+      // Auto mode keeps target span scaled cleanly to Mecha size regardless of user's chosen resolution tier!
+      const desiredSpan = activeSc >= 8.0 ? 384.0 : activeSc >= 4.0 ? 256.0 : 128.0;
+      const autoCell = Math.round(Math.max(WIND_MIN_CELL, Math.min(WIND_MAX_CELL, desiredSpan / activeWindGrid)) * 4) / 4;
+      const clampedCell = Math.min(autoCell, Math.floor((WIND_MAX_SPAN / activeWindGrid) * 4) / 4);
+      if (Math.abs(clampedCell - windCellSize) > 0.001) {
+        applyLocalWindConfig({ cellSize: clampedCell, silent: true });
+      }
+    }
+    {
+      const span = activeWindGrid * windCellSize;
+      const targetOriginX = Math.floor((cam.focusX - span * 0.5) / windCellSize) * windCellSize;
+      const targetOriginZ = Math.floor((cam.focusZ - span * 0.5) / windCellSize) * windCellSize;
+      gridShiftX = Math.round((targetOriginX - gridOriginX) / windCellSize);
+      gridShiftZ = Math.round((targetOriginZ - gridOriginZ) / windCellSize);
+      gridOriginX = targetOriginX;
+      gridOriginZ = targetOriginZ;
+    }
 
     // 4. Update Interactive 3D Object Rotors & Dragging State
     const windRad = (state.windAngleDeg * Math.PI) / 180;
@@ -3564,6 +4021,19 @@
       );
     }
 
+    // Emitter 0b: Flying Mecha Vertical Jet Downwash (Type 4: true 3D -vy downward jet column -> splashes radially on ground!)
+    const flyAltNow = WF.Mecha?.getFlightAlt?.() || 0;
+    if (WF.Mecha?.isPiloting?.() && flyAltNow > 0.25) {
+      const mSc = WF.Mecha.getScaleMul?.() || 1.44;
+      pushEmitter(
+        hero.x, heroY + flyAltNow + 1.2 * mSc, hero.z,
+        Math.max(7.5, 4.2 * mSc),
+        0, 0,
+        -38.0, // Negative vertical jet -> strong downward downwash (-vy)!
+        4.0, 0, 0, 0, 0.85, -1.0, 0
+      );
+    }
+
     // Subtle inward elemental gather breeze around Hero while charging a skill!
     let activeChannelVfx = null;
     if (state.skillCharge.active && skillAimPreview) {
@@ -3587,8 +4057,10 @@
     // Dynamic Skill Emitters + Gravity Wells + Downpour Weather Zones + Weapon Blade Impulses (delegated to plugins/vfx-effects.js!)
     WF.VfxEffects?.emitWind({ pushEmitter, gwDirX, gwDirZ });
 
-    // Interactive 3D Object & Streamed Biome Prop Emitters (delegated to hot-pluggable plugins/props.js!)
-    if (HAS_PROPS) {
+    // Interactive 3D Object & Streamed Biome Prop Emitters (outdoor only) + Foundry Giant Wind-Tunnel Fan!
+    if (inFoundryMap) {
+      WF.MechaFoundry?.collectWindEmitters?.(pushEmitter);
+    } else if (HAS_PROPS) {
       WF.Props.emitEmitters({ interactiveObjects, chunkProps, hero, pushEmitter, C });
     }
 
@@ -3599,18 +4071,18 @@
       pushEmitter(hero.x, heroY + 1.0, hero.z, cRad, 0, 0, -16.0 * chargeRatio, 2.0, 0, 0, 0, 0.85, cKind);
     }
 
-    // Update Equipment Custom Behavior Hooks (onTick / onMove e.g. Flame-Walker Boots fire trail!) & 3D Loot Drops!
+    // Update Equipment Custom Behavior Hooks & Plugins (skip outdoor monsters/loot while inside Foundry Map!)
     WF.Equipment?.update?.(dt, heroSpeed, hostAPI);
-    WF.Loot?.update?.(dt, { hero, gwDirX, gwDirZ, windSpeed: state.windSpeed });
+    if (!inFoundryMap) WF.Loot?.update?.(dt, { hero, gwDirX, gwDirZ, windSpeed: state.windSpeed });
     WF.Registry.updateAll(dt, { hero, state, keys, gwDirX, gwDirZ, windSpeed: state.windSpeed, simTime });
-
-    // Update Optional Hot-Pluggable Monsters Module (AI, Boss Mechanics, Ragdolls & Monster Skill Emitters!)
-    WF.Monsters?.update?.({
-      dt, simTime, frameCounter, hero, heroY, cam, gwDirX, gwDirZ,
-      windSpeed: state.windSpeed, weatherMode: state.weatherMode,
-      emitterArray, emitterCount, pushEmitter,
-    });
-    WF.Loot?.renderHudLabels?.(cam);
+    if (!inFoundryMap) {
+      WF.Monsters?.update?.({
+        dt, simTime, frameCounter, hero, heroY, cam, gwDirX, gwDirZ,
+        windSpeed: state.windSpeed, weatherMode: state.weatherMode,
+        emitterArray, emitterCount, pushEmitter,
+      });
+      WF.Loot?.renderHudLabels?.(cam);
+    }
     WF.Registry.renderHudLabelsAll(cam);
 
     if (emitterCount > 0) {
@@ -3918,13 +4390,14 @@
     simUniformData.set([
       simTime, dt, C.WORLD_SIZE, C.HALF_WORLD,
       gwDirX, gwDirZ, state.windSpeed, state.windGust,
-      gridOriginX, gridOriginZ, C.WIND_GRID, C.WIND_CELL_SIZE,
+      gridOriginX, gridOriginZ, activeWindGrid, windCellSize,
       gridShiftX, gridShiftZ, emitterCount, state.fireSpread ? 1.0 : 0.0,
       hero.x, heroY, hero.z, heroSpeed,
       state.burnDuration, state.regrowDuration, state.freezeDuration, C.TOTAL_VEG_CAPACITY,
       0, 0, 0, actionCount,
       0, 0, -1.1, 1.0,
       state.weatherMode, state.weatherAccum, 0, WF.Resources?.getPickupRadius ? WF.Resources.getPickupRadius() : 3.2,
+      activeWindY, windCellY, windAlgo, windAlgo >= 1 ? 1.85 : 0.0,
     ]);
     device.queue.writeBuffer(simUniformBuf, 0, simUniformData);
 
@@ -3954,14 +4427,18 @@
       state.lightningFlash
     );
     const sunDir = lighting.lightDir;
-    const shadowHalf = 34.0 * Math.min(1.5, Math.max(0.85, state.zoom));
-    const lightEye = [cam.focusX + sunDir[0] * 55, focusY + sunDir[1] * 55, cam.focusZ + sunDir[2] * 55];
+    const shadowScale = Math.max(1.0, mechaCamZoomMul * 0.88);
+    const shadowHalf = 34.0 * Math.min(1.5, Math.max(0.85, state.zoom)) * shadowScale;
+    const sunDist = 55.0 * shadowScale;
+    const lightEye = [cam.focusX + sunDir[0] * sunDist, focusY + sunDir[1] * sunDist, cam.focusZ + sunDir[2] * sunDist];
     const lightView = M.mat4LookAt(lightEye, [cam.focusX, focusY, cam.focusZ], [0, 1, 0]);
-    const lightProj = M.mat4Ortho(-shadowHalf, shadowHalf, -shadowHalf, shadowHalf, 5.0, 130.0);
+    const lightProj = M.mat4Ortho(-shadowHalf, shadowHalf, -shadowHalf, shadowHalf, 5.0, 130.0 * shadowScale);
     const lightViewProj = M.mat4Mul(lightProj, lightView);
-    const shadowPlanes = M.extractFrustumPlanes(lightViewProj);
+    // Only the outdoor terrain, vegetation and logs sample the directional shadow map.
+    const renderOutdoorShadows = state.shadowEnabled && !inFoundryMap;
     const shadowChunks = [];
-    if (state.shadowEnabled) {
+    if (renderOutdoorShadows) {
+      const shadowPlanes = M.extractFrustumPlanes(lightViewProj);
       for (let cid = 0; cid < C.CHUNK_COUNT; cid++) {
         const b = chunkBounds[cid];
         if (!b) continue;
@@ -3997,8 +4474,9 @@
     }
 
     // 9. Upload RenderUniforms (camRight.w & camUp.w carry 1.5m-snapped infinite terrain origin!)
-    const terrainOriginX = Math.floor(cam.focusX / 1.5) * 1.5;
-    const terrainOriginZ = Math.floor(cam.focusZ / 1.5) * 1.5;
+    const tStep = 1.5 * macroTerrainScale;
+    const terrainOriginX = Math.floor(cam.focusX / tStep) * tStep;
+    const terrainOriginZ = Math.floor(cam.focusZ / tStep) * tStep;
     renderUFloat.set(cam.viewProj, 0);
     renderUFloat.set(lightViewProj, 16);
     renderUFloat.set([cam.right[0], cam.right[1], cam.right[2], terrainOriginX], 32);
@@ -4007,8 +4485,8 @@
     renderUFloat.set([sunDir[0], sunDir[1], sunDir[2], state.weatherMode], 44);
     renderUUint[48] = chunkVisLo >>> 0;
     renderUUint[49] = chunkVisHi >>> 0;
-    renderUUint[50] = state.shadowEnabled ? 1 : 0;
-    renderUUint[51] = (state.showWindOverlay ? 1 : 0) | (state.showChunkOverlay ? 2 : 0);
+    renderUUint[50] = ((renderOutdoorShadows ? 1 : 0) | (activeWindGrid << 8)) >>> 0;
+    renderUUint[51] = (((state.showWindOverlay ? 1 : 0) | (state.showChunkOverlay ? 2 : 0)) | (macroTerrainScale << 8)) >>> 0;
 
     // 3D Ground Cursor Ring (expands dynamically during Skill Charging 50%->150% & Weapon Hold-to-Charge!)
     let curRad = state.brushRadius;
@@ -4062,12 +4540,13 @@
       renderUFloat.set([pointer.worldX, pointer.worldZ, curRad, 0], 52);
     }
     renderUFloat.set(curCol, 56);
-    renderUFloat.set([simTime, gridOriginX, gridOriginZ, C.WIND_GRID], 60);
+    renderUFloat.set([simTime, gridOriginX, gridOriginZ, windCellSize], 60);
     renderUFloat.set(state.weatherWeights, 64);
     renderUFloat.set(lighting.sunColor, 68);
     renderUFloat.set(lighting.skyAmbient, 72);
     renderUFloat.set(lighting.groundAmbient, 76);
     renderUFloat.set(lighting.fogColor, 80);
+    renderUFloat.set([activeWindGrid, activeWindY, windCellSize, windCellY], 84);
     device.queue.writeBuffer(renderUniformBuf, 0, renderUniformBufCPU);
 
     // 10. Prepare Dynamic Prop & VFX Draw Slots
@@ -4126,19 +4605,19 @@
       hero.z + tremorZ - handSin * side + handCos * fwd,
     ];
 
-    const mechaRendered = WF.Mecha?.renderPilotedHero?.({
+    const mechaRendered = !foundryCamOverride && WF.Mecha?.renderPilotedHero?.({
       addPropDraw, makeModelMatrix,
       hero, heroY, heroRenderYaw, tremorX, tremorZ, heroTint, simTime, heroSpeed,
       vfxMeshes: { ring: shockRingVfxMesh, lightningArc: lightningArcMesh, cone: windConeVfxMesh },
     });
-    const paperDollRendered = !mechaRendered && WF.PaperDoll?.renderHero?.({
+    const paperDollRendered = !foundryCamOverride && !mechaRendered && WF.PaperDoll?.renderHero?.({
       addPropDraw, makeModelMatrix,
       hero, heroY, heroRenderYaw, hScaleXZ, hScaleY, tremorX, tremorZ,
       heroTint, heroAccent, gwDirX, gwDirZ, simTime, capeAmp, isChg, chargeRatio, enchObj,
       placeHand, wpnKey, heroSpeed, swingT, swingSign: state.basicAttack.swingSign,
       vfxMeshes: { ring: shockRingVfxMesh, lightningArc: lightningArcMesh, cone: windConeVfxMesh },
     });
-    if (!mechaRendered && !paperDollRendered) {
+    if (!foundryCamOverride && !mechaRendered && !paperDollRendered) {
       addPropDraw(
         heroMesh,
         makeModelMatrix(hero.x + tremorX, heroY, hero.z + tremorZ, heroRenderYaw, hScaleXZ, hScaleY, hScaleXZ),
@@ -4146,8 +4625,8 @@
       );
     }
 
-    if (mechaRendered) {
-      // Piloted Mecha renders its own modular Left/Right/Two-Handed 3D Weapons!
+    if (foundryCamOverride || mechaRendered) {
+      // Piloted Mecha (or Gantry Animated Mecha) renders its own modular Weapons!
     } else if (wpnKey === 'sword') {
       // 🗡️ Sword: snappy wide horizontal alternating diagonal cleave!
       const sgn = state.basicAttack.swingSign;
@@ -4223,8 +4702,8 @@
       );
     }
 
-    // Render Streamed Biome Props, Indestructible Obstacles & Interactive 3D Objects via Hot-Pluggable plugins/props.js!
-    if (HAS_PROPS) {
+    // Render Streamed Biome Props, Indestructible Obstacles & Interactive 3D Objects (outdoor world only!)
+    if (!inFoundryMap && HAS_PROPS) {
       WF.Props.collectDraws(addPropDraw, makeModelMatrix, {
         visibleChunks, chunkProps, interactiveObjects, selectedObjId, shockRingVfxMesh, simTime,
       });
@@ -4308,10 +4787,17 @@
       }
     }
 
-    // Collect 3D Draw Calls from Optional Hot-Pluggable Loot Drops & Monsters Modules
-    WF.Loot?.collectDraws?.(addPropDraw, makeModelMatrix, simTime);
-    WF.Registry.collectDrawsAll(addPropDraw, makeModelMatrix, { ring: shockRingVfxMesh, lightningArc: lightningArcMesh }, simTime);
-    WF.Monsters?.collectDraws?.(addPropDraw, makeModelMatrix, shockRingVfxMesh, meteorMesh, simTime);
+    // Collect 3D Draw Calls: inside Foundry Map only Foundry + Active Mecha Turrets/Drones; outdoors full world!
+    if (inFoundryMap) {
+      WF.MechaFoundry?.collectDraws?.(addPropDraw, makeModelMatrix, { ring: shockRingVfxMesh, lightningArc: lightningArcMesh }, simTime);
+      if (!foundryCamOverride) {
+        WF.Mecha?.collectDraws?.(addPropDraw, makeModelMatrix, { ring: shockRingVfxMesh, lightningArc: lightningArcMesh }, simTime);
+      }
+    } else {
+      WF.Loot?.collectDraws?.(addPropDraw, makeModelMatrix, simTime);
+      WF.Registry.collectDrawsAll(addPropDraw, makeModelMatrix, { ring: shockRingVfxMesh, lightningArc: lightningArcMesh }, simTime);
+      WF.Monsters?.collectDraws?.(addPropDraw, makeModelMatrix, shockRingVfxMesh, meteorMesh, simTime);
+    }
 
     if (propSlot > 0) {
       device.queue.writeBuffer(propUniformBuf, 0, propUploadArray, 0, (propSlot * PROP_STRIDE) / 4);
@@ -4337,16 +4823,57 @@
     // --- Pass 1: GPU Compute Simulation (Local Wind + Vegetation Physics + GPU Frustum Cull + Particles) ---
     const cp = enc.beginComputePass();
 
-    // 1a. Local Wind & Element Field Ping-Pong
-    cp.setPipeline(windSimPipe);
-    cp.setBindGroup(0, pingPong === 0 ? windSimBG_AB : windSimBG_BA);
-    cp.dispatchWorkgroups(C.WIND_GRID / 8, C.WIND_GRID / 8);
+    // 1a. True 3D Local Wind & Element Fluid Solver (3 selectable GPU algorithms with exact A/B parity!)
+    const wgXZ = activeWindGrid / 4;
+    const wgY  = activeWindY / 4;
+    const bgFwd = pingPong === 0 ? windSimBG_AB : windSimBG_BA;
+    const bgRev = pingPong === 0 ? windSimBG_BA : windSimBG_AB;
+
+    if (windAlgo === 2) {
+      // Algo 2: MacCormack 2nd-Order Predictor (A->Aux) + BFECC Corrector (A+Aux->B) + Forces In-Place on B!
+      cp.setPipeline(windMcFwdPipe);
+      cp.setBindGroup(0, pingPong === 0 ? windMcFwdBG_A : windMcFwdBG_B);
+      cp.dispatchWorkgroups(wgXZ, wgY, wgXZ);
+
+      cp.setPipeline(windMcCorrPipe);
+      cp.setBindGroup(0, pingPong === 0 ? windMcCorrBG_AB : windMcCorrBG_BA);
+      cp.dispatchWorkgroups(wgXZ, wgY, wgXZ);
+
+      cp.setPipeline(windForcesPipe);
+      cp.setBindGroup(0, bgFwd);
+      cp.dispatchWorkgroups(wgXZ, wgY, wgXZ);
+    } else {
+      // Algo 0 & 1: 3D Semi-Lagrangian Advection + Buoyancy + 3D Emitters + Ground Snow (A -> B)
+      cp.setPipeline(windSimPipe);
+      cp.setBindGroup(0, bgFwd);
+      cp.dispatchWorkgroups(wgXZ, wgY, wgXZ);
+    }
+
+    if (windAlgo >= 1) {
+      // Pass 2: 3D Vorticity Confinement + 3D Divergence (B -> A)
+      cp.setPipeline(windVortDivPipe);
+      cp.setBindGroup(0, bgRev);
+      cp.dispatchWorkgroups(wgXZ, wgY, wgXZ);
+
+      // Pass 3: Even Jacobi 3D Poisson Pressure Iterations (A -> B -> A -> ... -> A)
+      const pIters = windAlgo === 2 ? 6 : 4;
+      cp.setPipeline(windPressurePipe);
+      for (let pi = 0; pi < pIters; pi++) {
+        cp.setBindGroup(0, (pi & 1) === 0 ? bgFwd : bgRev);
+        cp.dispatchWorkgroups(wgXZ, wgY, wgXZ);
+      }
+
+      // Pass 4: Divergence-Free 3D Pressure Projection + Ground Downwash Splash (A -> B)
+      cp.setPipeline(windProjectPipe);
+      cp.setBindGroup(0, bgFwd);
+      cp.dispatchWorkgroups(wgXZ, wgY, wgXZ);
+    }
 
     // Downstream passes read from the just-written wind buffer (B when pingPong==0, A when pingPong==1)
     const readFromB = pingPong === 0;
 
-    // 1b. Niagara GPU Vegetation Physics + GPU Frustum Culling & Per-Asset Indirect Draw Compaction!
-    if (HAS_VEG_ASSETS && vegRenderers.length > 0) {
+    // 1b. Niagara GPU Vegetation Physics + GPU Frustum Culling (skip outdoor forest while inside Foundry Map!)
+    if (!inFoundryMap && HAS_VEG_ASSETS && vegRenderers.length > 0) {
       cp.setPipeline(vegSimPipe);
       cp.setBindGroup(0, readFromB ? vegSimBG_B : vegSimBG_A);
       cp.dispatchWorkgroups(Math.ceil(C.TOTAL_VEG_CAPACITY / 256));
@@ -4356,10 +4883,12 @@
       cp.dispatchWorkgroups(Math.ceil(C.TOTAL_VEG_CAPACITY / 256));
     }
 
-    // 1c. GPU 3D Physical Rolling Wood Logs (512 logs: gravity, rolling, wind blow-away, fire thermal lift)
-    cp.setPipeline(logSimPipe);
-    cp.setBindGroup(0, readFromB ? logSimBG_B : logSimBG_A);
-    cp.dispatchWorkgroups(Math.ceil(C.LOG_COUNT / 64));
+    // 1c. GPU 3D Physical Rolling Wood Logs (outdoor forest only)
+    if (!inFoundryMap) {
+      cp.setPipeline(logSimPipe);
+      cp.setBindGroup(0, readFromB ? logSimBG_B : logSimBG_A);
+      cp.dispatchWorkgroups(Math.ceil(C.LOG_COUNT / 64));
+    }
 
     // 1d. Airborne Dust, Elemental VFX & Cut-Grass/Wood-Chip Debris (28,672 particles)
     cp.setPipeline(particleSimPipe);
@@ -4369,7 +4898,7 @@
     cp.end();
 
     // --- Pass 2: Directional Shadow Map Pass (Trees + Wood Logs + Hero + 3D Objects) ---
-    if (state.shadowEnabled) {
+    if (renderOutdoorShadows) {
       const sp = enc.beginRenderPass({
         colorAttachments: [],
         depthStencilAttachment: {
@@ -4397,7 +4926,6 @@
           }
         }
       }
-      // Physical 3D rolling wood logs cast dynamic shadows too!
       sp.setPipeline(logShadowPipe);
       sp.setBindGroup(0, logShadowBG);
       sp.setVertexBuffer(0, woodLogMesh.buffer);
@@ -4432,32 +4960,32 @@
       },
     });
 
-    // 3a. Terrain (with shadow, heat/frost ground tint, wind/chunk debug overlays & 3D cursor)
-    rp.setPipeline(terrainPipe);
-    rp.setBindGroup(0, readFromB ? terrainBG_B : terrainBG_A);
-    rp.setVertexBuffer(0, terrainMesh.buffer);
-    rp.draw(terrainMesh.vertexCount);
+    // 3a. Outdoor Infinite Terrain & Forest & Logs (skipped cleanly inside Unified 3D Foundry + Proving Ground!)
+    if (!inFoundryMap) {
+      rp.setPipeline(terrainPipe);
+      rp.setBindGroup(0, readFromB ? terrainBG_B : terrainBG_A);
+      rp.setVertexBuffer(0, terrainMesh.buffer);
+      rp.draw(terrainMesh.vertexCount);
 
-    // 3b. Niagara Per-Asset GPU Indirect Mesh Renderers: EXACTLY 1 drawIndirect() per vegetation asset!
-    if (HAS_VEG_ASSETS && vegRenderers.length > 0) {
-      let lastPipe = null;
-      for (let s = 0; s < vegRenderers.length; s++) {
-        const va = vegRenderers[s];
-        if (va.pipe !== lastPipe) {
-          rp.setPipeline(va.pipe);
-          lastPipe = va.pipe;
+      if (HAS_VEG_ASSETS && vegRenderers.length > 0) {
+        let lastPipe = null;
+        for (let s = 0; s < vegRenderers.length; s++) {
+          const va = vegRenderers[s];
+          if (va.pipe !== lastPipe) {
+            rp.setPipeline(va.pipe);
+            lastPipe = va.pipe;
+          }
+          rp.setBindGroup(0, readFromB ? va.bgB : va.bgA);
+          rp.setVertexBuffer(0, va.mesh.buffer);
+          rp.drawIndirect(vegIndirectBuf, s * 16);
         }
-        rp.setBindGroup(0, readFromB ? va.bgB : va.bgA);
-        rp.setVertexBuffer(0, va.mesh.buffer);
-        rp.drawIndirect(vegIndirectBuf, s * 16);
       }
-    }
 
-    // 3c-2. GPU Physical 3D Rolling Wood Logs (512 instanced slots)
-    rp.setPipeline(logRenderPipe);
-    rp.setBindGroup(0, logRenderBG);
-    rp.setVertexBuffer(0, woodLogMesh.buffer);
-    rp.draw(woodLogMesh.vertexCount, C.LOG_COUNT);
+      rp.setPipeline(logRenderPipe);
+      rp.setBindGroup(0, logRenderBG);
+      rp.setVertexBuffer(0, woodLogMesh.buffer);
+      rp.draw(woodLogMesh.vertexCount, C.LOG_COUNT);
+    }
 
     // 3d. Hero & Interactive 3D Objects
     rp.setPipeline(propMainPipe);
@@ -4484,6 +5012,14 @@
     rp.setBindGroup(0, particleRenderBG);
     rp.draw(6, C.PARTICLE_COUNT);
 
+    // 3g. Toggleable GPU-Instanced 3D Local Wind Vector Arrow Debug View (Gold=+vy lift | Cyan=horiz | Violet=-vy downwash!)
+    if (state.showWindOverlay) {
+      const probeCount = (activeWindGrid >> 1) * (activeWindY >> 1) * (activeWindGrid >> 1);
+      rp.setPipeline(wind3DDebugPipe);
+      rp.setBindGroup(0, readFromB ? wind3DDebugBG_B : wind3DDebugBG_A);
+      rp.draw(12, probeCount);
+    }
+
     rp.end();
 
     // Non-blocking periodic ecosystem & deferred GPU resource harvest readback (every 20 frames — zero FPS stall!)
@@ -4493,6 +5029,12 @@
     }
 
     device.queue.submit([enc.finish()]);
+    if (sparseFrame) {
+      device.queue.onSubmittedWorkDone().then(
+        () => { sparseFrame.end = performance.now(); },
+        () => { sparseFrame.end = sparseFrame.start; },
+      );
+    }
     pingPong = 1 - pingPong;
 
     if (doReadback) {

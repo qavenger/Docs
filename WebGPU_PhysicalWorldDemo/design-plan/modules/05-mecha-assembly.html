@@ -3,201 +3,635 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>05 · 模块化机甲拼装蓝图 | 机甲×魔导 策划案</title>
+<title>05 · 机甲 2.0 架构、机甲工厂与驱动物理总纲 | 机甲×魔导 策划案</title>
 <link rel="stylesheet" href="../shared/plan-theme.css" />
+<style>
+  .arch-layer {
+    display: grid; grid-template-columns: 112px 1fr; gap: 10px; align-items: stretch;
+    padding: 9px 11px; border-radius: 9px;
+    background: rgba(11, 17, 29, 0.92); border: 1px solid rgba(148, 178, 218, 0.22);
+  }
+  .arch-layer-tag {
+    display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+    padding: 6px; border-radius: 7px; font-weight: 800; font-size: 11.5px; line-height: 1.35;
+  }
+  .mini-tbl { width: 100%; border-collapse: collapse; font-size: 11.5px; color: #d6e6fa; margin-top: 6px; }
+  .mini-tbl th { text-align: left; padding: 5px 7px; border-bottom: 1px solid rgba(148,178,218,0.28); color: #ffe4a8; }
+  .mini-tbl td { padding: 5px 7px; border-bottom: 1px solid rgba(148,178,218,0.12); vertical-align: top; }
+  .badge-dim {
+    display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 700;
+    background: rgba(86, 194, 255, 0.14); border: 1px solid rgba(86, 194, 255, 0.36); color: #9de2ff;
+  }
+  .prop-card {
+    display: flex; flex-direction: column; gap: 8px; padding: 12px 13px; border-radius: 10px;
+    background: rgba(13, 20, 34, 0.94); border: 1px solid rgba(148, 178, 218, 0.24);
+  }
+  .prop-card.rec {
+    border-color: rgba(78, 245, 176, 0.58);
+    background: linear-gradient(180deg, rgba(14, 34, 42, 0.92), rgba(10, 16, 26, 0.96));
+  }
+</style>
 </head>
 <body>
 <div class="standalone-bar">
   <div class="sb-left">
     <a class="sb-back" href="../index.html#tab=mecha">← 返回策划案主门户</a>
-    <span>🤖 05 · 模块化机甲拼装蓝图</span>
+    <span>🤖 05 · 机甲 2.0 架构、机甲工厂与驱动物理总纲（已合并原 05/08）</span>
   </div>
   <a class="btn-play" href="../../index.html">🚀 打开 3D WebGPU 实机沙盒</a>
 </div>
 
 <main class="mod-wrap">
-  <!-- SECTION 1: DEEP MODULAR PLAYER MECHA ASSEMBLY WORKBENCH -->
-  <section class="sec" id="sec-mecha-builder">
+  <!-- SECTION 1: NEW MECHA 2.0 3-LAYER COMPONENT TAXONOMY -->
+  <section class="sec" style="border-color:rgba(245,185,82,0.48);">
     <div class="sec-head">
-      <h2>🤖 1. 深度模块化机甲拼装蓝图（6 底盘 × 9 非方形躯干 × 左右独立肩部 × 11 多槽背部 × 11 臂载）</h2>
-      <small>最小运行仅需「底盘 + 躯干 + 动力核心」· 肩部固定分左右 2 挂点 · 背部按躯干格数自由组合，主背槽默认 [SPACE] 驱动</small>
+      <h2>🧩 1. 机甲 2.0 全新部件分层体系（纯工业/物理属性 · 暂不含魔法）</h2>
+      <small>以《围攻》驱动物理 + 《重装机兵》载重/SP装甲 + 《金属疲劳》部位组装为底座，把「骨架规模/形态」与「装甲轻重」彻底解耦为双正交维度</small>
     </div>
-    <div class="grid-2">
-      <div class="sub-panel" style="gap:8px;">
-        <div style="font-size:12px;color:#ffe4a8;font-weight:700;">1. 行走底盘（决定 2 骨骼 Foot IK / 载具物理、腿长比例与重量步频）</div>
-        <div class="pill-row" id="mb-legs"></div>
 
-        <div style="font-size:12px;color:#ffe4a8;font-weight:700;">2. 躯干构型（决定背部槽位数 N、体量倍率 1.04×~2.88× 与 [E] 躯干技）</div>
-        <div class="pill-row" id="mb-torso"></div>
-
-        <div style="font-size:12px;color:#ffe4a8;font-weight:700;">3. 核心动力炉（决定热容上限、[R] 核心技与环境散热联动）</div>
-        <div class="pill-row" id="mb-core"></div>
-
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-size:12px;color:#ffe4a8;font-weight:700;">4. 左右独立肩部武装（固定左/右双肩 · 默认 [1] / [2] 独立发射）</span>
-          <span id="mb-sh-status" class="tag-chip">双肩挂载</span>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+      <!-- Layer 1: Mandatory Core Trio -->
+      <div class="arch-layer" style="border-color:rgba(245,185,82,0.52);">
+        <div class="arch-layer-tag" style="background:rgba(245,185,82,0.16);border:1px solid rgba(245,185,82,0.48);color:#ffe4a8;">
+          <span>第一层 · 必选</span>
+          <span style="font-size:10px;font-weight:600;color:#ffd074;">最小可测试单位</span>
         </div>
-        <div style="font-size:11px;color:#9bb4d4;">左肩挂载（可置空）：</div>
-        <div class="pill-row" id="mb-lsh"></div>
-        <div style="font-size:11px;color:#9bb4d4;">右肩挂载（可置空）：</div>
-        <div class="pill-row" id="mb-rsh"></div>
-
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-size:12px;color:#ffe4a8;font-weight:700;">5. 背部多槽组件（受躯干格数限制 · 主背槽 #1 默认 [SPACE] 驱动）</span>
-          <span id="mb-slot-budget" class="tag-chip" style="font-weight:700;">槽位 0 / 4</span>
+        <div class="grid-3" style="gap:8px;">
+          <div style="font-size:11.5px;color:#d6e6fa;">
+            <b style="color:#ffd86b;">① 底盘（Chassis · 常规移动物理）</b><br/>
+            决定地面移动方式、转向特性、爬坡能力、重心底宽与越障性。<br/>
+            <span style="color:#9eb7d8;">• 足系：双足步战 / 反关节高速跃进 / 四足重炮 / 六足蜘蛛 / 八足攀岩工程足<br/>• 载具：4×4侦察轮 / 6×6突击轮 / 重型双履带 / 铰接巨履带 / 掘进钻地履带<br/>• 悬浮：气垫浮盘 / 磁悬浮底盘</span>
+          </div>
+          <div style="font-size:11.5px;color:#d6e6fa;">
+            <b style="color:#56f0ff;">② 骨架（Frame · 规模 × 拓扑）</b><br/>
+            承载装甲与全部挂点的内部钢骨，决定<b>尺寸规模</b>（<code>S小型 / M中型 / L大型 / XL泰坦</code>）与<b>机甲形态</b>（<code>类人型 / 类战车 / 多足兽型 / 母舰工程型</code>）。<br/>
+            <span style="color:#9eb7d8;">• 裸骨架即可下台架试跑（极轻极快，但零装甲防护）<br/>• 骨架决定可挂载点拓扑，杜绝视觉穿模</span>
+          </div>
+          <div style="font-size:11.5px;color:#d6e6fa;">
+            <b style="color:#4ef5b0;">③ 动力源（Power Plant · 载重 × 功率）</b><br/>
+            机甲的心脏：提供<b>最大额定载重（吨位）</b>、<b>总输出功率（MW）</b>、散热曲线及<b>工业物理属性亲和</b>（火/热能、水/高压液压、电/超导、冰/液氮、动能）。<br/>
+            <span style="color:#9eb7d8;">• 涡轮柴油 / 液冷高压电炉 / 聚变炉 / 液氮超导炉 / 泰坦双联炉</span>
+          </div>
         </div>
-        <div class="pill-row" id="mb-back"></div>
-
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-size:12px;color:#ffe4a8;font-weight:700;">6. 双臂武装（大部通用可双持 · 特殊分左右 · 重器占双手 · 可置空）</span>
-          <span id="mb-hand-status" class="tag-chip">单臂双持模式</span>
-        </div>
-        <div style="font-size:11px;color:#9bb4d4;">左臂挂载（通用 / 仅左臂 / 双手重器）：</div>
-        <div class="pill-row" id="mb-larm"></div>
-
-        <div style="font-size:11px;color:#9bb4d4;">右臂挂载（通用 / 仅右臂 / 双手重器）：</div>
-        <div class="pill-row" id="mb-rarm"></div>
       </div>
 
+      <!-- Layer 2: Orthogonal Armor Shell -->
+      <div class="arch-layer" style="border-color:rgba(86,194,255,0.48);">
+        <div class="arch-layer-tag" style="background:rgba(86,194,255,0.16);border:1px solid rgba(86,194,255,0.45);color:#9de2ff;">
+          <span>第二层 · 外壳</span>
+          <span style="font-size:10px;font-weight:600;color:#56c2ff;">独立轻重维度</span>
+        </div>
+        <div style="font-size:12px;color:#d6e6fa;line-height:1.58;">
+          <b style="color:#7ce8ff;">④ 躯干装甲（Torso Armor Shell）—— 将「尺寸规模」与「装甲轻重」拆为两个独立维度！</b><br/>
+          包裹在骨架外部，决定机甲的<b>装甲级别（裸骨 / 轻甲 / 中甲 / 重甲 / 复合反应装甲）</b>、<b>SP 外挂装甲片上限</b>、元素抗性（耐火陶瓷 / 绝缘防电 / 疏水防冻）与外形剪影。<br/>
+          <span class="badge-dim">全新构筑自由</span>
+          例如：<b>XL 泰坦级骨架 + 轻型空心钛合金装甲</b> = 10 米高却异常灵活的高速“<b>轻装突击泰坦</b>”；
+          <b>S 小型骨架 + 重型复合反应装甲</b> = 抗揍耐砸的“<b>袖珍重甲铁罐</b>”；
+          <b>L 战车骨架 + 工程防爆装甲</b> = 专门顶前线修装备的“<b>重装工程抢修车</b>”！
+        </div>
+      </div>
+
+      <!-- Layer 3: Detail Modules (3 Clean Families) -->
+      <div class="arch-layer" style="border-color:rgba(192,132,252,0.48);">
+        <div class="arch-layer-tag" style="background:rgba(192,132,252,0.16);border:1px solid rgba(192,132,252,0.45);color:#e0b8ff;">
+          <span>第三层 · 细节</span>
+          <span style="font-size:10px;font-weight:600;color:#c084fc;">3 大功能组件库</span>
+        </div>
+        <div class="grid-3" style="gap:8px;">
+          <div style="font-size:11.5px;color:#d6e6fa;">
+            <b style="color:#ff8ea3;">A. 战斗组件（Combat）</b><br/>
+            全部自带真实重量、功耗、开火后坐力与物理元素属性：<br/>
+            • <b>动能/实弹</b>：链锯、液压凿/钻、旋转机炮、穿甲主炮、迫击炮、垂发导弹<br/>
+            • <b>火/热能</b>：火焰喷射器、热熔炮、燃烧榴弹<br/>
+            • <b>电/电磁</b>：电磁轨道炮、特斯拉电弧塔、EMP脉冲炮<br/>
+            • <b>水/冰</b>：高压冲击水炮（击退+挂潮湿导电）、液氮急冻枪（造冰墙/冰面）
+          </div>
+          <div style="font-size:11.5px;color:#d6e6fa;">
+            <b style="color:#7df2b0;">B. 辅助组件（Auxiliary · 增益+职能）</b><br/>
+            既可强化属性，也可直接定义<b>非输出辅助玩法</b>：<br/>
+            • <b>属性强化</b>：SP外挂装甲仓、火控雷达（+射程/+锁敌）、陀螺稳定仪（-后坐力/+防翻）、液冷散热排、电容扩容<br/>
+            • <b>工程维修</b>：纳米焊接光束臂（修结构/补SP）、掩体投射器、磁吸起重回收臂<br/>
+            • <b>召唤/母舰</b>：无人机母巢（侦察/维修/护卫/自爆蜂）、固定哨戒炮塔投放舱、自走蛛雷舱<br/>
+            • <b>电子控场</b>：全息诱饵投影、光学隐身幕、重力牵引/斥力场、热风鼓风机
+          </div>
+          <div style="font-size:11.5px;color:#d6e6fa;">
+            <b style="color:#56f0ff;">C. 辅助推进组件（Propulsion）</b><br/>
+            以真实推力矢量驱动刚体，默认由 <code>[SPACE]</code> 触发：<br/>
+            • <b>飞行类</b>：喷射飞翼、四联涵道旋翼（高稳悬停）、垂直起降矢量翼<br/>
+            • <b>滑行/突进类</b>：矢量火箭推进器、低空电磁滑靴、气垫加速裙<br/>
+            • <b>跃迁/特种机动</b>：短距相位传送引擎、液压蓄力弹跳器（大跳砸地）、工业钩索牵引绞盘
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2D Matrix: Scale x Armor Weight -->
+    <div class="sub-panel">
+      <b style="color:#ffe4a8;">📐 双维度解耦示例：骨架规模（4 阶） × 躯干装甲轻重（4 阶）= 16 种差异化手感</b>
+      <table class="mini-tbl">
+        <thead>
+          <tr>
+            <th>骨架规模 \ 躯干装甲</th>
+            <th style="color:#9eb7d8;">裸骨架（0甲）</th>
+            <th style="color:#4ef5b0;">轻型装甲（高机动）</th>
+            <th style="color:#ffd859;">中型装甲（均衡）</th>
+            <th style="color:#ff852b;">重型/反应装甲（堡垒）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b style="color:#56f0ff;">S 小型外骨骼骨</b> (3.6m · 1.8×人)</td>
+            <td>极限赛车/工地试车架</td>
+            <td>侦察尖兵 / 钩索刺客</td>
+            <td>标准轻型突击机</td>
+            <td>袖珍重甲铁罐 / 防爆工兵</td>
+          </tr>
+          <tr>
+            <td><b style="color:#7df2b0;">M 战术中型骨</b> (6.5m · 3.3×人)</td>
+            <td>高速试炮/无人机挂架</td>
+            <td>空战飞翼猎手 / 医疗快反车</td>
+            <td>全能主力战甲 / 主战坦克</td>
+            <td>重盾突击兵 / 阵地炮台</td>
+          </tr>
+          <tr>
+            <td><b style="color:#ffd859;">L 骑士大型骨</b> (11.5m · 5.8×人)</td>
+            <td>轻载重炮平台（大炮小车）</td>
+            <td>高机动突击巨甲（推进滑行）</td>
+            <td>攻城重堡 / 工程抢修母车</td>
+            <td>超重陆行要塞 / 碾压战车</td>
+          </tr>
+          <tr>
+            <td><b style="color:#ff5277;">XL 泰坦巨神骨</b> (19.5m · 9.8×人)</td>
+            <td>超大型工业吊装骨船</td>
+            <td><b>轻装高机动泰坦</b>（高速大跨步+矢量闪避）</td>
+            <td>标准战将泰坦 / 空中无人机母舰</td>
+            <td>终极帝国堡垒泰坦（移动城塞）</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 1B: POPULAR MECHA IP SCALE SURVEY & ENGINE-CALIBRATED GAME SCALE LADDER -->
+  <section class="sec" id="sec-ip-scale" style="border-color:rgba(86,194,255,0.52);">
+    <div class="sec-head">
+      <h2>📏 1B. 热门机甲 IP 尺寸分级调研审计 &amp; 游戏内缩放映射方案</h2>
+      <small>综合 14 个经典欧美/日系机甲 IP 设定身高与本作 3D 世界（人类 2.0m / 橡树 5.85m / 松树 6.15m / 相机 FOV 42°）实测边界校准</small>
+    </div>
+
+    <!-- True-to-Scale Visual Silhouette Height Ruler SVG -->
+    <div class="sub-panel" style="margin-bottom:14px;align-items:center;">
+      <b style="color:#ffe4a8;align-self:flex-start;">📐 等比例身高参照标尺（0m – 24m，对比本作人类、树木、旧版与新版 4 阶缩放）</b>
+      <svg viewBox="0 0 920 225" width="100%" style="background:#070c15;border-radius:10px;border:1px solid rgba(148,178,218,0.22);margin-top:6px;">
+        <!-- Horizontal height gridlines: ground y=190, scale = 7.2 px/m -->
+        <line x1="36" y1="190" x2="900" y2="190" stroke="#476086" stroke-width="2"/>
+        <line x1="36" y1="147" x2="900" y2="147" stroke="rgba(148,178,218,0.16)" stroke-dasharray="4 4"/>
+        <text x="8" y="150" fill="#8da2bd" font-size="9">6m(树)</text>
+        <line x1="36" y1="104" x2="900" y2="104" stroke="rgba(148,178,218,0.16)" stroke-dasharray="4 4"/>
+        <text x="8" y="107" fill="#8da2bd" font-size="9">12m</text>
+        <line x1="36" y1="60" x2="900" y2="60" stroke="rgba(148,178,218,0.18)" stroke-dasharray="4 4"/>
+        <text x="8" y="63" fill="#ffd859" font-size="9">18m</text>
+        <line x1="36" y1="17" x2="900" y2="17" stroke="rgba(255,82,119,0.22)" stroke-dasharray="4 4"/>
+        <text x="8" y="20" fill="#ff8ea3" font-size="9">24m</text>
+
+        <!-- 1. Human Hero 2.0m (14.4px) -->
+        <rect x="64" y="176" width="8" height="14" rx="2" fill="#e6eefc"/>
+        <text x="68" y="206" fill="#e6eefc" font-size="9" text-anchor="middle">人类</text>
+        <text x="68" y="218" fill="#8da2bd" font-size="8.5" text-anchor="middle">2.0m</text>
+
+        <!-- 2. Oak / Pine Tree 6.0m (43.2px) -->
+        <rect x="122" y="170" width="6" height="20" fill="#6b4a2b"/>
+        <polygon points="125,146 108,174 142,174" fill="#3a8840" stroke="#5cc466" stroke-width="1"/>
+        <text x="125" y="206" fill="#7df2b0" font-size="9" text-anchor="middle">橡/松树</text>
+        <text x="125" y="218" fill="#8da2bd" font-size="8.5" text-anchor="middle">6.0m</text>
+
+        <!-- 3. S-Tier Exo 3.6m (26px) -->
+        <rect x="198" y="164" width="22" height="26" rx="4" fill="rgba(86,240,255,0.26)" stroke="#56f0ff" stroke-width="1.8"/>
+        <text x="209" y="159" fill="#56f0ff" font-size="9" font-weight="700" text-anchor="middle">3.6m</text>
+        <text x="209" y="206" fill="#56f0ff" font-size="9" font-weight="700" text-anchor="middle">S 外骨骼</text>
+        <text x="209" y="218" fill="#8da2bd" font-size="8" text-anchor="middle">VOTOMS/AMP</text>
+
+        <!-- 4. M-Tier Tactical 6.5m (47px) -->
+        <rect x="292" y="143" width="34" height="47" rx="5" fill="rgba(78,245,176,0.24)" stroke="#4ef5b0" stroke-width="2"/>
+        <text x="309" y="138" fill="#4ef5b0" font-size="9.5" font-weight="700" text-anchor="middle">6.5m</text>
+        <text x="309" y="206" fill="#4ef5b0" font-size="9" font-weight="700" text-anchor="middle">M 战术主力</text>
+        <text x="309" y="218" fill="#8da2bd" font-size="8" text-anchor="middle">泰坦陨落/前线</text>
+
+        <!-- 5. L-Tier Knight / AC6 11.5m (83px) -->
+        <rect x="404" y="107" width="50" height="83" rx="6" fill="rgba(255,216,89,0.22)" stroke="#ffd859" stroke-width="2.2"/>
+        <text x="429" y="101" fill="#ffd859" font-size="10" font-weight="700" text-anchor="middle">11.5m</text>
+        <text x="429" y="206" fill="#ffd859" font-size="9" font-weight="700" text-anchor="middle">L 骑士/AC重机</text>
+        <text x="429" y="218" fill="#8da2bd" font-size="8" text-anchor="middle">AC6/帝国骑士/雷神</text>
+
+        <!-- 6. Old Boss Ceiling Reference 13.6m (dashed ghost) -->
+        <rect x="498" y="92" width="54" height="98" rx="6" fill="none" stroke="rgba(148,178,218,0.45)" stroke-width="1.6" stroke-dasharray="5 3"/>
+        <text x="525" y="86" fill="#9eb7d8" font-size="9" text-anchor="middle">旧版上限 13.6m</text>
+        <text x="525" y="206" fill="#9eb7d8" font-size="8.5" text-anchor="middle">(旧版泰坦)</text>
+
+        <!-- 7. XL-Tier Colossal Titan / Gundam 19.5m (140px) -->
+        <rect x="604" y="50" width="76" height="140" rx="8" fill="rgba(255,82,119,0.22)" stroke="#ff5277" stroke-width="2.6"/>
+        <polygon points="614,50 626,28 638,50" fill="#ffd859"/><polygon points="646,50 658,28 670,50" fill="#ffd859"/>
+        <text x="642" y="22" fill="#ff8ea3" font-size="10.5" font-weight="800" text-anchor="middle">★ XL 泰坦 19.5m (近10倍人类!)</text>
+        <text x="642" y="206" fill="#ff5277" font-size="9.5" font-weight="700" text-anchor="middle">XL 战将泰坦</text>
+        <text x="642" y="218" fill="#8da2bd" font-size="8" text-anchor="middle">RX-78高达/战犬-掠夺者/Combot</text>
+
+        <!-- 8. Non-Playable World Boss / Megastructure Reference 24m+ -->
+        <rect x="748" y="17" width="96" height="173" rx="8" fill="rgba(192,132,252,0.10)" stroke="#c084fc" stroke-width="1.8" stroke-dasharray="6 4"/>
+        <text x="796" y="12" fill="#d6a4ff" font-size="9.5" font-weight="700" text-anchor="middle">35–80m 奇观/巨型Boss</text>
+        <text x="796" y="106" fill="#c6a5ef" font-size="9" text-anchor="middle">可定制·不可直接驾驶</text>
+        <text x="796" y="120" fill="#c6a5ef" font-size="9" text-anchor="middle">作为移动中转站/母舰</text>
+        <text x="796" y="206" fill="#c084fc" font-size="9" text-anchor="middle">帝皇泰坦/猎人/EVA</text>
+        <text x="796" y="218" fill="#8da2bd" font-size="8" text-anchor="middle">移动据点与出征中转站</text>
+      </svg>
+    </div>
+
+    <div class="grid-2" style="gap:12px;">
+      <!-- Audited IP Scale Table -->
+      <div class="sub-panel">
+        <b style="color:#ffe4a8;">📚 主流机甲 IP 身高与分级横向审计表</b>
+        <table class="mini-tbl">
+          <thead>
+            <tr><th>尺寸带</th><th>代表 IP 与机体</th><th>设定身高</th><th>吨位</th><th>体感特征</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="color:#56f0ff;font-weight:700;">外骨骼/轻步战<br/>(3–5m)</td>
+              <td>异形 Power Loader / VOTOMS Scopedog / 阿凡达 AMP / 鲁路修 KMF / WH40K 无畏</td>
+              <td><code>2.8–4.8m</code></td>
+              <td>2–20t</td>
+              <td>半棵树高，林下与巷战游走</td>
+            </tr>
+            <tr>
+              <td style="color:#4ef5b0;font-weight:700;">战术主力<br/>(5.5–8m)</td>
+              <td>泰坦陨落 Stryder–Ogre / 前线任务 Wanzer / 星际 歌利亚 / 机动警察 Ingram</td>
+              <td><code>5.6–8.0m</code></td>
+              <td>25–65t</td>
+              <td>与树冠齐平，人与机甲最佳并肩感</td>
+            </tr>
+            <tr>
+              <td style="color:#ffd859;font-weight:700;">重机/骑士<br/>(9–14m)</td>
+              <td>AC6 标准/坦克AC / WH40K 帝国骑士 / BattleTech 重型-突击 / 星际 雷神 / VF-1</td>
+              <td><code>9.5–14.0m</code></td>
+              <td>60–150t</td>
+              <td>2 倍树高，踩林碾兵、高速喷射</td>
+            </tr>
+            <tr>
+              <td style="color:#ff5277;font-weight:700;">巨神/泰坦<br/>(15–26m)</td>
+              <td>高达 RX-78-2 (18m) &amp; 沙扎比 / 金属疲劳 Combot / WH40K 战犬-掠夺者 / 星际 奥丁</td>
+              <td><code>15.0–25.0m</code></td>
+              <td>80–750t</td>
+              <td>3–4 倍树高，极致巨物压迫感</td>
+            </tr>
+            <tr>
+              <td style="color:#c084fc;font-weight:700;">奇观/怪兽级<br/>(40–85m+)</td>
+              <td>WH40K 帝皇泰坦 (55m+) / 精神力高达 (40m) / EVA (80m) / 环太平洋 猎人 (80m)</td>
+              <td><code>40–85m+</code></td>
+              <td>2,000t+</td>
+              <td>摩天楼尺度，仅适合做世界Boss/地标</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Engine Camera & Scale Mapping Solution -->
+      <div class="sub-panel" style="border-color:rgba(78,245,176,0.45);">
+        <b style="color:#4ef5b0;">🎥 本作游戏内缩放校准方案（拉大差异 + 保证俯视角不穿帮）</b>
+        <p style="font-size:11.5px;color:#cfe2fb;line-height:1.56;margin-top:4px;">
+          <b>旧版痛点审计：</b>原版 <code>2.8m → 4.8m → 7.2m → 13.6m</code> 中，轻/中/重全挤在 1 棵树高（6m）附近，且相机拉远上限被锁死在 <code>1.50×</code>，导致大机甲拉不开档次。<br/>
+          <b>新版指数阶梯（每阶约 ×1.78 递增，S→XL 身高差达 5.4×、体积差达 158×！）：</b>
+        </p>
+        <table class="mini-tbl">
+          <thead>
+            <tr><th>新骨架等级</th><th>目标身高</th><th>相对人类 / 橡树</th><th>自适应相机距离 &amp; 俯角</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="color:#56f0ff;font-weight:700;">S · 外骨骼</td>
+              <td><code>3.6 m</code></td>
+              <td>1.8× 人 / 0.6× 树</td>
+              <td><code>36 m</code> (1.06×) · 51°</td>
+            </tr>
+            <tr>
+              <td style="color:#4ef5b0;font-weight:700;">M · 战术机</td>
+              <td><code>6.5 m</code></td>
+              <td>3.3× 人 / 1.1× 树</td>
+              <td><code>44 m</code> (1.29×) · 50°</td>
+            </tr>
+            <tr>
+              <td style="color:#ffd859;font-weight:700;">L · 骑士重机</td>
+              <td><code>11.5 m</code></td>
+              <td>5.8× 人 / 2.0× 树</td>
+              <td><code>56 m</code> (1.64×) · 47°</td>
+            </tr>
+            <tr>
+              <td style="color:#ff5277;font-weight:700;">XL · 战将泰坦</td>
+              <td><code>19.5 m</code></td>
+              <td><b>9.8× 人 / 3.3× 树</b></td>
+              <td><code>74 m</code> (2.17×) · 43° · <code>far=420m</code></td>
+            </tr>
+          </tbody>
+        </table>
+        <div style="margin-top:6px;padding:6px 8px;border-radius:6px;background:rgba(78,245,176,0.10);border:1px solid rgba(78,245,176,0.32);font-size:11px;color:#b8f7dd;">
+          💡 <b>脱机巨物对比彩蛋</b>：驾驶 19.5m 泰坦时相机平滑后撤并略压低仰角（43°），让巨神稳占屏幕 26%~30% 且视野开阔；一旦按 <code>M</code> 脱机落地，相机瞬间拉回贴近 2.0m 人类，抬头仰望自己停在身旁的 20 米泰坦脚踝，尺差冲击力拉满！
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: 4 DIVERGENT ARCHITECTURAL PROPOSALS FOR SELECTION -->
+  <section class="sec" style="border-color:rgba(78,245,176,0.45);">
+    <div class="sec-head">
+      <h2>🧭 2. 四套发散式机甲整体设计方案推演（供挑选或组合）</h2>
+      <small>在「底盘 + 骨架 + 动力源 → 躯干装甲 → 战斗/辅助/推进」统一框架下，给出 4 种不同侧重点的玩法与拼装架构</small>
+    </div>
+
+    <div class="grid-2" style="gap:12px;margin-bottom:12px;">
+      <!-- Proposal 1 -->
+      <div class="prop-card rec">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <b style="color:#4ef5b0;font-size:13.5px;">方案 1 · 「形态定挂点 × 载重/功率双约束」军工平衡版</b>
+          <span class="tag-chip" style="border-color:#4ef5b0;color:#4ef5b0;font-weight:700;">★ 综合推荐</span>
+        </div>
+        <p style="font-size:11.5px;color:#d6e6fa;line-height:1.58;">
+          <b>核心逻辑：</b>用<b>真实机械约束</b>代替复杂微操，玩家只需关心两根红绿条——<b>载重吨位（t）</b>与<b>电力/热功率（MW）</b>。<br/>
+          • <b>骨架形态决定物理挂点布局（0穿模）</b>：<br/>
+            - <code>类人型骨架</code>：左/右臂 + 左/右肩 + 后背推进区 + 顶甲战术区；<br/>
+            - <code>类战车骨架</code>：无双臂，改为 <b>360° 顶置重炮塔主炮座（双倍口径/低后坐）</b> + 左/右车体侧翼辅槽 + 车尾推进舱；<br/>
+            - <code>多足/母舰骨架</code>：超宽背甲 3 联平台（适合同时挂无人机坞、炮塔舱、维修臂与雷达）。<br/>
+          • <b>躯干装甲独立选轻/中/重</b>：泰坦骨架装轻甲能腾出巨额载重塞满推进器或 6 组无人机母巢，装重甲则化身推土机要塞。<br/>
+          • <b>辅助推进物理驱动</b>：轻装泰坦配大型矢量推进器可高速滑行；但重甲泰坦装小型飞翼会因为<b>推重比不足（TWR &lt; 1.0）</b>只能低空短跳而无法持续升空——<b>完全符合物理直觉！</b>
+        </p>
+        <div style="font-size:11px;color:#9cf7d0;">✓ 优点：逻辑无懈可击、0穿模、类人/战车/母舰差异极大、上手只要看载重条与推重比。</div>
+      </div>
+
+      <!-- Proposal 2 -->
+      <div class="prop-card" style="border-color:rgba(86,194,255,0.45);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <b style="color:#7ce8ff;font-size:13.5px;">方案 2 · 「多职能无职业生态」玩法发散版（侧重非输出流派）</b>
+          <span class="tag-chip" style="border-color:#56c2ff;color:#7ce8ff;">玩法最丰富</span>
+        </div>
+        <p style="font-size:11.5px;color:#d6e6fa;line-height:1.58;">
+          <b>核心逻辑：</b>趁核心玩法尚未锁死，直接把机甲按<b>功能组件组合</b>自然衍生出 <b>5 大可玩职能</b>（不用设死职业，换件即转职）：<br/>
+          1. <b>💥 火力突击/攻城型</b>：双臂重武 + 炮塔/垂发 + 火控雷达/陀螺仪。<br/>
+          2. <b>🤖 召唤母舰/阵地指挥型</b>：放弃手炮，全车挂<b>无人机母巢（侦察/激光/自爆）+ 自动哨戒炮塔投放舱 + 自走蛛雷</b>，靠机械军团推进！<br/>
+          3. <b>🛠️ 工程维修/后勤采集型</b>：装<b>纳米焊接修复臂</b>（修自己/友机断肢与SP）、<b>重型采矿钻头</b>、<b>掩体墙壁投射器</b>与<b>大型磁吸回收吊臂</b>（拖拽战利品/Boss残骸回厂）！<br/>
+          4. <b>🌊 物理元素连锁控场型</b>：不靠魔法，纯靠工业设备——<b>高压水炮</b>喷湿敌人+冲飞 → <b>电弧塔</b>对潮湿目标 2.5× 传导连锁；<b>液氮喷射器</b>铺冰面让重型敌人打滑撞墙；<b>巨型鼓风机</b>吹偏敌方导弹！<br/>
+          5. <b>📡 特种电子战/极速游击型</b>：轻甲 + 光学隐身 + 全息诱饵 + 钩索/相位跃迁 + EMP瘫痪。
+        </p>
+        <div style="font-size:11px;color:#9de2ff;">✓ 优点：哪怕未来做塔防、合作、生存、据点攻防或采集建设，这套组件库都能无缝撑起核心玩法！</div>
+      </div>
+
+      <!-- Proposal 3 -->
+      <div class="prop-card" style="border-color:rgba(245,185,82,0.45);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <b style="color:#ffe082;font-size:13.5px;">方案 3 · 「《围攻》自由锚点 × 物理力矩直驱」硬核机械版</b>
+          <span class="tag-chip" style="border-color:#f5b952;color:#ffe082;">最高自由度</span>
+        </div>
+        <p style="font-size:11.5px;color:#d6e6fa;line-height:1.58;">
+          <b>核心逻辑：</b>弱化“左右臂/肩/背”的固定功能限制，骨架表面提供<b>标准化机械锚点阵列</b>（小型 4 点 / 中型 6 点 / 大型 8 点 / 泰坦 12 点），每个锚点有真实 3D 坐标与朝向：<br/>
+          • <b>任意组件可装在任意锚点并产生真实力矩</b>：比如全车背面塞 4 个矢量推进器 + 前脸塞 2 块重型撞角 = 50m/s 火箭攻城锤；或者左右不对称一侧挂巨炮一侧挂配重陀螺！<br/>
+          • <b>自定义按键编组（类似围攻键位映射）</b>：每个锚点部件都能绑定到 <code>LMB / RMB / SPACE / 1~6</code>，同一按键可同时驱动 4 个推进器一起点火或 3 门重炮同步齐射。<br/>
+          • <b>内置“辅助陀螺仪”开关</b>：默认开启防翻车辅助，硬核玩家可在试车场关掉陀螺仪体验纯牛顿倾覆物理！
+        </p>
+        <div style="font-size:11px;color:#ffe4a8;">△ 权衡：创造力与“整活”乐趣封神，但需要台架上更精细的 3D 锚点点选交互，复杂度略高于方案 1。</div>
+      </div>
+
+      <!-- Proposal 4 -->
+      <div class="prop-card" style="border-color:rgba(192,132,252,0.45);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <b style="color:#d6a4ff;font-size:13.5px;">方案 4 · 「《金属疲劳》战场断肢回收 × 重装机兵整备循环」硬核RPG版</b>
+          <span class="tag-chip" style="border-color:#c084fc;color:#d6a4ff;">最强RPG循环</span>
+        </div>
+        <p style="font-size:11.5px;color:#d6e6fa;line-height:1.58;">
+          <b>核心逻辑：</b>把<b>「台架组装 → 出厂测试 → 战损/夺件 → 回厂修复升级」</b>做成完整驱动循环：<br/>
+          • <b>部位独立结构耐久</b>：躯干装甲保护核心，外挂 SP 装甲片先吃伤并可见碎裂飞脱；手臂/肩炮被打爆会物理断开掉落。<br/>
+          • <b>精准断肢夺件</b>：用链锯或电磁轨炮瞄准敌方精英/Boss 机甲的武器臂打断后，敌方该臂脱落变为<b>实体可回收部件</b>（带专属性能与外观），用工程磁吸臂拖回机甲工厂台架即可修复并焊到自己骨架上！<br/>
+          • <b>台架即成长核心</b>：升级台架（Lv.1→Lv.4）直接解锁更大骨架、双联引擎、高阶 SP 压片机与 Boss 部件移植权限。
+        </p>
+        <div style="font-size:11px;color:#e0b8ff;">💡 提示：方案 4 与 <b>方案 1 + 方案 2</b> 天然互补，完全可以按 Phase 0 → Phase 3 叠加演进！</div>
+      </div>
+    </div>
+
+    <div class="sub-panel" style="border-color:rgba(78,245,176,0.38);background:rgba(12,30,36,0.55);">
+      <b style="color:#7df2b0;">💎 策划建议组合：以「方案 1（双约束 + 形态物理挂点）」为骨架底座 + 融入「方案 2（召唤/工程/物理元素辅助组件）」丰富玩法 + 按「方案 4」分阶段接入工厂台架与断肢夺件！</b>
+      <p style="font-size:11.5px;color:#d6f5e8;margin-top:3px;">
+        这样既不需要玩家像纯《围攻》那样逐颗拧螺丝导致操作过繁，又能同时体验到<b>轻装高机动泰坦 / 重甲炮塔战车 / 无人机召唤母舰 / 工程维修车 / 水电冰物理控场车</b>等截然不同的机械美学与手感！
+      </p>
+    </div>
+  </section>
+
+  <!-- SECTION 3: MECHA FOUNDRY & PROVING GROUND + GANTRY UPGRADE SYSTEM -->
+  <section class="sec">
+    <div class="sec-head">
+      <h2>🏭 3. 优先开发：「机甲工厂 &amp; 试车场」地图与可升级组装台架（Phase 0）</h2>
+      <small>在正式大规模重构物理前，先落成独立可切换的 3D 机甲工厂地图，成为展示、组装、升级台架与测试全部物理特性的大本营</small>
+    </div>
+
+    <div class="grid-2" style="gap:14px;margin-bottom:14px;">
       <div class="sub-panel" style="align-items:center;">
-        <svg id="svg-mecha-asm" viewBox="0 0 440 250" width="100%" style="background:radial-gradient(circle at 50% 52%, #18233a, #080c14);border-radius:10px;border:1px solid var(--border);"></svg>
-        <div id="mb-stats" style="width:100%;display:flex;flex-direction:column;gap:6px;font-size:12px;"></div>
-        <div style="width:100%;padding:8px 10px;border-radius:8px;background:rgba(10,15,26,0.85);border:1px solid rgba(148,178,218,0.22);font-size:11px;color:#9eb7d8;line-height:1.55;">
-          <b style="color:#ffe4a8;">💡 泰坦陨落式驾驶状态机 & 纸娃娃双模式规范（已实机落地）：</b><br/>
-          • <b>纸娃娃双模式 UI（<code>plugins/mecha-ui.js</code>）</b>：<b>🔧 组装模式</b>支持左/右肩、左/右臂与背部多槽拖拽/双击换装及显式卸下；<b>🎮 操作模式</b>支持点击直接发射与全部键位重绑（含 <code>[SPACE]</code>），内置 <b>20Hz 扇形扫掠 + 边缘环形光环 + 底部线性进度条</b>实时 CD 显示。<br/>
-          • <b>驾驶舱默认热键</b>：<code>LMB/RMB</code> 双臂独立开火/并发引导、<code>[1]/[2]</code> 左/右肩重炮独立发射、<code>[SPACE]</code> 主背槽（按住飞翼离地飞行 / 按住推进器 2.18× 超速突进 / 按住涡轮风扇极速散热）、<code>[3..8]</code> 副背槽、<code>[E]</code> 躯干技、<code>[R]</code> 核心技、<code>[X]</code> 5s 核熔毁弹射、<code>[M]</code> 空投/登机/脱机。<br/>
-          • <b>2 骨骼 Foot IK & 链锯实机化</b>：加长型无畏（1.72 腿高）/ 反关节哨兵（1.92 腿高）/ 六足蜘蛛采用弗劳德质量慢步频与原地转向迈步；链锯巨剑/巨斧采用 8 帧旋转锯链网格与前推往复锯切动作。<br/>
-          • <b>🔥 100% 过热锁死与高空迫降</b>：飞行或连射触发 100% 过热时锁死武器并强制着陆，按 <code>[R]</code> 核心急冷或按住 <code>[SPACE]</code> 涡轮散热风扇可极速解除过热！
+        <svg viewBox="0 0 480 310" width="100%" style="background:#080d17;border-radius:10px;border:1px solid var(--border);">
+          <defs>
+            <pattern id="gridF" width="20" height="20" patternUnits="userSpaceOnUse">
+              <path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(148,178,218,0.08)" stroke-width="1"/>
+            </pattern>
+          </defs>
+          <rect width="480" height="310" fill="url(#gridF)"/>
+          <!-- Indoor Assembly Hall -->
+          <rect x="14" y="16" width="212" height="170" rx="10" fill="rgba(245,185,82,0.08)" stroke="#f5b952" stroke-width="2"/>
+          <text x="120" y="34" fill="#ffe4a8" font-size="11" font-weight="700" text-anchor="middle">🏗️ 室内装配大厅（Gantry Hall）</text>
+          <circle cx="88" cy="108" r="42" fill="rgba(86,194,255,0.14)" stroke="#56c2ff" stroke-width="2.2" stroke-dasharray="6 3"/>
+          <circle cx="88" cy="108" r="18" fill="#1e2d48" stroke="#ffd859" stroke-width="2"/>
+          <line x1="40" y1="72" x2="136" y2="72" stroke="#f5b952" stroke-width="3"/>
+          <line x1="40" y1="144" x2="136" y2="144" stroke="#f5b952" stroke-width="3"/>
+          <text x="88" y="111" fill="#fff" font-size="9" font-weight="700" text-anchor="middle">主组装台架</text>
+          <text x="88" y="162" fill="#9de2ff" font-size="8.5" text-anchor="middle">Lv.1–4 升级 + 吊臂焊装</text>
+          <rect x="148" y="54" width="66" height="34" rx="5" fill="rgba(78,245,176,0.12)" stroke="#4ef5b0" stroke-width="1.4"/>
+          <text x="181" y="74" fill="#7df2b0" font-size="8.5" text-anchor="middle">展示泊位 #1</text>
+          <rect x="148" y="96" width="66" height="34" rx="5" fill="rgba(78,245,176,0.12)" stroke="#4ef5b0" stroke-width="1.4"/>
+          <text x="181" y="116" fill="#7df2b0" font-size="8.5" text-anchor="middle">展示泊位 #2</text>
+          <rect x="148" y="138" width="66" height="34" rx="5" fill="rgba(192,132,252,0.12)" stroke="#c084fc" stroke-width="1.4"/>
+          <text x="181" y="158" fill="#d6a4ff" font-size="8.5" text-anchor="middle">SP补片/超频</text>
+
+          <line x1="226" y1="106" x2="250" y2="106" stroke="#4ef5b0" stroke-width="3" stroke-dasharray="4 3"/>
+          <polygon points="248,100 258,106 248,112" fill="#4ef5b0"/>
+
+          <!-- Ballistic & Support Testing Range -->
+          <rect x="260" y="16" width="206" height="92" rx="10" fill="rgba(255,95,122,0.10)" stroke="#ff5f7a" stroke-width="1.8"/>
+          <text x="363" y="34" fill="#ff9eb0" font-size="10.5" font-weight="700" text-anchor="middle">🎯 火力靶场 &amp; 维修/召唤实测区</text>
+          <circle cx="298" cy="68" r="10" fill="#2a3852" stroke="#56f0ff" stroke-width="2"/><text x="298" y="92" fill="#9de2ff" font-size="8" text-anchor="middle">轻靶 10m</text>
+          <circle cx="356" cy="68" r="12" fill="#2a3852" stroke="#4ef5b0" stroke-width="2"/><text x="356" y="92" fill="#7df2b0" font-size="8" text-anchor="middle">残血友机靶</text>
+          <circle cx="426" cy="68" r="16" fill="#3a2030" stroke="#ff5277" stroke-width="2.2"/><text x="426" y="95" fill="#ff9eb0" font-size="8" text-anchor="middle">10t泰坦靶 45m</text>
+
+          <!-- Flight & Propulsion Tower -->
+          <rect x="260" y="118" width="206" height="68" rx="10" fill="rgba(192,132,252,0.10)" stroke="#c084fc" stroke-width="1.8"/>
+          <text x="363" y="136" fill="#e0b8ff" font-size="10.5" font-weight="700" text-anchor="middle">🪽 飞行越障高塔 &amp; 推重比风洞</text>
+          <rect x="276" y="150" width="42" height="24" rx="4" fill="#282246" stroke="#c084fc"/><text x="297" y="165" fill="#d6a4ff" font-size="8" text-anchor="middle">3m矮墙</text>
+          <rect x="334" y="146" width="48" height="28" rx="4" fill="#282246" stroke="#c084fc"/><text x="358" y="163" fill="#d6a4ff" font-size="8" text-anchor="middle">6m高台</text>
+          <rect x="398" y="144" width="54" height="30" rx="4" fill="#282246" stroke="#56f0ff"/><text x="425" y="162" fill="#8ce0ff" font-size="8" text-anchor="middle">水/电/冰池</text>
+
+          <!-- Proving Track -->
+          <rect x="14" y="198" width="256" height="96" rx="10" fill="rgba(86,194,255,0.09)" stroke="#56c2ff" stroke-width="1.8"/>
+          <text x="142" y="216" fill="#8ce0ff" font-size="10.5" font-weight="700" text-anchor="middle">🏎️ 动力试车跑道（极速标尺 / 坡道 / 急弯）</text>
+          <line x1="28" y1="246" x2="256" y2="246" stroke="#56c2ff" stroke-width="2" stroke-dasharray="10 6"/>
+          <polygon points="150,276 205,254 252,276" fill="rgba(245,185,82,0.22)" stroke="#f5b952" stroke-width="1.6"/>
+          <text x="82" y="268" fill="#9eb7d8" font-size="8.5" text-anchor="middle">0–50m 速度/漂移/后坐测距</text>
+          <text x="204" y="286" fill="#ffe4a8" font-size="8.5" text-anchor="middle">15°/30° 载重爬坡与 IK 坡度台</text>
+
+          <!-- Crush & Timber Trench -->
+          <rect x="280" y="198" width="186" height="96" rx="10" fill="rgba(78,245,176,0.09)" stroke="#4ef5b0" stroke-width="1.8"/>
+          <text x="373" y="216" fill="#7df2b0" font-size="10.5" font-weight="700" text-anchor="middle">🌲 伐木 &amp; 质量碾压试验槽</text>
+          <text x="373" y="242" fill="#cfe2fb" font-size="9" text-anchor="middle">一键再生 20 棵橡树林带</text>
+          <text x="373" y="260" fill="#cfe2fb" font-size="9" text-anchor="middle">+ 轻/中/重质量假人与残骸矿</text>
+          <text x="373" y="278" fill="#7df2b0" font-size="8.5" text-anchor="middle">实测碾压、链锯与磁吸回收</text>
+        </svg>
+      </div>
+
+      <div class="sub-panel" style="gap:8px;">
+        <b style="color:#ffe4a8;">🏗️ 台架分级与 3D 进化体系（Lv.1 → Lv.4）</b>
+        <table class="mini-tbl">
+          <thead>
+            <tr><th>台架等级</th><th>可组装规模</th><th>起吊载重</th><th>核心解锁</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="color:#56f0ff;font-weight:700;">Lv.1 轻型维修架</td>
+              <td><code>S 小型骨架</code></td>
+              <td><code>≤ 6 t</code></td>
+              <td>基础底盘/骨架/动力源 + 轻甲 + 单辅助推进</td>
+            </tr>
+            <tr>
+              <td style="color:#ffd859;font-weight:700;">Lv.2 军工液压台</td>
+              <td><code>S / M 中型</code></td>
+              <td><code>≤ 14 t</code></td>
+              <td>解锁类战车炮塔座 + 双肩 + SP装甲片 + 重心投影</td>
+            </tr>
+            <tr>
+              <td style="color:#ff852b;font-weight:700;">Lv.3 重装攻城坞</td>
+              <td><code>S / M / L 大型</code></td>
+              <td><code>≤ 24 t</code></td>
+              <td>解锁大型骨架、母舰无人机坞、引擎载重超频(+25%)</td>
+            </tr>
+            <tr>
+              <td style="color:#ff5277;font-weight:700;">Lv.4 帝国泰坦船坞</td>
+              <td><code>全系 + XL 泰坦</code></td>
+              <td><code>无上限</code></td>
+              <td>15m巨型龙门架 + 双联引擎 + 战场Boss断肢移植</td>
+            </tr>
+          </tbody>
+        </table>
+        <div style="padding:7px 9px;border-radius:7px;background:rgba(10,16,28,0.88);border:1px solid rgba(78,245,176,0.34);font-size:11.5px;color:#c8f5e0;">
+          <b>台架布局建议（推荐 1 主台架升级 + 2~3 展示泊位）</b>：既可在主台架上无痛一路升级解锁全部规模（台架 3D 骨架随等级物理扩建），又能把不同流派的机甲停在旁边泊位里像模型陈列室一样随时切换试驾！（也可选择「按类人/战车/泰坦分设专用台架群」模式。）
         </div>
       </div>
     </div>
   </section>
 
-  <!-- SECTION 2: 6 CHASSIS PHYSICAL LOCOMOTION & COMBAT PASSIVES + OVERHEAT LOCKOUT -->
-  <section class="sec">
+  <!-- SECTION 4: INTERACTIVE MECHA 2.0 COMPOSER & PHYSICS SIMULATOR -->
+  <section class="sec" style="border-color:rgba(86,194,255,0.48);">
     <div class="sec-head">
-      <h2>🚜 2. 6 大底盘独立物理运动学、实战被动与 100% 过热锁死循环</h2>
-      <small>全底盘采用上下盘分离架构（下盘 chassisYaw 遵循真实车辆/步态物理 · 上身炮塔 yaw 随鼠标质量平滑瞄准）</small>
-    </div>
-    <div class="grid-3" style="margin-bottom:14px;">
-      <div class="sub-panel">
-        <b style="color:#ffd86b;">🏎️ 六轮突击 & 🚜 重型履带（真实载具物理）</b>
-        <p style="font-size:12px;color:#c5d8f2;">
-          • <b>六轮突击 (wheeled)</b>：阿克曼汽车转向（不可横移、须借速度转弯、低速向后自动挂倒挡、前轮可视偏转），高速急转触发漂移甩尾<b>气流风冷散热 +35%</b>，高速冲撞 1.8× 伤害撞飞杂兵。<br/>
-          • <b>重型履带 (tracked)</b>：钢履带零横移、支持<b>原地差速转向</b>、<b>0% 蓄力移速惩罚</b>、所有爆炸溅射范围 <b>+22%</b> 并碾碎沿途灌木。
-        </p>
-      </div>
-      <div class="sub-panel">
-        <b style="color:#7ce8ff;">🛡️ 双足无畏 · 🦿 哨戒 · 🕷️ 毒蛛 · 🛸 悬浮</b>
-        <p style="font-size:12px;color:#c5d8f2;">
-          • <b>双足无畏 (dread)</b>：近战臂载威力 <b>+20%</b>，重踏震地并碾断幼树。<br/>
-          • <b>反关节哨戒 (sentinel)</b>：超长跃进冲刺（38m/s），冲刺后 <b>2.5s 火力 +25%</b>。<br/>
-          • <b>六足毒蛛 (hexapod)</b>：360° 零侧滑稳态炮台，弹道散射 <b>-50%</b>、射程 <b>+15%</b>。<br/>
-          • <b>灵能悬浮 (hover)</b>：反重力低摩擦滑翔压弯，自然散热 <b>+22%</b>，冲刺遗留电浆尾迹。
-        </p>
-      </div>
-      <div class="sub-panel" style="border-color:rgba(255,59,92,0.45);">
-        <b style="color:#ff6b8a;">🔥 100% 过热锁死惩罚与冷却反制</b>
-        <p style="font-size:12px;color:#c5d8f2;">
-          • <b>预警 (≥75%)</b>：机身泛出琥珀高温辉光、排气口冒火星。<br/>
-          • <b>过热锁死 (100% · 3.8s / 液氮散热翼 2.6s)</b>：移速 <b>-45%</b>、转向 <b>-35%</b>、臂载与背部武器全部锁定；机身熔红脉冲抖动，双排气口持续喷出高压白蒸汽与红火星，脚下展开红光泄热环。<br/>
-          • <b>高操作反制</b>：按 <code>[4]</code> 核心技瞬间破除过热；冲入雨/雪/暴风雪天气散热速率 <b>×1.8</b>！
-        </p>
-      </div>
+      <h2>🔬 4. 机甲 2.0 交互式拼装 &amp; 物理推演台（规模 × 轻重 × 职能实时验证）</h2>
+      <small>验证「底盘 + 骨架(规模×形态) + 动力源 → 躯干装甲(轻/中/重) → 战斗/辅助/推进」的载重、功耗、推重比与职能协同</small>
     </div>
 
-    <div class="grid-2-eq">
-      <div class="sub-panel">
-        <b style="color:#ffd86b;">🔥 持续引导类（holdMode: 'channel' · 支持左右并发）</b>
-        <p style="font-size:12px;color:#c5d8f2;">基于 <code>e.buttons</code> 复合键对账状态机，左右臂可同时引导且绝不卡死：</p>
-        <div class="pill-row">
-          <span class="tag-chip">⛓️ 战锤链锯巨剑（水平横扫锯切）</span>
-          <span class="tag-chip">🪓 双手链锯巨斧（大幅宽弧割草）</span>
-          <span class="tag-chip">🌋 双联炼狱喷火炮（流体传导火球）</span>
-          <span class="tag-chip">🔫 旋转加特林（33发/秒金色曳光弹雨）</span>
-          <span class="tag-chip">🔦 持续激光炮（螺旋离子环等离子束）</span>
+    <div class="grid-2" style="gap:14px;">
+      <div class="sub-panel" style="gap:8px;">
+        <div style="font-size:11.5px;color:#ffe4a8;font-weight:700;">① 核心底盘（移动方式）</div>
+        <div class="pill-row" id="m2-chassis"></div>
+
+        <div style="font-size:11.5px;color:#ffe4a8;font-weight:700;">② 核心骨架（尺寸规模 S/M/L/XL × 拓扑形态）</div>
+        <div class="pill-row" id="m2-frame"></div>
+
+        <div style="font-size:11.5px;color:#ffe4a8;font-weight:700;">③ 核心动力源（最大载重 × 输出功率 × 物理属性）</div>
+        <div class="pill-row" id="m2-power"></div>
+
+        <div style="font-size:11.5px;color:#7ce8ff;font-weight:700;">④ 外包躯干装甲（独立轻/中/重维度 · 支持裸骨架试跑！）</div>
+        <div class="pill-row" id="m2-armor"></div>
+
+        <div style="font-size:11.5px;color:#d6a4ff;font-weight:700;">⑤ 细节组件（多选：战斗 / 工程召唤辅助 / 推进驱动）</div>
+        <div class="pill-row" id="m2-mods"></div>
+
+        <div class="ctrl-row" style="margin-top:2px;">
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;color:#ffe4a8;font-weight:700;">
+            <span>🛡️ 外挂消耗性 SP 装甲片（重装机兵体系）</span>
+            <span id="m2-sp-val">1200 SP (1.2 t)</span>
+          </div>
+          <input type="range" id="m2-sp-rng" min="0" max="6000" step="200" value="1200" style="width:100%;accent-color:#56c2ff;margin-top:3px;" />
         </div>
       </div>
-      <div class="sub-panel">
-        <b style="color:#7ce8ff;">⚡ 蓄力爆发类（holdMode: 'charge' · 支持左右同时蓄力）</b>
-        <p style="font-size:12px;color:#c5d8f2;">左右双臂拥有独立蓄力计时器与松手触发点，互不干扰：</p>
-        <div class="pill-row">
-          <span class="tag-chip">🚀 四联导弹（3D雕塑制导导弹+VLS高抛）</span>
-          <span class="tag-chip">🔥 火山热熔重炮（+4 枚集束子母弹分裂）</span>
-          <span class="tag-chip">☄️ 双持超重电磁轨道炮（马赫激波环光束）</span>
-          <span class="tag-chip">⚡ 连锁雷弧加农（超载高压链网）</span>
-          <span class="tag-chip">✊ 动力爪 / 🔰 引力盾臂（破韧重击/黑洞）</span>
-        </div>
+
+      <div class="sub-panel" style="gap:8px;">
+        <div id="m2-title-card" style="padding:8px 10px;border-radius:8px;background:rgba(8,13,22,0.94);border:1px solid rgba(245,185,82,0.38);"></div>
+        <svg id="m2-svg" viewBox="0 0 420 185" width="100%" style="background:#070c15;border-radius:9px;border:1px solid rgba(148,178,218,0.22);"></svg>
+        <div id="m2-readout" style="display:flex;flex-direction:column;gap:6px;font-size:12px;"></div>
       </div>
     </div>
   </section>
-  <!-- SECTION 3: TORSO SIZE SCALING & 9 BESPOKE TACTICAL SKILLS -->
+
+  <!-- SECTION 5: PHASED IMPLEMENTATION ROADMAP -->
   <section class="sec">
     <div class="sec-head">
-      <h2>🔥 3. 躯干尺寸体量加成规律 & 9 大躯干专属战术技（热键 [5]）</h2>
-      <small>越大的躯干拥有越远射程、越高威力、越大爆炸范围与更高热容上限，越轻的躯干则具备极速机动、快速散热与隐身侦察能力</small>
+      <h2>🗺️ 5. 分阶段落地路线图（先做机甲工厂，再渐进落地 2.0 架构）</h2>
+      <small>每一阶段都可直接在试车场可视化验真，不破坏现有 60 FPS 主世界</small>
     </div>
-    <div class="grid-3">
-      <div class="sub-panel">
-        <b style="color:#56f0ff;">🪶 轻型 (1.04–1.08× · 散热 +26~32%)</b>
-        <p style="font-size:12px;color:#c5d8f2;">
-          • <b>锐翼轻躯 → 👻 光学隐身 (4.5s)</b>：机身半透明虚化、怪物丢失仇恨、移速+35%，破隐首击触发 <b>2.2× 伏击暴击</b>！<br/>
-          • <b>球形侦察核 → 📡 战术扫描 (5.0s)</b>：28m 青色雷达波标记增伤 +35%、减速敌人并磁吸满地资源。
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;">
+      <div class="sub-panel" style="border-color:rgba(78,245,176,0.5);">
+        <b style="color:#4ef5b0;">Phase 0 · 机甲工厂 &amp; 试车场</b>
+        <p style="font-size:11.5px;color:#cfe2fb;line-height:1.55;">
+          • 独立场景一键切入（<code>🏭 机甲工厂</code> ⇄ <code>🌍 无尽世界</code>）。<br/>
+          • 搭建 Lv.1–4 可升级 3D 组装台架（转盘、龙门吊臂、焊花、重心全息）+ 展示泊位。<br/>
+          • 搭建室外跑道、坡道、三档靶场（含残血友机修复靶）、飞行高塔与伐木碾压槽。
         </p>
       </div>
-      <div class="sub-panel">
-        <b style="color:#ffd859;">⚙️ 中型 (1.44–1.48× · 威力 +12~18% / 射程 +10~14%)</b>
-        <p style="font-size:12px;color:#c5d8f2;">
-          • <b>圣殿斜甲 → 🛡️ 圣殿力场 (5.0s)</b>：金蓝偏转力场每 1.2s 脉冲震飞近敌。<br/>
-          • <b>魔导双棱晶 → ✨ 灵脉超导 (5.5s)</b>：热耗减半 + 0% 施法惩罚 + 6 跳链雷。<br/>
-          • <b>女武神V躯 → 🚀 音爆加力 (3.5s)</b>：移速 +65% 并沿途留下烈焰飓风尾迹。
+      <div class="sub-panel" style="border-color:rgba(245,185,82,0.5);">
+        <b style="color:#ffe082;">Phase 1 · 机甲 2.0 四层组件重构</b>
+        <p style="font-size:11.5px;color:#cfe2fb;line-height:1.55;">
+          • 重构数据模型为 <code>底盘 + 骨架(规模×形态) + 动力源 + 躯干装甲(轻/中/重)</code>。<br/>
+          • 接入引擎载重上限、功率负荷双约束与外挂 SP 装甲片系统。
         </p>
       </div>
-      <div class="sub-panel">
-        <b style="color:#ff852b;">🏰 重型 / ⛪ Boss 巨型 (2.02–2.88× · 威力 +38~85% / 射程 +28~55% / 热容 +30~65%)</b>
-        <p style="font-size:12px;color:#c5d8f2;">
-          • <b>六棱重堡 → 🏰 攻城锚定</b>：降速换取威力+55%/射程+30%/热耗减半。<br/>
-          • <b>穹顶龟甲 → 🔰 绝对穹顶</b>：7.5m 猩金力场持续弹开并震伤近敌。<br/>
-          • <b>铸造泰坦圣躯 → 🔔 圣钟天罚</b>：22m 42kN 清场 + 泄热45% + 4 道轨道打击。<br/>
-          • <b>利维坦巨躯 → 🌌 星穹裂域</b>：18m 巨型引力奇点 + 双联星穹雷暴。
+      <div class="sub-panel" style="border-color:rgba(86,194,255,0.5);">
+        <b style="color:#7ce8ff;">Phase 2 · Besiege 驱动物理 &amp; 辅助职能组件</b>
+        <p style="font-size:11.5px;color:#cfe2fb;line-height:1.55;">
+          • 推进器/飞翼按真实推重比（TWR）驱动飞行与滑行；武器施加真实后坐冲量与重心倾摆。<br/>
+          • 落地首批非输出辅助组件：纳米焊接臂、哨戒炮塔投放舱、高压水炮、液氮造冰器与电磁钩索。
+        </p>
+      </div>
+      <div class="sub-panel" style="border-color:rgba(192,132,252,0.5);">
+        <b style="color:#d6a4ff;">Phase 3 · 金属疲劳断肢与夺件</b>
+        <p style="font-size:11.5px;color:#cfe2fb;line-height:1.55;">
+          • 四肢与外部挂件独立结构耐久，战损物理飞脱；<br/>
+          • 打断野外 Boss 泰坦机械臂后掉落可拾取实体部件，运回工厂 Lv.3/4 台架修复并焊装！
         </p>
       </div>
     </div>
   </section>
-  <!-- SECTION 4: SHOULDER HARDPOINTS & BACK PROPULSION/STRATEGIC MATRIX -->
-  <section class="sec">
+
+  <!-- SECTION 6: SHIPPED V1.0 PHYSICS & CONTROLS BASELINE (MERGED FROM LEGACY 05) -->
+  <section class="sec" style="border-color:rgba(148,178,218,0.32);">
     <div class="sec-head">
-      <h2>🎯 4. 肩部（左/右独立）与背部多槽矩阵（空格主驱 + 7 套独立建模背部模块）</h2>
-      <small>肩部专司高架重火力（固定分左右肩），背部按躯干格数自由混搭「飞行 / 超速推进 / 涡轮散热 / 垂发导弹 / 特斯拉塔 / 跃迁核心 / 引力发生器」</small>
+      <h2>✅ 6. 已实机验证并保留的底层物理基线（合并自原 05 模块）</h2>
+      <small>重构为机甲 2.0 时以下已打磨成熟的物理、IK、3D 风场与交互手感将直接继承，避免重复造轮子</small>
     </div>
     <div class="grid-3">
       <div class="sub-panel">
-        <b style="color:#ffd86b;">🎯 左 / 右独立肩部挂点（默认 [1] / [2]）</b>
-        <p style="font-size:12px;color:#c5d8f2;">
-          • <b>⚡ 电磁轨道炮</b>：46m 超高速穿甲电弧光束。<br/>
-          • <b>🎯 八联导弹井</b>：自动+主动 6 枚 VLS 高抛追踪弹。<br/>
-          • <b>🔦 点防激光塔</b>：被动近防点射 + 主动三连脉冲突击。<br/>
-          • <b>🚀 蜂群微导巢</b>：高频蜂群微导追踪压制。<br/>
-          • <b>💣 攻城重迫击炮</b>：大口径双发高抛熔岩巨炮弹。<br/>
-          • <b>🛡️ 电弧拦截荚</b>：16m 电磁震荡幕击退麻痹敌群。
+        <b style="color:#ffd86b;">🦶 6 底盘物理 &amp; 2 骨骼 Foot IK</b>
+        <p style="font-size:11.5px;color:#c5d8f2;line-height:1.55;">
+          • 上下盘分离架构（下盘 <code>chassisYaw</code> 遵循阿克曼轮式/履带差速/悬浮滑行/双足六足步态，上身炮塔平滑随动鼠标）。<br/>
+          • 通用 <code>WF.FootIK</code> 闭式前后对称迈步、原地转向自动踏步与地形坡度贴合。
         </p>
       </div>
       <div class="sub-panel">
-        <b style="color:#56f0ff;">🪽 背部机动 & 散热主模块（按住 [SPACE] 驱动）</b>
-        <p style="font-size:12px;color:#c5d8f2;">
-          • <b>🪽 炽天使飞翼 (2槽)</b>：<b>按住 [SPACE] 真正离地升空至 ~4.8m 越障飞行</b>（1.58×移速、腿部自动收拢），持续产热；松开或 100% 过热后自动降落并触发重装落地冲击波。<br/>
-          • <b>🔥 矢量推进器 (1槽)</b>：双矢量喷口点火，<b>按住 [SPACE] 以 2.18× 极速贴地突进</b>（远快于 Shift 加速跑）。<br/>
-          • <b>🌀 涡轮散热风扇 (1槽)</b>：双旋转涡轮扇叶，<b>按住 [SPACE] 高速旋转狂降热量 -50/s</b>（过热态同样可用，加速破锁并吹飞近敌与火焰）。
+        <b style="color:#ff8ea3;">🔥 100% 过热锁死 &amp; 双键并发控制</b>
+        <p style="font-size:11.5px;color:#c5d8f2;line-height:1.55;">
+          • 左右臂支持并发蓄力与并发引导（含 8 帧旋转锯链的前推锯切动作）；左/右肩 <code>[1]/[2]</code> 与主背槽 <code>[SPACE]</code> 独立冷却与 20Hz 环形/线性 CD。<br/>
+          • 过热 100% 触发降速锁武 + 高压白蒸汽排热 + 飞行迫降，可由核心急冷或涡轮散热风扇反制。
         </p>
       </div>
       <div class="sub-panel">
-        <b style="color:#c084fc;">🚀 新增 4 套独立建模背部进攻 / 战术模块</b>
-        <p style="font-size:12px;color:#c5d8f2;">
-          • <b>🚀 背部垂发导弹井 (2槽)</b>：12 联背载垂发碉堡，主动 10 枚高空饱和轰炸。<br/>
-          • <b>⚡ 雷暴特斯拉塔 (2槽)</b>：双等离子光环背塔，自动近身电弧 + 主动 7 连跳高压雷暴。<br/>
-          • <b>⏳ 亚空间跃迁核心 (2槽)</b>：旋转陀螺环，15m 越障闪现并在原地留下虚空坍缩奇点。<br/>
-          • <b>🌌 重力奇点发生器 (2槽)</b>：抛物面引力碟，投射 4.5s 强引力黑洞聚怪碾压。<br/>
-          • 另保留 <b>🔮 虚空穹顶 / 📡 伺服无人机坞 / ⛪ 圣殿双塔 / 🧲 磁吸采矿阵</b>。
+        <b style="color:#56f0ff;">🧊 真 3D 局部风场联动 &amp; 50m 中转站定论</b>
+        <p style="font-size:11.5px;color:#c5d8f2;line-height:1.55;">
+          • 全局 2D + 局部贴地 3D 体素风场（<code>64×16×64</code> 三算法阶梯 + 3D 箭头 Debug 视图），实时驱动飞翼下洗压风 <code>-vy</code> 与火海上升热流 <code>+vy</code>。<br/>
+          • <b>50m 奇观级定论</b>：经实机测验，50m 尺度保留自由定制，但<b>不可玩家直接驾驶作战</b>，改为充当世界巡游的<b>移动中转站 / 母舰据点</b>！
         </p>
       </div>
     </div>
@@ -206,365 +640,160 @@
 
 <script src="../shared/plan-embed.js"></script>
 <script>
-const MECHA_PARTS = {
-  legs: [
-    { id: 'dread',    name: '🛡️ 双足无畏',   mass: 2.2, spd: 9.2,  shield: 1200, desc: '[重型双足] 下盘独立迈步+重踏震地，高防抗击飞并碾断林木' },
-    { id: 'sentinel', name: '🦿 反关节哨戒', mass: 1.1, spd: 14.8, shield: 760,  desc: '[高速跃进] 反曲长腿：超强冲刺跃进(+32%冲刺距)与极快起步游击' },
-    { id: 'hexapod',  name: '🕷️ 六足毒蛛',   mass: 1.6, spd: 11.4, shield: 980,  desc: '[全向稳态] 六足360°横移零侧滑、急起急停最稳射击平台' },
-    { id: 'wheeled',  name: '🏎️ 六轮突击',   mass: 1.3, spd: 18.6, shield: 820,  desc: '[阿克曼轮式] 6×6 真实汽车转向(不可横移/支持倒车)+前轮可视转向+高速漂移甩尾+撞飞杂兵！' },
-    { id: 'tracked',  name: '🚜 重型履带',   mass: 3.4, spd: 8.6,  shield: 1750, desc: '[双履带坦克] 原地差速转向+零横移+上下盘完全独立炮塔！0%蓄力移速惩罚！' },
-    { id: 'hover',    name: '🛸 灵能悬浮',   mass: 1.0, spd: 16.0, shield: 900,  desc: '[反重力滑行] 低摩擦全向推进惯性漂移+大幅侧倾压弯，无视地形阻滞' },
-  ],
-  torso: [
-    { id: 'scout',           name: '🪶 锐翼轻躯 (轻·2槽)',        slots: 2, mass: 0.7, shield: 240,  spdMul: 1.16, desc: '[轻型 1.04×·流线楔形] 极速转向 6.8 rad/s，低惯性游击' },
-    { id: 'scout_orb',       name: '🔮 球形侦察核 (轻·3槽)',      slots: 3, mass: 0.9, shield: 320,  spdMul: 1.12, desc: '[轻型 1.08×·球形陀螺] 多面球舱+金环陀螺，3 槽灵活挂架' },
-    { id: 'standard',        name: '⚙️ 圣殿斜甲 (中·4槽)',        slots: 4, mass: 1.6, shield: 560,  spdMul: 1.00, desc: '[中型 1.44×·八面斜甲] 圣殿骑士削角胸甲与圆弧肩铠' },
-    { id: 'arcane',          name: '💎 魔导双棱晶 (中·4槽·法术)', slots: 4, mass: 1.5, shield: 500,  spdMul: 1.04, desc: '[中型 1.46×·双棱晶躯] 悬浮双晶塔，驾驶时施法惩罚 -40%！' },
-    { id: 'valkyrie',        name: '🦅 女武神V躯 (中·4槽)',       slots: 4, mass: 1.7, shield: 580,  spdMul: 1.07, desc: '[中型 1.48×·V型锐首] 前掠 V 翼锐利舰首与涡轮进气道' },
-    { id: 'bastion',         name: '🏰 六棱重堡 (重·6槽)',        slots: 6, mass: 3.4, shield: 1180, spdMul: 0.88, desc: '[重型 2.02×·六棱重堡] 斜面六边形战堡 + 6 槽阵地 + 沉重惯性' },
-    { id: 'juggernaut',      name: '🛡️ 穹顶龟甲 (重·5槽)',        slots: 5, mass: 3.8, shield: 1420, spdMul: 0.85, desc: '[重型 2.06×·穹顶龟甲] 半圆厚重球形龟甲穹顶与极高护盾' },
-    { id: 'titan_cathedral', name: '⛪ 铸造泰坦圣躯 (Boss·8槽)',  slots: 8, mass: 9.5, shield: 2800, spdMul: 0.72, desc: '[Boss巨型 2.88×·哥特圣殿] 高达10米直逼泰坦Boss！8槽+重踏震地碾树！' },
-    { id: 'titan_leviathan', name: '🐉 利维坦巨躯 (Boss·8槽·法术)', slots: 8, mass: 8.8, shield: 2550, spdMul: 0.75, desc: '[Boss巨型 2.85×·星穹巨骨] Boss级弧形肋甲+三棱魔晶背塔，同步施法！' },
-  ],
-  core: [
-    { id: 'plasma',   name: '⚡ 等离子过载炉',   mass: 0.6, heatMax: 100, dmgMul: 1.35, col: '#ff9438', desc: '火力+35%，高热激发火山超载' },
-    { id: 'arcane',   name: '🔮 魔导灵脉核心',   mass: 0.4, heatMax: 125, dmgMul: 1.22, col: '#c084fc', desc: '降低法术蓄力惩罚并提升元素反应伤害' },
-    { id: 'cryo',     name: '❄️ 液氮极寒散热炉', mass: 0.5, heatMax: 185, dmgMul: 1.12, col: '#56e6ff', desc: '极慢升温，主动泄热爆发 12m 蒸汽冰环' },
-    { id: 'void',     name: '🌑 奇点暗物质核心', mass: 0.7, heatMax: 140, dmgMul: 1.28, col: '#e042ff', desc: '击杀触发小型奇点引力聚怪并吸收热量' },
-  ],
-  shoulder: [
-    { id: 'railcannon', name: '⚡ 电磁轨道炮',   mass: 0.9, power: 50, desc: '肩扛超高速穿甲电磁炮：46m 贯通电弧光束' },
-    { id: 'silo',       name: '🎯 八联导弹井',   mass: 0.8, power: 46, desc: '肩部八联垂发巢：自动+主动 6 枚追踪爆破导弹' },
-    { id: 'pdlaser',    name: '🔦 点防激光塔',   mass: 0.25, power: 20, desc: '肩部近防激光炮塔：被动点射+主动三连激光' },
-    { id: 'micromis',   name: '🚀 蜂群微导巢',   mass: 0.35, power: 26, desc: '肩部蜂群微导巢：高频自动+主动微型追踪火箭' },
-    { id: 'sh_mortar',  name: '💣 攻城重迫击炮', mass: 1.1, power: 58, desc: '肩部大口径曲射迫击炮：高抛双发熔岩重炮弹' },
-    { id: 'sh_flak',    name: '🛡️ 电弧拦截荚',   mass: 0.5, power: 28, desc: '肩部近防 EMP 干扰弹：16m 电磁震荡幕击退敌群' },
-  ],
-  back: [
-    { id: 'wings',       name: '🪽 炽天使飞翼',     slots: 2, mass: 0.8, power: 24, spdBonus: 1.8, desc: '占2槽·按住[SPACE]离地飞行越障，持续产热，过热后自动降落！' },
-    { id: 'thruster',    name: '🔥 矢量推进器',     slots: 1, mass: 0.5, power: 18, spdBonus: 1.2, desc: '占1槽·按住[SPACE]双喷口点火，2.18×极速贴地突进（远超Shift）！' },
-    { id: 'radiator',    name: '🌀 涡轮散热风扇',   slots: 1, mass: 0.3, power: 10, spdBonus: 0.6, desc: '占1槽·双涡轮扇叶旋转：按住[SPACE]极速降温-50/s并吹退近敌！' },
-    { id: 'vls_bay',     name: '🚀 背部垂发导弹井', slots: 2, mass: 1.1, power: 54, spdBonus: -0.2, desc: '占2槽·12联背载垂发碉堡：主动齐射 10 枚高空抛射饱和轰炸！' },
-    { id: 'tesla_coil',  name: '⚡ 雷暴特斯拉塔',   slots: 2, mass: 0.9, power: 48, spdBonus: 0,    desc: '占2槽·双环背载电弧塔：自动近身电击 + 主动 7 连跳高压雷暴！' },
-    { id: 'chrono_pack', name: '⏳ 亚空间跃迁核心', slots: 2, mass: 0.6, power: 34, spdBonus: 0.8,  desc: '占2槽·旋转陀螺环：15m 越障瞬移，原地留下虚空坍缩奇点！' },
-    { id: 'grav_gen',    name: '🌌 重力奇点发生器', slots: 2, mass: 1.0, power: 40, spdBonus: -0.3, desc: '占2槽·抛物面引力碟：投射 4.5s 黑洞奇点持续聚怪碾压！' },
-    { id: 'voidshield',  name: '🔮 虚空穹顶发生器', slots: 2, mass: 0.6, power: 15, spdBonus: 0,    desc: '占2槽·常驻缩放护盾气泡 + 主动引爆 13m 虚空护盾震荡脉冲！' },
-    { id: 'dronebay',    name: '📡 伺服无人机坞',   slots: 2, mass: 0.5, power: 32, spdBonus: 0,    desc: '占2槽·2 架伺服蜂环绕待命，主动出击猎杀 8.5s 后自动返航！' },
-    { id: 'cathedral',   name: '⛪ 圣殿双塔轨道炮', slots: 3, mass: 1.8, power: 66, spdBonus: -0.8, desc: '占3槽·哥特尖塔双炮：周期+主动呼叫双联轨道光束轰击！' },
-    { id: 'magnet',      name: '🧲 磁吸采矿阵',     slots: 1, mass: 0.3, power: 6,  spdBonus: 0,    desc: '占1槽·拾取半径 +6.0m，主动触发 24m 全域资源与装备磁吸直收！' },
-  ],
-  arms: [
-    { id: 'chainsword',  handRule: 'universal',  name: '⛓️ 战锤链锯巨剑',       mass: 0.5, power: 52, desc: '[通用单臂] 水平引导锯切(chainsaw_grind)，高速撕裂重甲与巨木' },
-    { id: 'laser',       handRule: 'universal',  name: '🔦 持续激光炮',         mass: 0.5, power: 58, desc: '[通用单臂] 持续扫射炽白激光束：融冰蒸发蒸汽并切开森林' },
-    { id: 'missile',     handRule: 'universal',  name: '🚀 四联追踪导弹',       mass: 0.6, power: 56, desc: '[通用单臂] 轻击4发直射；蓄力追加 4 发 VLS 垂直高抛导弹！' },
-    { id: 'gatling',     handRule: 'universal',  name: '🔫 旋转加特林',         mass: 0.6, power: 48, desc: '[通用单臂] 持续按住枪管加速旋射，高速弹链火力压制' },
-    { id: 'claw',        handRule: 'universal',  name: '✊ 液压动力巨爪',       mass: 0.5, power: 46, desc: '[通用单臂] 重型抓握砸地，对韧性破防泰坦触发处决爆碎' },
-    { id: 'tesla',       handRule: 'universal',  name: '⚡ 连锁雷弧加农',       mass: 0.5, power: 54, desc: '[通用单臂] 对机械单位触发 +35% 高压导电链网' },
-    { id: 'shield',      handRule: 'left_only',  name: '🔰 虚空引力盾臂',       mass: 0.6, power: 26, shieldBonus: 450, desc: '[仅左臂] 左臂专用偏转护盾：举盾格挡并吸附前方敌弹与资源' },
-    { id: 'volcano',     handRule: 'right_only', name: '🔥 火山热熔重炮',       mass: 0.8, power: 72, desc: '[仅右臂] 蓄力附带集束子母弹 4 分裂洗地！' },
-    { id: '2h_chainaxe', handRule: 'two_handed', name: '🪓 泰坦双手链锯巨斧',   mass: 1.5, power: 138, desc: '[双手占用] 水平宽弧持续锯切，连树带重甲一刀两断！' },
-    { id: '2h_railgun',  handRule: 'two_handed', name: '☄️ 双持超重电磁轨道炮', mass: 1.7, power: 146, desc: '[双手占用] 双臂稳固支架蓄力贯通 45m 穿甲光束（58kN）！' },
-    { id: '2h_flamer',   handRule: 'two_handed', name: '🌋 双联炼狱巨型喷火炮', mass: 1.4, power: 132, desc: '[双手占用] 流体传导式喷火(flameJet)，火球团推进逐段点燃林海！' },
-  ],
-};
-const selMecha = { legs: 0, torso: 5, core: 0, lshId: 'silo', rshId: 'railcannon', larmId: 'chainsword', rarmId: 'laser', twoHandId: null, back: ['wings', 'vls_bay', 'magnet'] };
+const CHASSIS = [
+  { id: 'biped',   name: '🛡️ 双足步战',   mass: 1.6, spd: 11.0, stab: 0.92, climb: 22 },
+  { id: 'reverse', name: '🦿 反关节跃进', mass: 1.1, spd: 14.2, stab: 0.78, climb: 26 },
+  { id: 'quad',    name: '🕷️ 多足步战',   mass: 2.0, spd: 10.2, stab: 1.28, climb: 38 },
+  { id: 'wheel',   name: '🏎️ 6×6 突击轮', mass: 1.3, spd: 17.8, stab: 1.05, climb: 18 },
+  { id: 'track',   name: '🚜 重型双履带', mass: 2.8, spd: 8.8,  stab: 1.48, climb: 32 },
+  { id: 'hover',   name: '🛸 磁悬浮浮盘', mass: 1.0, spd: 15.6, stab: 0.85, climb: 30 },
+];
+const FRAMES = [
+  { id: 's_hum',   tier: 'S 小型 (3.6m)',  gantry: 1, topo: '类人型',   name: 'S·小型类人骨架 (3.6m)',    mass: 0.9, scale: 1.05, armorMul: 0.55, spdMul: 1.15 },
+  { id: 'm_hum',   tier: 'M 中型 (6.5m)',  gantry: 2, topo: '类人型',   name: 'M·中型类人骨架 (6.5m)',    mass: 2.0, scale: 1.55, armorMul: 1.00, spdMul: 1.00 },
+  { id: 'm_tank',  tier: 'M 中型 (5.8m)',  gantry: 2, topo: '类战车',   name: 'M·中型战车炮塔骨 (5.8m)',  mass: 2.4, scale: 1.50, armorMul: 1.10, spdMul: 0.96 },
+  { id: 'l_hum',   tier: 'L 大型 (11.5m)', gantry: 3, topo: '类人型',   name: 'L·骑士大型类人骨 (11.5m)', mass: 4.2, scale: 2.35, armorMul: 1.65, spdMul: 0.88 },
+  { id: 'xl_hum',  tier: 'XL 泰坦 (19.5m)', gantry: 4, topo: '类人泰坦', name: 'XL·战将泰坦巨骨 (19.5m)',  mass: 7.4, scale: 3.45, armorMul: 2.40, spdMul: 0.78 },
+  { id: 'xl_carr', tier: 'XL 泰坦 (18.5m)', gantry: 4, topo: '母舰工程', name: 'XL·泰坦母舰甲板骨 (18.5m)', mass: 8.2, scale: 3.35, armorMul: 2.50, spdMul: 0.74 },
+];
+const POWERS = [
+  { id: 'p_diesel', name: '⛽ 涡轮柴油机 (9t / 80MW · 动能)',     cap: 9.0,  mw: 80,  mass: 0.7, elem: '动能' },
+  { id: 'p_elec',   name: '⚡ 高压超导炉 (16t / 140MW · 电)',     cap: 16.0, mw: 140, mass: 1.2, elem: '高压电' },
+  { id: 'p_hydro',  name: '💧 高压液冷炉 (18t / 130MW · 水/冷)',  cap: 18.0, mw: 130, mass: 1.4, elem: '高压水冷' },
+  { id: 'p_fusion', name: '🔥 重装聚变炉 (28t / 220MW · 热能)',   cap: 28.0, mw: 220, mass: 2.2, elem: '炽热火' },
+  { id: 'p_titan',  name: '☀️ 双联恒星炉 (48t / 360MW · 全属性)', cap: 48.0, mw: 360, mass: 3.6, elem: '全能过载' },
+];
+const ARMORS = [
+  { id: 'naked', name: '🦴 裸骨架 (0甲·极限机动)',   tag: '裸骨',   massBase: 0.0, def: 0,    spdMul: 1.18, col: '#94a3b8' },
+  { id: 'light', name: '🪶 轻型空心钛甲 (高机动)',   tag: '轻型',   massBase: 0.8, def: 450,  spdMul: 1.10, col: '#4ef5b0' },
+  { id: 'med',   name: '⚙️ 中型棱面军甲 (均衡)',     tag: '中型',   massBase: 2.0, def: 1150, spdMul: 0.98, col: '#ffd859' },
+  { id: 'heavy', name: '🏰 重型复合反应甲 (堡垒)',   tag: '重型',   massBase: 3.8, def: 2400, spdMul: 0.84, col: '#ff852b' },
+];
+const MODS = [
+  { id: 'saw',    cat: '战斗', name: '⛓️ 液压链锯 (0.7t·18MW)',       mass: 0.7, mw: 18, recoil: 5,  thrust: 0,  lift: 0,  role: '近战破甲', on: true },
+  { id: 'rail',   cat: '战斗', name: '⚡ 电磁轨道炮 (1.6t·48MW)',     mass: 1.6, mw: 48, recoil: 32, thrust: 0,  lift: 0,  role: '远程狙杀', on: true },
+  { id: 'water',  cat: '战斗', name: '💧 高压冲击水炮 (1.0t·26MW)',   mass: 1.0, mw: 26, recoil: 14, thrust: 0,  lift: 0,  role: '水电控场', on: false },
+  { id: 'cryo',   cat: '战斗', name: '❄️ 液氮急冻炮 (1.1t·30MW)',     mass: 1.1, mw: 30, recoil: 8,  thrust: 0,  lift: 0,  role: '造冰控场', on: false },
+  { id: 'repair', cat: '辅助', name: '🛠️ 纳米焊接修复臂 (0.8t·28MW)', mass: 0.8, mw: 28, recoil: 0,  thrust: 0,  lift: 0,  role: '工程维修', on: false },
+  { id: 'drone',  cat: '辅助', name: '📡 无人机母巢×4 (1.4t·42MW)',   mass: 1.4, mw: 42, recoil: 0,  thrust: 0,  lift: 0,  role: '召唤母舰', on: true },
+  { id: 'turret', cat: '辅助', name: '🗼 炮塔投放舱 (1.5t·35MW)',     mass: 1.5, mw: 35, recoil: 0,  thrust: 0,  lift: 0,  role: '召唤阵地', on: false },
+  { id: 'radar',  cat: '辅助', name: '🎯 火控雷达+陀螺 (0.9t·22MW)',  mass: 0.9, mw: 22, recoil: -18,thrust: 0,  lift: 0,  role: '稳态增程', on: false },
+  { id: 'wings',  cat: '推进', name: '🪽 喷射飞翼 (1.1t·45MW)',       mass: 1.1, mw: 45, recoil: 0,  thrust: 24, lift: 18, role: '低空飞行', on: true },
+  { id: 'jets',   cat: '推进', name: '🔥 大推力矢量喷口 (1.3t·52MW)', mass: 1.3, mw: 52, recoil: 0,  thrust: 56, lift: 6,  role: '极速滑行', on: false },
+  { id: 'blink',  cat: '推进', name: '⏳ 短距相位跃迁 (0.8t·55MW)',   mass: 0.8, mw: 55, recoil: 0,  thrust: 18, lift: 0,  role: '闪现机动', on: false },
+];
 
-function getUsedBackSlots() {
-  return selMecha.back.reduce((s, id) => s + (MECHA_PARTS.back.find(b => b.id === id)?.slots || 0), 0);
-}
+// Default showcase: XL Titan Frame + Light Armor = High-Mobility Light Assault Titan!
+const m2 = { chassis: 0, frame: 4, power: 3, armor: 1, sp: 1200 };
 
-function renderMechaAsm() {
-  for (const slot of ['legs', 'torso', 'core']) {
-    const row = document.getElementById('mb-' + slot);
-    row.innerHTML = '';
-    MECHA_PARTS[slot].forEach((p, idx) => {
+function renderM2() {
+  const mk = (id, list, cur, set) => {
+    const el = document.getElementById(id);
+    el.innerHTML = '';
+    list.forEach((it, idx) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'pill' + (selMecha[slot] === idx ? ' active' : '');
-      b.style.fontSize = '10.5px'; b.style.padding = '3px 7px';
-      b.textContent = p.name;
-      b.onclick = () => {
-        selMecha[slot] = idx;
-        if (slot === 'torso') {
-          const maxS = MECHA_PARTS.torso[idx].slots;
-          while (getUsedBackSlots() > maxS && selMecha.back.length > 0) selMecha.back.pop();
-        }
-        renderMechaAsm();
-      };
-      row.appendChild(b);
-    });
-  }
-
-  const renderShRow = (side) => {
-    const row = document.getElementById(side === 'left' ? 'mb-lsh' : 'mb-rsh');
-    if (!row) return;
-    row.innerHTML = '';
-    const curId = side === 'left' ? selMecha.lshId : selMecha.rshId;
-    const noneBtn = document.createElement('button');
-    noneBtn.type = 'button';
-    noneBtn.className = 'pill' + (!curId ? ' active' : '');
-    noneBtn.style.fontSize = '10px'; noneBtn.style.padding = '3px 6px';
-    noneBtn.textContent = '⚪ 空肩槽';
-    noneBtn.onclick = () => { if (side === 'left') selMecha.lshId = null; else selMecha.rshId = null; renderMechaAsm(); };
-    row.appendChild(noneBtn);
-    MECHA_PARTS.shoulder.forEach((sh) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'pill' + (curId === sh.id ? ' active' : '');
+      b.className = 'pill' + (cur === idx ? ' active' : '');
       b.style.fontSize = '10px'; b.style.padding = '3px 6px';
-      b.title = sh.desc;
-      b.textContent = sh.name;
-      b.onclick = () => { if (side === 'left') selMecha.lshId = sh.id; else selMecha.rshId = sh.id; renderMechaAsm(); };
-      row.appendChild(b);
+      b.textContent = it.name;
+      b.onclick = () => { set(idx); renderM2(); };
+      el.appendChild(b);
     });
   };
-  renderShRow('left');
-  renderShRow('right');
-  const LS = selMecha.lshId ? MECHA_PARTS.shoulder.find(x => x.id === selMecha.lshId) : null;
-  const RS = selMecha.rshId ? MECHA_PARTS.shoulder.find(x => x.id === selMecha.rshId) : null;
-  const shStatEl = document.getElementById('mb-sh-status');
-  if (shStatEl) shStatEl.textContent = `${LS ? LS.name.slice(0, 6) : '左空'} ｜ ${RS ? RS.name.slice(0, 6) : '右空'}`;
+  mk('m2-chassis', CHASSIS, m2.chassis, i => m2.chassis = i);
+  mk('m2-frame',   FRAMES,  m2.frame,   i => m2.frame   = i);
+  mk('m2-power',   POWERS,  m2.power,   i => m2.power   = i);
+  mk('m2-armor',   ARMORS,  m2.armor,   i => m2.armor   = i);
 
-  const RULE_TAG = { universal: '通用', left_only: '仅左', right_only: '仅右', two_handed: '双手' };
-  const renderArmRow = (side) => {
-    const row = document.getElementById(side === 'left' ? 'mb-larm' : 'mb-rarm');
-    row.innerHTML = '';
-    const allowed = MECHA_PARTS.arms.filter(a =>
-      a.handRule === 'universal' || a.handRule === 'two_handed' || (side === 'left' ? a.handRule === 'left_only' : a.handRule === 'right_only')
-    );
-    allowed.forEach((a) => {
-      const isActive = selMecha.twoHandId
-        ? (selMecha.twoHandId === a.id)
-        : (side === 'left' ? selMecha.larmId === a.id : selMecha.rarmId === a.id);
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'pill' + (isActive ? ' active' : '');
-      b.style.fontSize = '10px'; b.style.padding = '3px 6px';
-      if (a.handRule === 'two_handed') b.style.borderColor = isActive ? '#ff5277' : 'rgba(255,107,138,0.48)';
-      else if (a.handRule !== 'universal') b.style.borderColor = isActive ? '#ffd859' : 'rgba(245,185,82,0.42)';
-      b.title = a.desc;
-      b.textContent = `${a.name} [${RULE_TAG[a.handRule]}]`;
-      b.onclick = () => {
-        if (a.handRule === 'two_handed') { selMecha.twoHandId = a.id; }
-        else { selMecha.twoHandId = null; if (side === 'left') selMecha.larmId = a.id; else selMecha.rarmId = a.id; }
-        renderMechaAsm();
-      };
-      row.appendChild(b);
-    });
-  };
-  renderArmRow('left');
-  renderArmRow('right');
-
-  const twoHandObj = selMecha.twoHandId ? MECHA_PARTS.arms.find(a => a.id === selMecha.twoHandId) : null;
-  const LA = twoHandObj || MECHA_PARTS.arms.find(a => a.id === selMecha.larmId) || MECHA_PARTS.arms[0];
-  const RA = twoHandObj || MECHA_PARTS.arms.find(a => a.id === selMecha.rarmId) || MECHA_PARTS.arms[1];
-  const handStatEl = document.getElementById('mb-hand-status');
-  handStatEl.textContent = twoHandObj ? `🤝 双手武装占用：${twoHandObj.name}` : (LA.id === RA.id ? `⚡ 通用双持：双 ${LA.name}` : '单臂混搭模式');
-  handStatEl.style.color = twoHandObj ? '#ff7c9c' : (LA.id === RA.id ? '#7df2b0' : '#9de2ff');
-
-  const T = MECHA_PARTS.torso[selMecha.torso];
-  const usedSlots = getUsedBackSlots();
-  const budgetEl = document.getElementById('mb-slot-budget');
-  budgetEl.textContent = `背部槽位 ${usedSlots} / ${T.slots} 槽`;
-  budgetEl.style.color = usedSlots === T.slots ? '#7df2b0' : '#ffe08a';
-
-  const backRow = document.getElementById('mb-back');
-  backRow.innerHTML = '';
-  MECHA_PARTS.back.forEach((bp) => {
-    const on = selMecha.back.includes(bp.id);
-    const canFit = on || (usedSlots + bp.slots <= T.slots);
+  const modEl = document.getElementById('m2-mods');
+  modEl.innerHTML = '';
+  MODS.forEach((m) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'pill' + (on ? ' active' : '');
-    b.style.fontSize = '10.5px'; b.style.padding = '3px 7px';
-    b.style.opacity = canFit ? '1' : '0.42';
-    b.title = bp.desc;
-    b.textContent = `${bp.name} [${bp.slots}槽]`;
-    b.onclick = () => {
-      if (on) selMecha.back = selMecha.back.filter(x => x !== bp.id);
-      else if (usedSlots + bp.slots <= T.slots) selMecha.back.push(bp.id);
-      else if (bp.slots <= T.slots) {
-        while (getUsedBackSlots() + bp.slots > T.slots && selMecha.back.length > 0) selMecha.back.shift();
-        if (getUsedBackSlots() + bp.slots <= T.slots) selMecha.back.push(bp.id);
-      }
-      renderMechaAsm();
-    };
-    backRow.appendChild(b);
+    b.className = 'pill' + (m.on ? ' active' : '');
+    b.style.fontSize = '10px'; b.style.padding = '3px 6px';
+    b.style.borderColor = m.cat === '战斗' ? 'rgba(255,107,138,0.45)' : m.cat === '辅助' ? 'rgba(78,245,176,0.45)' : 'rgba(86,194,255,0.45)';
+    b.textContent = `[${m.cat}] ${m.name}`;
+    b.onclick = () => { m.on = !m.on; renderM2(); };
+    modEl.appendChild(b);
   });
 
-  const L = MECHA_PARTS.legs[selMecha.legs];
-  const C = MECHA_PARTS.core[selMecha.core];
-  const backObjs = selMecha.back.map(id => MECHA_PARTS.back.find(b => b.id === id)).filter(Boolean);
-  const armMass = twoHandObj ? twoHandObj.mass : (LA.mass + RA.mass);
-  const armPower = twoHandObj ? twoHandObj.power : (LA.power + RA.power);
-  const armShield = twoHandObj ? 0 : ((LA.shieldBonus || 0) + (RA.shieldBonus || 0));
-  const backMass = backObjs.reduce((s, b) => s + b.mass, 0);
-  const backPower = backObjs.reduce((s, b) => s + b.power, 0);
-  const shMass = (LS?.mass || 0) + (RS?.mass || 0);
-  const shPower = (LS?.power || 0) + (RS?.power || 0);
-  const backSpd = backObjs.reduce((s, b) => s + (b.spdBonus || 0), 0);
-  const totalMass = (L.mass + T.mass + C.mass + armMass + shMass + backMass).toFixed(1);
-  const totalSpd = Math.max(4.5, (L.spd * T.spdMul + backSpd)).toFixed(1);
-  const totalShield = L.shield + T.shield + armShield + (selMecha.back.includes('voidshield') ? 800 : 0);
-  const totalPower = Math.round((armPower + shPower + backPower) * C.dmgMul);
-  const pickupRad = (3.2 + (selMecha.back.includes('magnet') ? 6.0 : 0)).toFixed(1);
+  const CH = CHASSIS[m2.chassis], FR = FRAMES[m2.frame], PW = POWERS[m2.power], AR = ARMORS[m2.armor];
+  const onMods = MODS.filter(x => x.on);
+  const armorMass = AR.massBase * FR.armorMul;
+  const spMass = m2.sp / 1000;
+  const modMass = onMods.reduce((s, x) => s + x.mass, 0);
+  const totalMass = CH.mass + FR.mass + PW.mass + armorMass + spMass + modMass;
+  const loadRatio = totalMass / PW.cap;
+  const loadPct = Math.round(loadRatio * 100);
 
-  const synergies = [];
-  if (twoHandObj) synergies.push(`🤝 双手重器霸体 (${twoHandObj.name} · 蓄力破韧+60%)`);
-  else if (LA.id === RA.id) synergies.push(`⚡ 双持共鸣 (双${LA.name.slice(2)} · 同步连击/齐射+25%)`);
-  if (L.id === 'tracked' && (selMecha.back.includes('silo') || selMecha.back.includes('cathedral'))) synergies.push('🏰 移动攻城要塞');
-  if (selMecha.back.includes('wings') && (LA.id === 'chainsword' || RA.id === 'chainsword' || twoHandObj?.id === '2h_chainaxe')) synergies.push('🪽 空降链锯圣骑士');
-  if (T.id === 'arcane' && C.id === 'arcane') synergies.push('🔮 灵能双核泰坦');
-  if (L.id === 'wheeled' && selMecha.back.includes('magnet')) synergies.push('🏎️ 极速战场清道夫');
+  const usedMw = 22 + onMods.reduce((s, x) => s + x.mw, 0);
+  const mwRatio = usedMw / PW.mw;
+  const mwPct = Math.round(mwRatio * 100);
 
-  let legSvg = '';
-  if (L.id === 'tracked') {
-    legSvg = `<rect x="136" y="162" width="168" height="40" rx="18" fill="#232c3d" stroke="#8ea4c8" stroke-width="3"/>
-              <circle cx="162" cy="182" r="12" fill="#43526e" stroke="#cfdcf2" stroke-width="2"/><circle cx="202" cy="182" r="12" fill="#43526e" stroke="#cfdcf2" stroke-width="2"/>
-              <circle cx="238" cy="182" r="12" fill="#43526e" stroke="#cfdcf2" stroke-width="2"/><circle cx="278" cy="182" r="12" fill="#43526e" stroke="#cfdcf2" stroke-width="2"/>
-              <line x1="150" y1="162" x2="290" y2="162" stroke="#f5b952" stroke-width="3" stroke-dasharray="8 6"/>`;
-  } else if (L.id === 'wheeled') {
-    legSvg = `<rect x="150" y="158" width="140" height="16" rx="4" fill="#324159"/>
-              <circle cx="158" cy="186" r="18" fill="#181f2c" stroke="#9eb2cc" stroke-width="4"/><circle cx="158" cy="186" r="6" fill="#f5b952"/>
-              <circle cx="220" cy="186" r="18" fill="#181f2c" stroke="#9eb2cc" stroke-width="4"/><circle cx="220" cy="186" r="6" fill="#f5b952"/>
-              <circle cx="282" cy="186" r="18" fill="#181f2c" stroke="#9eb2cc" stroke-width="4"/><circle cx="282" cy="186" r="6" fill="#f5b952"/>`;
-  } else if (L.id === 'hover') {
-    legSvg = `<ellipse cx="220" cy="206" rx="82" ry="11" fill="rgba(86,230,255,0.22)" stroke="#56e6ff" stroke-width="2"/>
-              <polygon points="154,164 286,164 268,186 172,186" fill="#2a3b58" stroke="#56e6ff" stroke-width="2"/>
-              <ellipse cx="188" cy="190" rx="18" ry="5" fill="#56f0ff"/><ellipse cx="252" cy="190" rx="18" ry="5" fill="#56f0ff"/>`;
-  } else if (L.id === 'hexapod') {
-    legSvg = `<polyline points="170,156 122,138 104,206" fill="none" stroke="#8597b5" stroke-width="6"/><polyline points="178,164 142,160 136,208" fill="none" stroke="#6f809c" stroke-width="6"/>
-              <polyline points="270,156 318,138 336,206" fill="none" stroke="#8597b5" stroke-width="6"/><polyline points="262,164 298,160 304,208" fill="none" stroke="#6f809c" stroke-width="6"/>`;
-  } else if (L.id === 'sentinel') {
-    legSvg = `<polyline points="198,150 174,176 202,190 188,216" fill="none" stroke="#8597b5" stroke-width="8"/><polyline points="242,150 266,176 238,190 252,216" fill="none" stroke="#6f809c" stroke-width="8"/>`;
-  } else {
-    legSvg = `<rect x="174" y="154" width="34" height="58" rx="4" fill="#324159" stroke="#8597b5" stroke-width="2"/><rect x="232" y="154" width="34" height="58" rx="4" fill="#324159" stroke="#8597b5" stroke-width="2"/>`;
-  }
+  const thrust = onMods.reduce((s, x) => s + x.thrust, 0);
+  const lift = onMods.reduce((s, x) => s + x.lift, 0);
+  const twr = lift > 0 ? (lift / totalMass) : 0;
+  const recoil = Math.max(0, onMods.reduce((s, x) => s + x.recoil, 0));
+  const recoilDist = (recoil / Math.max(2, totalMass * CH.stab)).toFixed(2);
+  const spdMul = loadRatio > 1 ? 0.25 : loadRatio > 0.9 ? 0.82 : loadRatio < 0.65 ? 1.16 : 1.0;
+  const moveSpd = (CH.spd * FR.spdMul * AR.spdMul * spdMul).toFixed(1);
+  const roles = [...new Set(onMods.map(x => x.role))];
+  const flightStatus = lift <= 0 ? '无飞行组件' : twr >= 0.95 ? `✅ 推重比 ${twr.toFixed(2)}（可稳定离地飞行）` : `⚠️ 推重比 ${twr.toFixed(2)} < 0.95（过重，仅可低空短跃！）`;
 
-  let backSvg = '';
-  if (selMecha.back.includes('wings')) {
-    backSvg += `<polygon points="162,92 34,26 62,102 158,128" fill="rgba(255,160,56,0.34)" stroke="#ffb84d" stroke-width="2.5"/>
-                <polygon points="278,92 406,26 378,102 282,128" fill="rgba(255,160,56,0.34)" stroke="#ffb84d" stroke-width="2.5"/>
-                <line x1="158" y1="98" x2="54" y2="48" stroke="#ffe49c" stroke-width="2"/><line x1="282" y1="98" x2="386" y2="48" stroke="#ffe49c" stroke-width="2"/>`;
-  }
-  if (selMecha.back.includes('cathedral')) {
-    backSvg += `<rect x="148" y="34" width="34" height="44" fill="#7c6330" stroke="#ffd859" stroke-width="1.8"/><polygon points="148,34 165,10 182,34" fill="#ffd859"/>
-                <rect x="258" y="34" width="34" height="44" fill="#7c6330" stroke="#ffd859" stroke-width="1.8"/><polygon points="258,34 275,10 292,34" fill="#ffd859"/>`;
-  }
-  if (selMecha.back.includes('thruster')) {
-    backSvg += `<polygon points="150,110 120,152 152,146" fill="#56e6ff" opacity="0.85"/><polygon points="290,110 320,152 288,146" fill="#56e6ff" opacity="0.85"/>`;
-  }
-  if (selMecha.back.includes('radiator')) {
-    backSvg += `<circle cx="192" cy="54" r="14" fill="#1b2638" stroke="#56f0ff" stroke-width="2"/><circle cx="248" cy="54" r="14" fill="#1b2638" stroke="#56f0ff" stroke-width="2"/>`;
-  }
-  if (selMecha.back.includes('vls_bay')) {
-    backSvg += `<rect x="176" y="34" width="88" height="28" rx="4" fill="#263144" stroke="#ffd859" stroke-width="2"/><circle cx="196" cy="48" r="4" fill="#ff4f5e"/><circle cx="220" cy="48" r="4" fill="#ff4f5e"/><circle cx="244" cy="48" r="4" fill="#ff4f5e"/>`;
-  }
-  if (selMecha.back.includes('tesla_coil')) {
-    backSvg += `<line x1="220" y1="70" x2="220" y2="14" stroke="#ffd859" stroke-width="4"/><ellipse cx="220" cy="36" rx="26" ry="6" fill="none" stroke="#56f0ff" stroke-width="2.5"/><circle cx="220" cy="14" r="7" fill="#56f0ff"/>`;
-  }
-  if (selMecha.back.includes('chrono_pack')) {
-    backSvg += `<circle cx="220" cy="54" r="24" fill="none" stroke="#c084fc" stroke-width="2.5" stroke-dasharray="6 4"/><circle cx="220" cy="54" r="8" fill="#56f0ff"/>`;
-  }
-  if (selMecha.back.includes('grav_gen')) {
-    backSvg += `<path d="M192,40 Q220,66 248,40 Z" fill="#2c2448" stroke="#c084fc" stroke-width="2"/><circle cx="220" cy="38" r="7" fill="#e042ff"/>`;
-  }
-  const drawShoulderSvg = (sh, isLeft) => {
-    if (!sh) return '';
-    const bx = isLeft ? 148 : 256;
-    if (sh.id === 'railcannon') return `<rect x="${bx}" y="44" width="28" height="26" rx="3" fill="#2d3b54" stroke="#56c2ff" stroke-width="2"/><rect x="${isLeft ? bx - 52 : bx + 24}" y="50" width="54" height="8" fill="#56e6ff"/>`;
-    if (sh.id === 'silo' || sh.id === 'micromis') return `<rect x="${bx}" y="40" width="36" height="34" rx="4" fill="#2c384d" stroke="#ff7a29" stroke-width="2"/><circle cx="${bx + 11}" cy="52" r="4" fill="#ff5252"/><circle cx="${bx + 25}" cy="52" r="4" fill="#ff5252"/><circle cx="${bx + 11}" cy="64" r="4" fill="#ff5252"/><circle cx="${bx + 25}" cy="64" r="4" fill="#ff5252"/>`;
-    if (sh.id === 'sh_mortar') return `<rect x="${bx}" y="44" width="30" height="26" rx="3" fill="#3a455a" stroke="#ffd859" stroke-width="2"/><line x1="${bx + 15}" y1="48" x2="${isLeft ? bx - 10 : bx + 40}" y2="18" stroke="#ff7a29" stroke-width="9" stroke-linecap="round"/>`;
-    return `<rect x="${bx}" y="46" width="30" height="24" rx="4" fill="#2d2648" stroke="#c084fc" stroke-width="2"/><circle cx="${bx + 15}" cy="58" r="5" fill="#ff4f7b"/>`;
-  };
-  backSvg += drawShoulderSvg(LS, true) + drawShoulderSvg(RS, false);
-  if (selMecha.back.includes('voidshield')) backSvg += `<ellipse cx="220" cy="118" rx="118" ry="88" fill="rgba(192,132,252,0.08)" stroke="#c084fc" stroke-width="1.8" stroke-dasharray="6 4"/>`;
-  if (selMecha.back.includes('dronebay')) {
-    backSvg += `<circle cx="98" cy="48" r="10" fill="#4a5870" stroke="#ff5252" stroke-width="2"/><line x1="82" y1="36" x2="114" y2="36" stroke="#ffd859" stroke-width="2"/>
-                <circle cx="342" cy="48" r="10" fill="#4a5870" stroke="#ff5252" stroke-width="2"/><line x1="326" y1="36" x2="358" y2="36" stroke="#ffd859" stroke-width="2"/>`;
-  }
-  if (selMecha.back.includes('magnet')) backSvg += `<path d="M204,48 A16,16 0 1,1 236,48" fill="none" stroke="#4ef5b0" stroke-width="3.5"/><circle cx="220" cy="36" r="4" fill="#4ef5b0"/>`;
-  if (selMecha.back.includes('pdlaser')) backSvg += `<rect x="234" y="54" width="16" height="14" rx="2" fill="#3a4c68"/><line x1="250" y1="60" x2="318" y2="26" stroke="#ff4f7b" stroke-width="2" stroke-dasharray="4 3"/>`;
+  document.getElementById('m2-sp-val').textContent = `${m2.sp} SP (${spMass.toFixed(1)} t)`;
 
-  const drawSingleArm = (id, dir) => {
-    const tx = dir === -1 ? 'translate(220,0) scale(-1,1) translate(-220,0)' : '';
-    let shape = '';
-    if (id === 'chainsword') {
-      shape = `<rect x="284" y="92" width="42" height="28" rx="4" fill="#384459" stroke="#f5b952" stroke-width="2"/>
-               <rect x="324" y="98" width="72" height="18" rx="3" fill="#b82929" stroke="#ffd859" stroke-width="2"/>
-               <polyline points="326,116 334,124 342,116 350,124 358,116 366,124 374,116 382,124 390,116" fill="none" stroke="#e8eef7" stroke-width="2.5"/>`;
-    } else if (id === 'laser') {
-      shape = `<rect x="284" y="92" width="46" height="32" rx="4" fill="#2d3b54" stroke="#56e6ff" stroke-width="2"/>
-               <line x1="330" y1="108" x2="438" y2="108" stroke="#56f0ff" stroke-width="10" opacity="0.45"/>
-               <line x1="330" y1="108" x2="438" y2="108" stroke="#ffffff" stroke-width="4"/>`;
-    } else if (id === 'missile') {
-      shape = `<rect x="284" y="84" width="54" height="46" rx="5" fill="#354056" stroke="#ff7a29" stroke-width="2.5"/>
-               <circle cx="300" cy="98" r="6" fill="#ff5252"/><circle cx="322" cy="98" r="6" fill="#ff5252"/><circle cx="300" cy="116" r="6" fill="#ff5252"/><circle cx="322" cy="116" r="6" fill="#ff5252"/>`;
-    } else if (id === 'gatling') {
-      shape = `<rect x="284" y="92" width="40" height="32" rx="4" fill="#364258"/>
-               <line x1="324" y1="98" x2="380" y2="98" stroke="#9eb2cc" stroke-width="4"/><line x1="324" y1="108" x2="380" y2="108" stroke="#ffd859" stroke-width="4"/><line x1="324" y1="118" x2="380" y2="118" stroke="#9eb2cc" stroke-width="4"/>`;
-    } else if (id === 'shield') {
-      shape = `<rect x="292" y="78" width="36" height="78" rx="8" fill="#2c2448" stroke="#c084fc" stroke-width="3"/><circle cx="310" cy="117" r="12" fill="#c084fc"/>`;
-    } else if (id === 'claw') {
-      shape = `<rect x="286" y="88" width="40" height="44" rx="4" fill="#384459" stroke="#f5b952" stroke-width="2"/>
-               <polygon points="286,132 298,162 308,132" fill="#ffd859"/><polygon points="310,132 320,162 330,132" fill="#ffd859"/>`;
-    } else {
-      shape = `<rect x="284" y="90" width="44" height="38" rx="4" fill="#364258" stroke="#8ea4c8" stroke-width="2"/>
-               <rect x="326" y="96" width="58" height="10" fill="${id === 'tesla' ? '#b876ff' : '#ff7a29'}"/><rect x="326" y="112" width="58" height="10" fill="${id === 'tesla' ? '#7ce8ff' : '#ffb84d'}"/>`;
-    }
-    return tx ? `<g transform="${tx}">${shape}</g>` : shape;
-  };
-
-  let armsSvg = '';
-  if (twoHandObj) {
-    const braceArms = `<rect x="122" y="96" width="40" height="24" rx="4" fill="#384459" stroke="#ff5277" stroke-width="2"/>
-                       <rect x="278" y="96" width="40" height="24" rx="4" fill="#384459" stroke="#ff5277" stroke-width="2"/>`;
-    if (twoHandObj.id === '2h_chainaxe') {
-      armsSvg = `${braceArms}<line x1="112" y1="128" x2="365" y2="78" stroke="#e2c280" stroke-width="8" stroke-linecap="round"/>
-        <polygon points="318,46 392,58 378,128 312,102" fill="#b82929" stroke="#ffd859" stroke-width="3"/>
-        <polyline points="384,60 398,74 382,88 394,104 378,122" fill="none" stroke="#ffffff" stroke-width="3"/>`;
-    } else if (twoHandObj.id === '2h_railgun') {
-      armsSvg = `${braceArms}<rect x="116" y="118" width="236" height="22" rx="4" fill="#24314a" stroke="#56c2ff" stroke-width="2.5"/>
-        <line x1="352" y1="129" x2="438" y2="129" stroke="#56f0ff" stroke-width="12" opacity="0.55"/>
-        <line x1="352" y1="129" x2="438" y2="129" stroke="#ffffff" stroke-width="4.5"/>`;
-    } else {
-      armsSvg = `${braceArms}<rect x="124" y="114" width="206" height="26" rx="6" fill="#44201c" stroke="#ff7a29" stroke-width="2.5"/>
-        <circle cx="348" cy="127" r="12" fill="#fff099" opacity="0.88"/><circle cx="382" cy="127" r="18" fill="#ff7a29" opacity="0.65"/><circle cx="418" cy="127" r="24" fill="#e63010" opacity="0.45"/>`;
-    }
-  } else {
-    armsSvg = drawSingleArm(LA.id, -1) + drawSingleArm(RA.id, 1);
-  }
-
-  const torsoW = T.id === 'bastion' ? 128 : T.id === 'scout' ? 92 : 112;
-  const torsoX = 220 - torsoW / 2;
-  document.getElementById('svg-mecha-asm').innerHTML = `
-    ${backSvg}
-    ${legSvg}
-    <rect x="${torsoX}" y="74" width="${torsoW}" height="82" rx="8" fill="#29374f" stroke="${C.col}" stroke-width="2.8"/>
-    <rect x="194" y="54" width="52" height="22" rx="4" fill="#1e2738" stroke="#f5b952" stroke-width="1.8"/>
-    <rect x="206" y="62" width="28" height="6" rx="2" fill="${C.col}"/>
-    <circle cx="220" cy="115" r="19" fill="${C.col}" opacity="0.92"/><circle cx="220" cy="115" r="9" fill="#ffffff"/>
-    ${armsSvg}
-    <text x="220" y="240" fill="#9cc2ea" font-size="10.5" text-anchor="middle">${L.name} · ${T.name} · ${twoHandObj ? twoHandObj.name : `${LA.name} + ${RA.name}`} · ${totalMass} 吨</text>
+  document.getElementById('m2-title-card').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+      <b style="color:${AR.col};font-size:13.5px;">🤖 判定构型：${FR.tier} · ${AR.tag}${FR.topo}（需 Lv.${FR.gantry} 台架）</b>
+      <span class="badge-dim">属性核心：${PW.elem}</span>
+    </div>
+    <div style="font-size:11px;color:#b8d4f4;margin-top:3px;">激活职能标签：${roles.length ? roles.map(r => `<code>${r}</code>`).join(' ') : '<code>纯底盘裸骨试车态</code>'}</div>
   `;
 
-  document.getElementById('mb-stats').innerHTML = `
-    <div class="pill-row">
-      <span class="tag-chip">⚖️ 整机 ${totalMass} 吨</span>
-      <span class="tag-chip">🏃 移速 ${totalSpd} m/s</span>
-      <span class="tag-chip">🛡️ 护盾 ${totalShield}</span>
-      <span class="tag-chip" style="color:#ffd885;">🔥 过热上限 ${C.heatMax}</span>
-      <span class="tag-chip" style="color:#ff9452;">💥 火力 ${totalPower}</span>
-      <span class="tag-chip" style="color:#7df2b0;">🧲 拾取半径 ${pickupRad}m</span>
+  const wCol = loadRatio > 1 ? '#ff3b5c' : loadRatio > 0.9 ? '#ffad42' : '#4ef5b0';
+  const pCol = mwRatio > 1 ? '#ff3b5c' : mwRatio > 0.9 ? '#ffad42' : '#56c2ff';
+  const bodyW = 64 + FR.scale * 22;
+  const bodyX = 210 - bodyW / 2;
+  document.getElementById('m2-svg').innerHTML = `
+    <line x1="20" y1="162" x2="400" y2="162" stroke="#394d6e" stroke-width="3"/>
+    <!-- Inner Frame Skeleton -->
+    <rect x="${bodyX + 10}" y="54" width="${bodyW - 20}" height="70" rx="6" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5 3"/>
+    <!-- Outer Armor Shell (thickness reflects Light/Med/Heavy!) -->
+    ${AR.id !== 'naked' ? `<rect x="${bodyX}" y="44" width="${bodyW}" height="86" rx="10" fill="rgba(26,38,60,0.75)" stroke="${AR.col}" stroke-width="${AR.id === 'heavy' ? 5 : AR.id === 'med' ? 3 : 1.8}"/>` : ''}
+    <text x="210" y="84" fill="#fff" font-size="10.5" font-weight="700" text-anchor="middle">${FR.tier} ${FR.topo}</text>
+    <text x="210" y="100" fill="${AR.col}" font-size="9.5" text-anchor="middle">${AR.tag}外壳 · 防御 ${Math.round(AR.def * FR.armorMul)} + ${m2.sp} SP</text>
+    <!-- Thrust / Lift / Recoil Vectors -->
+    ${thrust > 0 ? `<line x1="${bodyX}" y1="90" x2="${Math.max(24, bodyX - thrust * 1.4)}" y2="90" stroke="#56f0ff" stroke-width="3.5"/><text x="${Math.max(52, bodyX - thrust * 0.7)}" y="82" fill="#56f0ff" font-size="8.5" text-anchor="middle">推进 ${thrust}kN</text>` : ''}
+    ${lift > 0 ? `<line x1="210" y1="42" x2="210" y2="${Math.max(10, 42 - lift * 1.2)}" stroke="#4ef5b0" stroke-width="3.5"/><text x="278" y="24" fill="#7df2b0" font-size="8.5" text-anchor="middle">升力 ${lift}t·f</text>` : ''}
+    ${recoil > 0 ? `<line x1="${bodyX + bodyW}" y1="74" x2="${Math.min(402, bodyX + bodyW + recoil * 1.6)}" y2="74" stroke="#ff6b4a" stroke-width="3" stroke-dasharray="4 3"/><text x="${Math.min(365, bodyX + bodyW + 46)}" y="66" fill="#ff8f70" font-size="8.5" text-anchor="middle">后坐 ${recoil}kN</text>` : ''}
+    <text x="210" y="177" fill="#9eb7d8" font-size="9" text-anchor="middle">底盘：${CH.name} · 爬坡上限 ${CH.climb}° · 移速 ${moveSpd} m/s · 后坐退距 ${recoilDist}m</text>
+  `;
+
+  const warn = (loadRatio > 1 || mwRatio > 1)
+    ? `<div style="padding:6px 8px;border-radius:6px;background:rgba(255,59,92,0.16);border:1px solid #ff3b5c;color:#ff8ea3;font-weight:700;">🚨 ${loadRatio > 1 ? '超重禁出厂（总重超出动力源额定载重）' : ''}${loadRatio > 1 && mwRatio > 1 ? ' ｜ ' : ''}${mwRatio > 1 ? '功率过载（请升级动力源或精简高耗能组件）' : ''}</div>`
+    : `<div style="padding:6px 8px;border-radius:6px;background:rgba(78,245,176,0.12);border:1px solid rgba(78,245,176,0.42);color:#7df2b0;font-weight:700;">✅ 物理校验通过，可从 Lv.${FR.gantry} 台架出厂试车！</div>`;
+
+  document.getElementById('m2-readout').innerHTML = `
+    ${warn}
+    <div style="font-size:11px;display:flex;flex-direction:column;gap:4px;">
+      <div style="display:flex;justify-content:space-between;"><span>⚖️ 载重吨位（重装机兵约束）</span><b style="color:${wCol};">${totalMass.toFixed(1)}t / ${PW.cap.toFixed(1)}t (${loadPct}%)</b></div>
+      <div style="height:8px;border-radius:999px;background:#101828;overflow:hidden;"><div style="height:100%;width:${Math.min(100, loadPct)}%;background:${wCol};"></div></div>
+      <div style="display:flex;justify-content:space-between;margin-top:2px;"><span>⚡ 功率负荷（驱动组件供电）</span><b style="color:${pCol};">${usedMw} MW / ${PW.mw} MW (${mwPct}%)</b></div>
+      <div style="height:8px;border-radius:999px;background:#101828;overflow:hidden;"><div style="height:100%;width:${Math.min(100, mwPct)}%;background:${pCol};"></div></div>
     </div>
-    ${synergies.length ? `<div style="padding:5px 8px;border-radius:6px;background:rgba(78,245,176,0.12);border:1px solid rgba(78,245,176,0.45);font-size:11px;color:#7df2b0;font-weight:700;">✨ 激活构筑共鸣：${synergies.join(' · ')}</div>` : ''}
-    <div style="font-size:11px;color:#b8d4f4;line-height:1.45;">
-      • <b>底盘/躯干</b>：${L.desc}｜${T.desc}<br/>
-      • <b>已装背部(${usedSlots}/${T.slots}槽)</b>：${backObjs.length ? backObjs.map(b => `${b.name}(${b.slots}槽)`).join(' + ') : '无附件'}
+    <div style="padding:6px 8px;border-radius:6px;background:rgba(16,24,40,0.86);font-size:11.5px;color:#cfe2fb;line-height:1.5;">
+      🪽 <b>飞行物理判定</b>：${flightStatus}<br/>
+      🏃 <b>估算移速</b>：<b>${moveSpd} m/s</b> ｜ 💥 <b>齐射后坐退距</b>：<b>${recoilDist} m</b> ｜ 🛡️ <b>总护甲</b>：<b>${Math.round(AR.def * FR.armorMul)} 结构 + ${m2.sp} SP</b>
     </div>
   `;
 }
-renderMechaAsm();
+
+document.getElementById('m2-sp-rng').addEventListener('input', (e) => {
+  m2.sp = parseInt(e.target.value, 10) || 0;
+  renderM2();
+});
+renderM2();
 </script>
 </body>
 </html>
